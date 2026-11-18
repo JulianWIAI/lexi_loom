@@ -1,4 +1,17 @@
-"""Tests for core selection logic and form-of exclusion in build_pack.py.
+"""Tests for core selection logic, form-of exclusion, and core exclusion rules.
+
+Covers:
+  - Core headword selection per headword (all rows marked)
+  - Form-of entries excluded from core
+  - _recompute_freq_ranks frequency rollup
+  - Rule A1: apostrophe-text exclusions from core
+  - Rule A2: restricted-register exclusions from core
+  - Manual exclusion helper (_load_core_exclusions)
+
+Uses in-memory SQLite databases and minimal fixture data so no raw files
+or real pipeline runs are required.
+
+Architecture position: tests for pipeline/build_pack.py helpers.
 
 Uses in-memory SQLite databases and minimal fixture data so no raw files
 or real pipeline runs are required.
@@ -11,8 +24,16 @@ from __future__ import annotations
 import sqlite3
 import pytest
 
+import tempfile
+import pathlib
+
 from pipeline.db_schema import create_pack_db
-from pipeline.build_pack import _CONTENT_POS, CORE_SIZE, _flush_lc
+from pipeline.build_pack import (
+    _CONTENT_POS, CORE_SIZE, _flush_lc,
+    _compute_apostrophe_exclusions,
+    _compute_restricted_headwords,
+    _load_core_exclusions,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -51,11 +72,29 @@ def _insert_concept(conn: sqlite3.Connection, stable_key: str, pos: str) -> int:
 def _mark_core_per_headword(
     pack_conn: sqlite3.Connection,
     core_size: int,
+    excluded: set[str] | None = None,
 ) -> None:
     """Run the is_core update logic from build_pack against pack_conn.
 
     Replicates the SQL from run_build_pack step 5 without the full pipeline.
+    Optionally accepts an *excluded* set of lowercase headword strings that
+    must not be selected as core (mirrors the core_excl temp table).
+
+    Args:
+        pack_conn: In-memory SQLite connection with the pack schema applied.
+        core_size: Maximum number of distinct headwords to mark as core.
+        excluded:  Optional set of lowercase headword strings to exclude.
     """
+    # Create the exclusion temp table mirroring the production code.
+    pack_conn.execute(
+        "CREATE TEMP TABLE IF NOT EXISTS core_excl(hw TEXT PRIMARY KEY)"
+    )
+    if excluded:
+        pack_conn.executemany(
+            "INSERT OR IGNORE INTO core_excl VALUES (?)",
+            [(w,) for w in excluded],
+        )
+
     pos_placeholders = ','.join('?' * len(_CONTENT_POS))
     content_pos_list = list(_CONTENT_POS)
     pack_conn.execute(
@@ -67,6 +106,7 @@ def _mark_core_per_headword(
                     JOIN lemma_concept lc ON lc.lemma_id = l.id
                     WHERE l.pos IN ({pos_placeholders})
                       AND l.freq_rank IS NOT NULL
+                      AND lower(l.text) NOT IN (SELECT hw FROM core_excl)
                     GROUP BY lower(l.text)
                     ORDER BY MIN(l.freq_rank) ASC
                     LIMIT {core_size}
@@ -272,3 +312,229 @@ class TestFreqRegressionFix:
         result = _recompute_freq_ranks(raw_freq, form_of_map, lemma_words)
         assert 'schloss' not in result, "pure form-of word must not appear in freq map"
         assert 'schliessen' in result, "target lemma must absorb the rolled-up count"
+
+
+# ---------------------------------------------------------------------------
+# Helpers shared by Rule A1 / A2 tests
+# ---------------------------------------------------------------------------
+
+def _entry(word: str, pos: str, senses: list[dict],
+           forms: list[str] | None = None) -> tuple[dict, int]:
+    """Build a minimal (entry_dict, entry_idx) tuple for valid_entries lists."""
+    e: dict = {'word': word, 'pos': pos, 'senses': senses}
+    if forms:
+        e['forms'] = [{'form': f} for f in forms]
+    return e, 0
+
+
+def _sense(gloss: str, tags: list[str] | None = None) -> dict:
+    """Build a minimal Wiktextract sense dict."""
+    s: dict = {'glosses': [gloss]}
+    if tags:
+        s['tags'] = tags
+    return s
+
+
+# ---------------------------------------------------------------------------
+# Rule A1: apostrophe-text exclusions
+# ---------------------------------------------------------------------------
+
+class TestApostropheExclusions:
+    """_compute_apostrophe_exclusions (Rule A1) must exclude clitic/fragment headwords."""
+
+    def test_apostrophe_leading_excluded(self) -> None:
+        """Headwords starting with ' are excluded: 's, 't, 'm, 're, 'll, 've, 'd."""
+        entries = [
+            _entry("'s", 'particle', [_sense('contraction of is')]),
+            _entry("'t", 'particle', [_sense('contraction of it')]),
+            _entry("'m", 'particle', [_sense('contraction of am')]),
+            _entry("'re", 'particle', [_sense('contraction of are')]),
+            _entry("'ll", 'particle', [_sense('contraction of will')]),
+            _entry("'ve", 'particle', [_sense('contraction of have')]),
+            _entry("'d", 'particle', [_sense('contraction of had')]),
+        ]
+        result = _compute_apostrophe_exclusions(entries)
+        for w in ("'s", "'t", "'m", "'re", "'ll", "'ve", "'d"):
+            assert w in result, f"Expected {w!r} in apostrophe exclusions"
+
+    def test_apostrophe_trailing_excluded(self) -> None:
+        """Headwords ending with ' are excluded: l', d'."""
+        entries = [
+            _entry("l'", 'article', [_sense('French definite article')]),
+            _entry("d'", 'prep', [_sense("French contraction of 'de'")]),
+        ]
+        result = _compute_apostrophe_exclusions(entries)
+        assert "l'" in result
+        assert "d'" in result
+
+    def test_normal_words_not_excluded(self) -> None:
+        """Normal headwords without apostrophes are not in the exclusion set."""
+        entries = [
+            _entry('the', 'det', [_sense('definite article')]),
+            _entry('del', 'prep', [_sense('Spanish: of the')]),
+            _entry('al', 'prep', [_sense('Spanish: to the')]),
+            _entry('zum', 'prep', [_sense('German: to the')]),
+            _entry('du', 'pron', [_sense('German/French: you')]),
+        ]
+        result = _compute_apostrophe_exclusions(entries)
+        assert len(result) == 0, f"Unexpected exclusions: {result}"
+
+    def test_apostrophe_exclusion_affects_core_selection(self) -> None:
+        """Apostrophe-text words do not get is_core=1 even at high frequency."""
+        conn = sqlite3.connect(':memory:')
+        _make_pack(conn)
+        concept_id = 1
+
+        # "'s" at freq_rank=1 (highest), "the" at freq_rank=2.
+        s_id = _insert_lemma(conn, "'s", 'particle', 1)
+        the_id = _insert_lemma(conn, 'the', 'det', 2)
+        _flush_lc(conn.cursor(), [(s_id, concept_id, 1), (the_id, concept_id, 1)])
+        conn.commit()
+
+        # Exclude apostrophe words, core_size=1 → 'the' should win.
+        _mark_core_per_headword(conn, core_size=1, excluded={"'s"})
+
+        s_core = conn.execute(
+            "SELECT is_core FROM lemma WHERE id = ?", (s_id,)
+        ).fetchone()[0]
+        the_core = conn.execute(
+            "SELECT is_core FROM lemma WHERE id = ?", (the_id,)
+        ).fetchone()[0]
+
+        assert s_core == 0, "'s must not be core (apostrophe rule)"
+        assert the_core == 1, "'the' must be core (next eligible word)"
+        conn.close()
+
+
+# ---------------------------------------------------------------------------
+# Rule A2: restricted-register exclusions
+# ---------------------------------------------------------------------------
+
+class TestRestrictedRegisterExclusions:
+    """_compute_restricted_headwords (Rule A2) must exclude all-restricted headwords."""
+
+    def test_all_obsolete_senses_excluded(self) -> None:
+        """Word where every sense is tagged 'obsolete' is excluded."""
+        entries = [
+            _entry('wer', 'pron', [
+                _sense('(obsolete) who', tags=['obsolete']),
+            ]),
+        ]
+        result = _compute_restricted_headwords(entries)
+        assert 'wer' in result
+
+    def test_all_archaic_senses_excluded(self) -> None:
+        """Word where every sense is tagged 'archaic' is excluded."""
+        entries = [
+            _entry('hath', 'verb', [
+                _sense('(archaic) third person singular of have', tags=['archaic']),
+            ]),
+        ]
+        result = _compute_restricted_headwords(entries)
+        assert 'hath' in result
+
+    def test_mixed_restricted_and_unrestricted_keeps_word(self) -> None:
+        """Word with at least one unrestricted sense is NOT excluded."""
+        entries = [
+            _entry('cool', 'adj', [
+                _sense('(informal) fashionable', tags=['informal']),
+                _sense('Having a low temperature.'),  # no restricted tag
+            ]),
+        ]
+        result = _compute_restricted_headwords(entries)
+        assert 'cool' not in result
+
+    def test_colloquial_alone_does_not_restrict(self) -> None:
+        """Senses tagged only 'colloquial' or 'informal' do NOT restrict core.
+
+        Rule A2 intentionally excludes colloquial and informal from the
+        restricted set so words like 'cool', 'gonna', 'yeah' stay eligible.
+        """
+        entries = [
+            _entry('gonna', 'verb', [
+                _sense('(colloquial) going to', tags=['colloquial']),
+            ]),
+        ]
+        result = _compute_restricted_headwords(entries)
+        assert 'gonna' not in result, "'gonna' must stay core-eligible (colloquial is not restricted)"
+
+    def test_internet_headword_not_restricted(self) -> None:
+        """'internet' as a noun is not restricted even though its gloss mentions the internet.
+
+        Rule A2 uses structured sense tags only, NOT gloss text.  The word
+        'internet' has no restricted register tag in its senses; it describes
+        the internet, it is not internet slang.
+        """
+        entries = [
+            _entry('internet', 'noun', [
+                _sense(
+                    'The global system of interconnected computer networks.'
+                    # No 'internet' in sense tags
+                ),
+            ]),
+        ]
+        result = _compute_restricted_headwords(entries)
+        assert 'internet' not in result, (
+            "'internet' must not be restricted — gloss text must not be scanned"
+        )
+
+    def test_del_al_zum_du_not_restricted(self) -> None:
+        """Common function words del, al, zum, du are not restricted."""
+        entries = [
+            _entry('del', 'prep', [_sense('Spanish contraction of de + el')]),
+            _entry('al', 'prep', [_sense('Spanish contraction of a + el')]),
+            _entry('zum', 'prep', [_sense('German contraction of zu + dem')]),
+            _entry('du', 'pron', [_sense('German second-person singular pronoun')]),
+        ]
+        result = _compute_restricted_headwords(entries)
+        assert len(result) == 0, f"Unexpected restrictions: {result}"
+
+    def test_internet_slang_tag_does_restrict(self) -> None:
+        """A sense explicitly tagged 'internet' (slang tag) does count as restricted."""
+        entries = [
+            _entry('lol', 'intj', [
+                _sense('(internet) laughing out loud', tags=['internet']),
+            ]),
+        ]
+        result = _compute_restricted_headwords(entries)
+        assert 'lol' in result
+
+
+# ---------------------------------------------------------------------------
+# _load_core_exclusions
+# ---------------------------------------------------------------------------
+
+class TestLoadCoreExclusions:
+    """_load_core_exclusions reads curation/core_exclusions.txt correctly."""
+
+    def test_loads_matching_lang(self) -> None:
+        """Only lines whose lang column matches lang_code are returned."""
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pathlib.Path(tmp) / 'core_exclusions.txt'
+            p.write_text(
+                "got\ten\tManglish entry\n"
+                "did\ten\tablr inherits freq\n"
+                "worden\tde\tpast participle\n",
+                encoding='utf-8',
+            )
+            result = _load_core_exclusions(pathlib.Path(tmp), 'en')
+        assert result == {'got', 'did'}
+
+    def test_ignores_comments_and_blank_lines(self) -> None:
+        """Lines starting with '#' and blank lines are silently ignored."""
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pathlib.Path(tmp) / 'core_exclusions.txt'
+            p.write_text(
+                "# This is a comment\n"
+                "\n"
+                "won\ten\thomograph\n",
+                encoding='utf-8',
+            )
+            result = _load_core_exclusions(pathlib.Path(tmp), 'en')
+        assert result == {'won'}
+
+    def test_missing_file_returns_empty_set(self) -> None:
+        """When the file does not exist an empty set is returned (not an error)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            result = _load_core_exclusions(pathlib.Path(tmp), 'en')
+        assert result == set()

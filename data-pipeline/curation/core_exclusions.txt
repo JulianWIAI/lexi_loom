@@ -1,0 +1,11 @@
+# Manual core-exclusion overrides for pack_<lang>.db.
+#
+# Format: word<TAB>lang<TAB>reason
+# Lines starting with '#' and blank lines are ignored.
+# 'word' is matched case-insensitively against lower(lemma.text).
+# Edit this file to add or remove entries; a pack rebuild is required.
+#
+got	en	Manglish/obligative sense keeps entry alive but inflected-form frequency dominates; "get" covers the core meaning
+did	en	Noun/abbreviation entry inherits the high frequency of the verb past-tense; "do" is the core word
+am	en	Abbreviation entry inherits frequency of the first-person verb form; not a vocabulary learning target
+won	en	Noun homograph inherits frequency of the verb past-tense form; re-evaluate after each rebuild

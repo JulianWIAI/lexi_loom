@@ -1,11 +1,68 @@
 """Tests for pipeline/normalizer.py.
 
 Covers text_unaccented() and text_sort() with hand-written expected values
-for English, German, and Spanish input strings.
+for English, German, and Spanish input strings, plus a parametrized suite
+loaded from tests/fixtures/normalizer_cases.csv.
+
+The CSV covers the characters ß, ä, ö, ü, ñ, é and uppercase variants and
+is shared with the app test session so the same cases can be reused.
 """
 
+import csv
+import pathlib
 import pytest
 from pipeline.normalizer import text_sort, text_unaccented
+
+# ---------------------------------------------------------------------------
+# CSV-driven parametrized tests
+# ---------------------------------------------------------------------------
+
+_FIXTURES_DIR = pathlib.Path(__file__).parent / 'fixtures'
+
+
+def _load_normalizer_cases() -> list[tuple[str, str, str, str]]:
+    """Load test cases from normalizer_cases.csv.
+
+    Returns a list of (input, lang, fn, expected) tuples, skipping comment
+    lines and blank lines.
+
+    Returns:
+        List of (input, lang, fn, expected) tuples.
+    """
+    cases: list[tuple[str, str, str, str]] = []
+    csv_path = _FIXTURES_DIR / 'normalizer_cases.csv'
+    with csv_path.open(encoding='utf-8', newline='') as fh:
+        reader = csv.DictReader(row for row in fh if not row.startswith('#'))
+        for row in reader:
+            if not row.get('input'):
+                continue
+            cases.append((row['input'], row['lang'], row['fn'], row['expected']))
+    return cases
+
+
+@pytest.mark.parametrize('input_text,lang,fn,expected', _load_normalizer_cases())
+def test_normalizer_csv_cases(
+    input_text: str,
+    lang: str,
+    fn: str,
+    expected: str,
+) -> None:
+    """Parametrized test driven by tests/fixtures/normalizer_cases.csv.
+
+    Covers ß, ä, ö, ü, ñ, é, uppercase, and multi-character words for both
+    text_unaccented() and text_sort().  The same CSV is used by the app test
+    session for consistency.
+    """
+    if fn == 'unaccented':
+        result = text_unaccented(input_text)
+    elif fn == 'sort':
+        result = text_sort(input_text, lang)
+    else:
+        pytest.fail(f"Unknown fn {fn!r} in CSV")
+    assert result == expected, (
+        f"normalizer({input_text!r}, lang={lang!r}, fn={fn!r}): "
+        f"expected {expected!r}, got {result!r}"
+    )
 
 
 class TestTextUnaccented:

@@ -34,7 +34,7 @@ from pathlib import Path
 
 from pipeline.db_schema import SCHEMA_VERSION, create_pack_db, populate_fts
 from pipeline.entry_filter import EntryFilter
-from pipeline.form_of_detector import is_form_of
+from pipeline.form_of_detector import is_form_of, is_first_sense_primary
 from pipeline.frequency_loader import load_frequency_file
 from pipeline.normalizer import text_sort, text_unaccented
 from pipeline.tatoeba_index import TatoebaIndex
@@ -89,6 +89,14 @@ _CONTENT_POS: frozenset[str] = frozenset({
 
 # Log progress every N lemmas inserted.
 _PROGRESS_INTERVAL: int = 5_000
+
+# Sense tags that mark a sense as belonging to a restricted register.
+# A core headword is excluded when EVERY sense across ALL its surviving entries
+# carries at least one of these tags (Rule A2).  Colloquial and informal do NOT
+# restrict core eligibility — only these five registers do.
+_RESTRICTED_REGISTER_TAGS: frozenset[str] = frozenset({
+    'obsolete', 'archaic', 'dialectal', 'nonstandard', 'internet',
+})
 
 
 def _extract_ipa(entry: dict) -> str | None:
@@ -146,6 +154,102 @@ def _extract_gender(entry: dict) -> tuple[str | None, str | None]:
                 return code, article
 
     return None, None
+
+
+def _load_core_exclusions(curation_dir: Path, lang_code: str) -> set[str]:
+    """Load manual core-exclusion words for *lang_code* from core_exclusions.txt.
+
+    The file lives at curation/core_exclusions.txt relative to the pipeline
+    root.  Each non-comment, non-blank line must be tab-separated:
+        word<TAB>lang<TAB>reason
+
+    Only rows whose lang column matches *lang_code* are returned.
+
+    Args:
+        curation_dir: Directory containing core_exclusions.txt.
+        lang_code:    BCP-47 code of the pack being built, e.g. 'en'.
+
+    Returns:
+        Lowercased set of headword strings to exclude from core.
+    """
+    path = curation_dir / 'core_exclusions.txt'
+    if not path.exists():
+        return set()
+    result: set[str] = set()
+    for raw_line in path.read_text(encoding='utf-8').splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith('#'):
+            continue
+        parts = line.split('\t')
+        if len(parts) >= 2 and parts[1].strip() == lang_code:
+            word = parts[0].strip().lower()
+            if word:
+                result.add(word)
+    return result
+
+
+def _compute_apostrophe_exclusions(valid_entries: list[tuple[dict, int]]) -> set[str]:
+    """Return headword strings that start or end with an apostrophe (Rule A1).
+
+    Apostrophe-initial or -final headwords are contractions, clitics or
+    fragments (e.g. 's, 't, 'm, 're, 'll, 've, 'd, l', d').  They must not
+    be selected as core headwords regardless of frequency.
+
+    Args:
+        valid_entries: List of (entry_dict, entry_idx) from Pass 2.
+
+    Returns:
+        Lowercased set of headword strings to exclude from core.
+    """
+    excluded: set[str] = set()
+    for entry, _ in valid_entries:
+        w = entry.get('word', '').lower()
+        if w and (w.startswith("'") or w.endswith("'")):
+            excluded.add(w)
+    return excluded
+
+
+def _compute_restricted_headwords(valid_entries: list[tuple[dict, int]]) -> set[str]:
+    """Return headwords where every sense across all entries is restricted (Rule A2).
+
+    A headword is restricted when ALL senses of ALL its surviving (non-form-of)
+    entries carry at least one tag from _RESTRICTED_REGISTER_TAGS (obsolete,
+    archaic, dialectal, nonstandard, internet).  Senses tagged only as
+    colloquial or informal are NOT restricted.
+
+    Matching is performed against structured sense tags only — gloss text is
+    not examined to avoid false positives (e.g. the word 'internet' has the
+    string 'internet' in its glosses but its sense tags are not restricted).
+
+    Args:
+        valid_entries: List of (entry_dict, entry_idx) from Pass 2.
+
+    Returns:
+        Lowercased set of headword strings to exclude from core.
+    """
+    # Track per word whether we have found at least one unrestricted sense.
+    # Initialise to False on first encounter; set True as soon as one clear
+    # (un-restricted) sense is found so we can short-circuit remaining entries.
+    word_has_unrestricted: dict[str, bool] = {}
+
+    for entry, _ in valid_entries:
+        w = entry.get('word', '').lower()
+        if not w:
+            continue
+        if word_has_unrestricted.get(w, False):
+            continue   # already found an unrestricted sense for this word
+
+        if w not in word_has_unrestricted:
+            word_has_unrestricted[w] = False
+
+        for sense in entry.get('senses', []):
+            sense_tags = set(sense.get('tags', []))
+            if not (sense_tags & _RESTRICTED_REGISTER_TAGS):
+                # This sense carries no restricted register tag.
+                word_has_unrestricted[w] = True
+                break
+
+    return {w for w, has_unr in word_has_unrestricted.items() if not has_unr}
 
 
 def _stream_jsonl_gz(path: Path):
@@ -364,6 +468,12 @@ def run_build_pack(
         # Collect valid entries for the insertion loop below.
         valid_entries: list[tuple[dict, int]] = []  # (entry, entry_idx)
 
+        # Track entries skipped by the first-sense-primary heuristic that also
+        # have at least one secondary sense with translations.  Stored in pack
+        # meta for the validate report (potential coverage-loss indicator).
+        heuristic_primary_total = 0   # all first-sense-primary skips
+        heuristic_with_trans: list[str] = []  # those with secondary translations
+
         for entry in _stream_jsonl_gz(dump_path):
             if entry.get('lang_code') != lang_code:
                 continue
@@ -377,6 +487,14 @@ def run_build_pack(
                 if target:
                     form_of_map[word.lower()] = target
                 form_of_count += 1
+
+                # Check whether this skip was caused only by first-sense-primary.
+                if is_first_sense_primary(entry):
+                    heuristic_primary_total += 1
+                    senses = entry.get('senses', [])
+                    if any(s.get('translations', []) for s in senses[1:]):
+                        heuristic_with_trans.append(word.lower())
+
                 continue
 
             # Increment entry_idx AFTER the skip check so that skipped entries
@@ -407,6 +525,36 @@ def run_build_pack(
         )
         print(f"  Rolled up frequency for {rolled_up:,} distinct lemmas "
               f"from {form_of_count:,} form-of entries.")
+
+        # --- Step 2b: compute core exclusion sets (Rules A1, A2, manual) ------
+
+        # Rule A1: headwords whose text starts or ends with an apostrophe.
+        apostrophe_excl = _compute_apostrophe_exclusions(valid_entries)
+
+        # Rule A2: headwords whose every sense across all entries carries a
+        # restricted register tag.  Uses structured sense tags only.
+        restricted_excl = _compute_restricted_headwords(valid_entries)
+
+        # Manual exclusions from curation/core_exclusions.txt.
+        curation_dir = raw_dir.parent / 'curation'
+        manual_excl = _load_core_exclusions(curation_dir, lang_code)
+
+        core_excluded: set[str] = apostrophe_excl | restricted_excl | manual_excl
+
+        print(f"  Core exclusions: {len(apostrophe_excl)} apostrophe (Rule A1), "
+              f"{len(restricted_excl)} restricted-register (Rule A2), "
+              f"{len(manual_excl)} manual — {len(core_excluded)} total.")
+
+        # Persist the exclusion set in a temporary table so the core CTE can
+        # reference it without passing potentially thousands of SQL parameters.
+        pack_conn.execute(
+            "CREATE TEMP TABLE IF NOT EXISTS core_excl(hw TEXT PRIMARY KEY)"
+        )
+        if core_excluded:
+            pack_conn.executemany(
+                "INSERT OR IGNORE INTO core_excl VALUES (?)",
+                [(w,) for w in core_excluded],
+            )
 
         # --- Step 3: load pending concept links ------------------------------
 
@@ -495,17 +643,20 @@ def run_build_pack(
         # A headword qualifies only if it has at least one content-POS row with a
         # concept link.  Take the minimum freq_rank (best rank) across all
         # content-POS rows of that headword; NULLs sort last.
+        # Headwords in core_excl (Rules A1, A2, manual) are excluded before
+        # the LIMIT so they never displace genuine vocabulary words.
         # Step 5b: mark every row of those headwords (including non-content POS rows).
         cur.execute(
             f"""UPDATE lemma SET is_core = 1
                 WHERE lower(text) IN (
-                    -- CTE: find the 3000 most frequent headword strings
+                    -- CTE: find the 3000 most frequent eligible headword strings
                     WITH core_headwords AS (
                         SELECT lower(l.text) AS hw
                         FROM lemma l
                         JOIN lemma_concept lc ON lc.lemma_id = l.id
                         WHERE l.pos IN ({pos_placeholders})
                           AND l.freq_rank IS NOT NULL
+                          AND lower(l.text) NOT IN (SELECT hw FROM core_excl)
                         GROUP BY lower(l.text)
                         ORDER BY MIN(l.freq_rank) ASC
                         LIMIT {CORE_SIZE}
@@ -612,6 +763,23 @@ def run_build_pack(
         print("  Rebuilding FTS index …")
         populate_fts(pack_conn)
         print("  FTS index ready.")
+
+        # --- Step 8: store first-sense-primary heuristic stats in meta --------
+        # validate.py reads these to report potential secondary-sense coverage
+        # loss caused by the first-sense-primary heuristic.
+        heuristic_samples = ','.join(sorted(set(heuristic_with_trans))[:30])
+        cur.executemany(
+            "INSERT OR IGNORE INTO meta(key, value) VALUES (?, ?)",
+            [
+                ('first_sense_heuristic_primary_total', str(heuristic_primary_total)),
+                ('first_sense_heuristic_with_translations',
+                 str(len(heuristic_with_trans))),
+                ('first_sense_heuristic_samples', heuristic_samples),
+            ],
+        )
+        pack_conn.commit()
+        print(f"  First-sense-primary heuristic: {heuristic_primary_total} entries "
+              f"total, {len(heuristic_with_trans)} with secondary-sense translations.")
 
     finally:
         base_conn.close()
