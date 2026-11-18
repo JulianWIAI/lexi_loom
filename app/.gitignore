@@ -44,5 +44,10 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
+# Generated SQLite database packs (built by app/tool/build_fixtures.py and
+# the data pipeline). Source .sql files are committed; binaries are not.
+/assets/db/*.db
+/test/fixtures/db/*.db
+
 # Widget Preview related
 .widget_preview/

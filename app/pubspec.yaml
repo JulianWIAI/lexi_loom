@@ -22,10 +22,9 @@ dependencies:
   go_router: ^18.1.4
 
   # Read-only SQLite access for dictionary packs (base.db, pack_<lang>.db).
+  # sqlite3 v3.x uses Dart hooks to bundle the native library automatically on
+  # all platforms including Windows desktop test runs; no helper package needed.
   sqlite3: ^3.9.1
-  # Bundles the SQLite native library for Android, Windows, Linux and macOS.
-  # Requires Android minSdk 21; see docs/DECISIONS.md.
-  sqlite3_flutter_libs: ^0.6.0+eol
 
   # User data (favorites, history) stored in a separate drift-managed database.
   # drift wraps SQLite with a type-safe Dart query API and code generation.
