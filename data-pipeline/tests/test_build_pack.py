@@ -1,0 +1,221 @@
+"""Tests for core selection logic and form-of exclusion in build_pack.py.
+
+Uses in-memory SQLite databases and minimal fixture data so no raw files
+or real pipeline runs are required.
+
+Architecture position: tests for pipeline/build_pack.py helpers.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+import pytest
+
+from pipeline.db_schema import create_pack_db
+from pipeline.build_pack import _CONTENT_POS, CORE_SIZE, _flush_lc
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _make_pack(conn: sqlite3.Connection) -> None:
+    """Apply the pack schema to *conn*."""
+    create_pack_db(conn)
+
+
+def _insert_lemma(
+    conn: sqlite3.Connection,
+    text: str,
+    pos: str,
+    freq_rank: int | None,
+) -> int:
+    """Insert one lemma row and return its id."""
+    cur = conn.execute(
+        """INSERT INTO lemma(text, text_sort, text_unaccented, pos, freq_rank, is_core)
+           VALUES (?, ?, ?, ?, ?, 0)""",
+        (text, text.lower(), text.lower(), pos, freq_rank),
+    )
+    return cur.lastrowid
+
+
+def _insert_concept(conn: sqlite3.Connection, stable_key: str, pos: str) -> int:
+    """Insert a minimal concept row and return its id (into an in-memory DB)."""
+    cur = conn.execute(
+        "INSERT INTO concept(stable_key, gloss_en, pos) VALUES (?, ?, ?)",
+        (stable_key, f"gloss for {stable_key}", pos),
+    )
+    return cur.lastrowid
+
+
+def _mark_core_per_headword(
+    pack_conn: sqlite3.Connection,
+    core_size: int,
+) -> None:
+    """Run the is_core update logic from build_pack against pack_conn.
+
+    Replicates the SQL from run_build_pack step 5 without the full pipeline.
+    """
+    pos_placeholders = ','.join('?' * len(_CONTENT_POS))
+    content_pos_list = list(_CONTENT_POS)
+    pack_conn.execute(
+        f"""UPDATE lemma SET is_core = 1
+            WHERE lower(text) IN (
+                WITH core_headwords AS (
+                    SELECT lower(l.text) AS hw
+                    FROM lemma l
+                    JOIN lemma_concept lc ON lc.lemma_id = l.id
+                    WHERE l.pos IN ({pos_placeholders})
+                      AND l.freq_rank IS NOT NULL
+                    GROUP BY lower(l.text)
+                    ORDER BY MIN(l.freq_rank) ASC
+                    LIMIT {core_size}
+                )
+                SELECT hw FROM core_headwords
+            )""",
+        content_pos_list,
+    )
+    pack_conn.commit()
+
+
+# ---------------------------------------------------------------------------
+# Tests
+# ---------------------------------------------------------------------------
+
+class TestCoreSelectionPerHeadword:
+    """is_core must be set for every row of a qualifying headword, not just one."""
+
+    def test_all_rows_of_core_headword_are_marked(self) -> None:
+        """All rows of the top-ranked headword receive is_core = 1.
+
+        Fixture: "run" has 5 rows (noun + verb × 2 each at freq_rank=1).
+        A second word "table" has freq_rank=2.  With core_size=1 only "run"
+        qualifies.  All 5 "run" rows must be marked, plus 0 "table" rows.
+        """
+        conn = sqlite3.connect(":memory:")
+        _make_pack(conn)
+
+        # Insert a concept for the in-memory concept reference.
+        # lemma_concept references concept.id, but concept is in base.db.
+        # For the test we bypass FK checks (no PRAGMA foreign_keys = ON here).
+        concept_noun = 1
+        concept_verb = 2
+
+        # Insert 5 rows for "run": 2 noun + 2 verb + 1 extra noun, all freq_rank=1.
+        run_noun1 = _insert_lemma(conn, 'run', 'noun', 1)
+        run_noun2 = _insert_lemma(conn, 'run', 'noun', 1)
+        run_verb1 = _insert_lemma(conn, 'run', 'verb', 1)
+        run_verb2 = _insert_lemma(conn, 'run', 'verb', 1)
+        run_noun3 = _insert_lemma(conn, 'run', 'noun', 1)
+
+        # "table" gets freq_rank=2.
+        table_id = _insert_lemma(conn, 'table', 'noun', 2)
+
+        # Connect lemmas to concept IDs (bypassing FK).
+        lc_rows = [
+            (run_noun1, concept_noun, 1),
+            (run_noun2, concept_noun, 1),
+            (run_verb1, concept_verb, 1),
+            (run_verb2, concept_verb, 1),
+            (run_noun3, concept_noun, 1),
+            (table_id, concept_noun, 1),
+        ]
+        _flush_lc(conn.cursor(), lc_rows)
+        conn.commit()
+
+        # Mark core with size=1 (only the best headword qualifies).
+        _mark_core_per_headword(conn, core_size=1)
+
+        # All 5 "run" rows must be is_core=1.
+        run_core_rows = conn.execute(
+            "SELECT COUNT(*) FROM lemma WHERE lower(text) = 'run' AND is_core = 1"
+        ).fetchone()[0]
+        assert run_core_rows == 5, f"Expected 5, got {run_core_rows}"
+
+        # "table" must not be core.
+        table_core = conn.execute(
+            "SELECT is_core FROM lemma WHERE id = ?", (table_id,)
+        ).fetchone()[0]
+        assert table_core == 0
+
+        # Exactly 1 distinct headword is core.
+        distinct_core_hw = conn.execute(
+            "SELECT COUNT(DISTINCT lower(text)) FROM lemma WHERE is_core = 1"
+        ).fetchone()[0]
+        assert distinct_core_hw == 1
+
+        conn.close()
+
+    def test_headword_outside_top_n_not_core(self) -> None:
+        """A word ranked beyond core_size=1 must have is_core = 0."""
+        conn = sqlite3.connect(":memory:")
+        _make_pack(conn)
+
+        concept_id = 10
+        word_a = _insert_lemma(conn, 'alpha', 'noun', 1)
+        word_b = _insert_lemma(conn, 'beta', 'noun', 3001)
+
+        _flush_lc(conn.cursor(), [(word_a, concept_id, 1), (word_b, concept_id, 1)])
+        conn.commit()
+
+        _mark_core_per_headword(conn, core_size=1)
+
+        alpha_core = conn.execute(
+            "SELECT is_core FROM lemma WHERE id = ?", (word_a,)
+        ).fetchone()[0]
+        beta_core = conn.execute(
+            "SELECT is_core FROM lemma WHERE id = ?", (word_b,)
+        ).fetchone()[0]
+
+        assert alpha_core == 1
+        assert beta_core == 0
+
+        conn.close()
+
+
+class TestFormOfExcludedFromCore:
+    """Form-of entries must not appear as lemma rows and therefore not in core."""
+
+    def test_form_of_entry_not_created(self) -> None:
+        """is_form_of correctly returns True for a pure inflection entry.
+
+        This test verifies the detector at the unit level; the integration
+        with build_pack is verified by the absence of form-of rows in the pack.
+        """
+        from pipeline.form_of_detector import is_form_of
+
+        # Typical German past-tense entry.
+        entry = {
+            'word': 'schloss',
+            'pos': 'verb',
+            'senses': [
+                {
+                    'glosses': ['simple past of schließen'],
+                    'form_of': [{'word': 'schließen'}],
+                }
+            ],
+        }
+        is_fo, target = is_form_of(entry)
+        assert is_fo is True
+        assert target == 'schließen'
+
+    def test_non_form_of_entry_created(self) -> None:
+        """is_form_of returns False for a substantive entry.
+
+        A substantive entry must pass through and be inserted as a lemma row.
+        """
+        from pipeline.form_of_detector import is_form_of
+
+        entry = {
+            'word': 'Schloss',
+            'pos': 'noun',
+            'senses': [
+                {
+                    'glosses': ['A castle or palace.'],
+                    'form_of': [],
+                }
+            ],
+        }
+        is_fo, target = is_form_of(entry)
+        assert is_fo is False
+        assert target is None

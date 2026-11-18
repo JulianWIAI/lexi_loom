@@ -2,6 +2,8 @@
 
 Uses tmp_path fixtures to create small in-memory frequency files
 without touching the real data-pipeline/raw/ directory.
+
+load_frequency_file now returns {word_lower: (rank, count)} tuples.
 """
 
 import pytest
@@ -19,11 +21,19 @@ def freq_file(tmp_path: Path) -> Path:
 
 
 def test_rank_order(freq_file: Path) -> None:
-    """Most frequent word gets rank 1."""
+    """Most frequent word gets rank 1; returned as (rank, count) tuple."""
     freq = load_frequency_file(freq_file)
-    assert freq["the"] == 1
-    assert freq["you"] == 2
-    assert freq["bank"] == 3
+    # Each value is (rank, count).
+    assert freq["the"][0] == 1
+    assert freq["you"][0] == 2
+    assert freq["bank"][0] == 3
+
+
+def test_count_returned(freq_file: Path) -> None:
+    """Raw counts are preserved in the second element of the tuple."""
+    freq = load_frequency_file(freq_file)
+    assert freq["the"][1] == 5_000_000
+    assert freq["bank"][1] == 300_000
 
 
 def test_lowercased(freq_file: Path) -> None:
@@ -39,8 +49,8 @@ def test_case_insensitive_lookup(tmp_path: Path) -> None:
     p = tmp_path / "upper.txt"
     p.write_text("The 999\nBank 500\n", encoding='utf-8')
     freq = load_frequency_file(p)
-    assert freq["the"] == 1
-    assert freq["bank"] == 2
+    assert freq["the"][0] == 1
+    assert freq["bank"][0] == 2
 
 
 def test_blank_lines_skipped(tmp_path: Path) -> None:
@@ -48,8 +58,8 @@ def test_blank_lines_skipped(tmp_path: Path) -> None:
     p = tmp_path / "blanks.txt"
     p.write_text("\nword1 100\n\nword2 50\n\n", encoding='utf-8')
     freq = load_frequency_file(p)
-    assert freq["word1"] == 1
-    assert freq["word2"] == 2
+    assert freq["word1"][0] == 1
+    assert freq["word2"][0] == 2
 
 
 def test_missing_file_raises(tmp_path: Path) -> None:
@@ -64,4 +74,4 @@ def test_duplicate_word_keeps_first(tmp_path: Path) -> None:
     p.write_text("bank 1000\nother 500\nbank 200\n", encoding='utf-8')
     freq = load_frequency_file(p)
     # 'bank' appears at rank 1 (first occurrence); should stay 1, not 3.
-    assert freq["bank"] == 1
+    assert freq["bank"][0] == 1

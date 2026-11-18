@@ -47,3 +47,19 @@ here with its date, rationale, and alternatives considered.
 **Follow-up:** Coverage report after `validate` will confirm whether English Wiktionary DE/ES entries cover the core 3000. If <60%, revisit native-language dumps or supplement with Open Multilingual WordNet.
 
 ---
+
+## 2026-11-18 — Phase 0C: five data-quality fixes
+
+**Decision:** Implemented five fixes to build_base.py, build_pack.py, tatoeba_index.py, db_schema.py and validate.py as specified in Prompt 0C.
+
+**Finding 1 (inflected forms):** Form-of entries are detected by pipeline/form_of_detector.py and excluded from lemma rows. Their frequency counts are rolled up into the target lemma before computing freq_rank. Detector checks senses[n].form_of and common form-of gloss prefixes.
+
+**Finding 2 (is_core per headword):** Core selection now groups by lower(text), takes the minimum freq_rank of content-POS rows with a concept link, selects the top 3000 headword texts, and marks every row of those headwords. Content POS excludes names, symbols, affixes, contractions and punctuation. The LIMIT 3000 now counts distinct headwords, not rows.
+
+**Finding 3 (concept links per entry):** pending_link now has columns (lang_code, word_lower, pos, entry_idx, concept_id). EN entries are numbered by their order of appearance in the dump within (word_lower, pos). DE/ES translation targets use entry_idx=0, filtered by the POS of the English source entry. Limitation: if a future Wiktionary dump reorders entries of the same (word, pos) group, concept assignments shift; acceptable because stable_key keeps concept identity stable and entry_idx is never surfaced to the user.
+
+**Finding 4 (example quality):** Sentences are chosen by quality: 4–15 words, exact written form (case-sensitive for German nouns), prefer sentences with at least one translation. example_translation table replaces the single translation_en column. author is NULL pending sentences_detailed.csv download.
+
+**Finding 5 (extended validate):** validate now reports concept distribution, inflected-form count in core, identical-concept-set headwords, example_translation coverage, pair coverage matrix, and writes out/review_<lang>.txt for manual review.
+
+---

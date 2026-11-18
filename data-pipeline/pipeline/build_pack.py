@@ -2,15 +2,23 @@
 
 For each target language the pack contains:
   - lemma rows with text, sort key, search key, IPA, POS, gender, article
-  - lemma_concept links (via pending_link table in base.db)
-  - freq_rank and is_core flag (top 3000 lemmas with concept links)
-  - example sentences from Tatoeba (one per lemma where available)
+  - lemma_concept links (via pending_link table in base.db, per entry)
+  - freq_rank and is_core flag (top 3000 headwords with concept links)
+  - example sentences from Tatoeba with example_translation rows
   - FTS5 full-text search index
 
 Data sources per language:
   - EN: kaikki_en.jsonl.gz (English Wiktionary)
-  - DE: kaikki_de.jsonl.gz (German Wiktionary)
-  - ES: kaikki_es.jsonl.gz (Spanish Wiktionary)
+  - DE: kaikki_en.jsonl.gz (German entries in English Wiktionary)
+  - ES: kaikki_en.jsonl.gz (Spanish entries in English Wiktionary)
+
+Finding 1: form-of entries (inflected forms) are excluded from lemma rows.
+           Their frequency counts are rolled up into the target lemma.
+Finding 2: is_core is set per headword (grouped by lower(text)), not per row.
+Finding 3: concept links are looked up by (word_lower, pos, entry_idx) so that
+           noun rows receive only noun concepts.
+Finding 4: examples use the new TatoebaIndex.find_example signature and store
+           translations in example_translation rows.
 
 Architecture position: cli.py → build_pack.py → data-pipeline/out/pack_<lang>.db
 """
@@ -25,11 +33,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from pipeline.db_schema import SCHEMA_VERSION, create_pack_db, populate_fts
+from pipeline.form_of_detector import is_form_of
 from pipeline.frequency_loader import load_frequency_file
 from pipeline.normalizer import text_sort, text_unaccented
 from pipeline.tatoeba_index import TatoebaIndex
 
-# Number of lemmas marked is_core per language (most frequent with concept link).
+# Number of distinct headwords marked is_core per language.
 CORE_SIZE: int = 3000
 
 # All languages are extracted from the single English Wiktextract dump.
@@ -67,6 +76,15 @@ _GENDER_CODE: dict[str, str] = {
     'neuter': 'n',
     'common': 'c',
 }
+
+# Content POS values that count toward the 3000 core headword limit.
+# Non-content parts of speech (names, symbols, affixes, contractions,
+# punctuation) are excluded so that core selection focuses on vocabulary words.
+_CONTENT_POS: frozenset[str] = frozenset({
+    'noun', 'verb', 'adj', 'adv', 'phrase', 'intj', 'pron',
+    'prep', 'prep_phrase', 'proverb', 'num', 'conj', 'det',
+    'particle', 'article', 'postp', 'adv_phrase',
+})
 
 # Log progress every N lemmas inserted.
 _PROGRESS_INTERVAL: int = 5_000
@@ -116,9 +134,8 @@ def _extract_gender(entry: dict) -> tuple[str | None, str | None]:
     # E.g. "Bank f" or "Haus n" in German head template expansions.
     for tmpl in entry.get('head_templates', []):
         expansion: str = tmpl.get('expansion', '')
-        # German gender markers: ' m', ' f', ' n' at end of word or before comma.
-        # Regex is explained: space + gender-letter + (end-of-string or comma/space).
         import re
+        # Regex matches whole-word gender words in the expansion string.
         match = re.search(r'\b(masculine|feminine|neuter|common)\b', expansion, re.IGNORECASE)
         if match:
             tag = match.group(1).lower()
@@ -156,29 +173,70 @@ def _stream_jsonl_gz(path: Path):
                   file=sys.stderr)
 
 
-def _load_pending_links(base_conn: sqlite3.Connection, lang_code: str) -> dict[str, list[int]]:
+def _load_pending_links(
+    base_conn: sqlite3.Connection,
+    lang_code: str,
+) -> dict[tuple[str, str, int], list[int]]:
     """Load all pending concept links for *lang_code* from base.db.
 
-    Returns a dict mapping lowercase lemma text to a list of concept IDs.
-    One lemma may map to multiple concepts (polysemy).
+    Returns a dict keyed by (word_lower, pos, entry_idx) mapping to a list of
+    concept IDs.  This granularity means noun rows in the pack will only receive
+    noun concepts, and verb rows will only receive verb concepts.
+
+    For DE/ES packs, entry_idx is always 0 for all translation targets because
+    the target-language dump order is independent of the English dump order.
 
     Args:
         base_conn: Open read-only connection to base.db.
         lang_code: BCP-47 code, e.g. 'de'.
 
     Returns:
-        Dict: {word_lower: [concept_id, ...]}
+        Dict: {(word_lower, pos, entry_idx): [concept_id, ...]}
     """
-    # This query retrieves all translation targets recorded during build_base
-    # for the requested language.
+    # Retrieve all pending links for the requested language with per-entry keys.
     cur = base_conn.execute(
-        "SELECT word_lower, concept_id FROM pending_link WHERE lang_code = ?",
+        "SELECT word_lower, pos, entry_idx, concept_id FROM pending_link WHERE lang_code = ?",
         (lang_code,),
     )
-    result: dict[str, list[int]] = {}
-    for word_lower, concept_id in cur:
-        result.setdefault(word_lower, []).append(concept_id)
+    result: dict[tuple[str, str, int], list[int]] = {}
+    for word_lower, pos, entry_idx, concept_id in cur:
+        key = (word_lower, pos, entry_idx)
+        result.setdefault(key, []).append(concept_id)
     return result
+
+
+def _recompute_freq_ranks(
+    raw_freq: dict[str, tuple[int, int]],
+    form_of_map: dict[str, str],
+) -> dict[str, int]:
+    """Adjust frequency counts for form-of words and return new rank mapping.
+
+    For each form-of word found in the frequency list, its count is added to
+    the target lemma's count.  Ranks are then recomputed from the adjusted
+    counts (rank 1 = highest count).
+
+    Args:
+        raw_freq:     {word_lower: (rank, count)} from load_frequency_file.
+        form_of_map:  {form_lower: target_lemma_lower} from is_form_of detection.
+
+    Returns:
+        {word_lower: adjusted_rank} with ranks starting at 1 for form-of targets.
+        Words not in raw_freq are absent from the returned dict.
+    """
+    # Build adjusted count dict starting from the raw counts.
+    adjusted: dict[str, int] = {w: cnt for w, (_, cnt) in raw_freq.items()}
+
+    # Roll up form-of counts into their target lemmas.
+    for form_word, target_lemma in form_of_map.items():
+        form_count = raw_freq.get(form_word, (0, 0))[1]
+        if form_count and target_lemma in adjusted:
+            adjusted[target_lemma] += form_count
+        # Remove the form-of word so it does not get a lemma row.
+        adjusted.pop(form_word, None)
+
+    # Recompute ranks: sort descending by count, assign 1-based ranks.
+    sorted_words = sorted(adjusted.items(), key=lambda kv: kv[1], reverse=True)
+    return {word: rank for rank, (word, _) in enumerate(sorted_words, start=1)}
 
 
 def run_build_pack(
@@ -190,11 +248,13 @@ def run_build_pack(
     """Build data-pipeline/out/pack_<lang>.db.
 
     Steps:
-    1. Stream the language-specific Wiktextract dump and insert lemma rows.
-    2. Load pending_link from base.db and insert lemma_concept rows.
-    3. Set freq_rank from the hermitdave frequency list.
-    4. Mark is_core = 1 for the top CORE_SIZE lemmas with concept links.
-    5. Attach one Tatoeba example sentence per lemma where available.
+    1. Load frequency data and detect form-of entries to build adjusted ranks.
+    2. Stream the language-specific Wiktextract dump; skip form-of entries and
+       insert lemma rows.
+    3. Load pending_link from base.db and insert lemma_concept rows per entry.
+    4. Mark is_core = 1 for the top CORE_SIZE distinct headwords with concept links.
+    5. Attach one Tatoeba example sentence per core lemma where available, and
+       store translations in example_translation rows.
     6. Rebuild the FTS5 lemma_fts index.
 
     Args:
@@ -258,27 +318,30 @@ def run_build_pack(
             ],
         )
 
-        # --- Step 1: load pending concept links ----------------------------
-
-        print(f"  Loading pending links for '{lang_code}' from base.db …")
-        # pending_links: {word_lower: [concept_id, ...]}
-        pending_links = _load_pending_links(base_conn, lang_code)
-        print(f"  {len(pending_links):,} unique lemma strings with concept links.")
-
-        # --- Step 2: load frequency ranks ----------------------------------
+        # --- Step 1: load frequency data and build form-of map ---------------
 
         print(f"  Loading frequency file {freq_path.name} …")
-        freq_map = load_frequency_file(freq_path)
-        print(f"  {len(freq_map):,} words in frequency list.")
+        # raw_freq: {word_lower: (rank, count)}
+        raw_freq = load_frequency_file(freq_path)
+        print(f"  {len(raw_freq):,} words in frequency list.")
 
-        # --- Step 3: stream Wiktextract dump and insert lemmas -------------
+        # form_of_map populated during the streaming pass below.
+        # Maps form_lower -> target_lemma_lower for entries that are purely
+        # grammatical inflections with no substantive definition.
+        form_of_map: dict[str, str] = {}
 
-        print(f"  Streaming {dump_path.name} …")
-        lemma_count = 0
-        linked_count = 0
+        # --- Step 2: stream Wiktextract dump (first pass: build form_of_map) --
 
-        # Buffer (lemma_id, concept_id, sense_rank) for batch insert.
-        lc_buffer: list[tuple[int, int, int]] = []
+        print(f"  Streaming {dump_path.name} to detect form-of entries …")
+        form_of_count = 0
+        # entry_counters_pack counts (word_lower, pos) occurrences in this pass
+        # so that the EN pack lookup key (word_lower, pos, entry_idx) matches
+        # the entry_idx used by build_base.py.
+        entry_counters_pack: dict[tuple[str, str], int] = {}
+
+        # Collect all valid non-form-of entries so we can insert them in Step 3.
+        # We buffer them in a list to avoid streaming the file twice.
+        valid_entries: list[tuple[dict, int]] = []  # (entry, entry_idx)
 
         for entry in _stream_jsonl_gz(dump_path):
             # Filter to the target language only.
@@ -288,6 +351,53 @@ def run_build_pack(
             pos = entry.get('pos', '').strip()
             if not word or not pos:
                 continue
+
+            # Determine per-entry index for this (word_lower, pos) pair.
+            entry_key = (word.lower(), pos)
+            entry_idx = entry_counters_pack.get(entry_key, 0)
+            entry_counters_pack[entry_key] = entry_idx + 1
+
+            # Finding 1: skip entries that are purely grammatical form-of references.
+            is_fo, target = is_form_of(entry)
+            if is_fo and target:
+                form_of_map[word.lower()] = target
+                form_of_count += 1
+                continue
+
+            valid_entries.append((entry, entry_idx))
+
+        print(f"  Excluded {form_of_count:,} form-of entries.")
+
+        # Build the adjusted frequency map after collecting form_of_map.
+        freq_map = _recompute_freq_ranks(raw_freq, form_of_map)
+
+        # Count how many distinct lemmas received rolled-up frequency.
+        rolled_up = sum(
+            1 for form_word, target in form_of_map.items()
+            if raw_freq.get(form_word, (0, 0))[1] and target in freq_map
+        )
+        print(f"  Rolled up frequency for {rolled_up:,} distinct lemmas "
+              f"from {form_of_count:,} form-of entries.")
+
+        # --- Step 3: load pending concept links ------------------------------
+
+        print(f"  Loading pending links for '{lang_code}' from base.db …")
+        # pending_links: {(word_lower, pos, entry_idx): [concept_id, ...]}
+        pending_links = _load_pending_links(base_conn, lang_code)
+        print(f"  {len(pending_links):,} unique (word, pos, entry_idx) keys with concept links.")
+
+        # --- Step 4: insert lemma rows and concept links ---------------------
+
+        print(f"  Inserting {len(valid_entries):,} lemma rows …")
+        lemma_count = 0
+        linked_count = 0
+
+        # Buffer (lemma_id, concept_id, sense_rank) for batch insert.
+        lc_buffer: list[tuple[int, int, int]] = []
+
+        for entry, entry_idx in valid_entries:
+            word = entry.get('word', '').strip()
+            pos = entry.get('pos', '').strip()
 
             ipa = _extract_ipa(entry)
             gender_code, article = _extract_gender(entry)
@@ -309,8 +419,8 @@ def run_build_pack(
             lemma_id = cur.lastrowid
             lemma_count += 1
 
-            # Look up concept links for this lemma.
-            concept_ids = pending_links.get(word.lower(), [])
+            # Look up concept links for this specific entry (word, pos, entry_idx).
+            concept_ids = pending_links.get((word.lower(), pos, entry_idx), [])
             for rank, cid in enumerate(concept_ids, start=1):
                 lc_buffer.append((lemma_id, cid, rank))
                 linked_count += 1
@@ -328,27 +438,65 @@ def run_build_pack(
         print(f"\n  Inserted {lemma_count:,} lemmas, "
               f"{linked_count:,} concept links ({linked_count/max(lemma_count,1)*100:.1f}% linked).")
 
-        # --- Step 4: mark is_core -----------------------------------------
+        # --- Step 5: mark is_core per headword -------------------------------
 
-        print(f"  Marking top {CORE_SIZE:,} linked lemmas as core …")
-        # Select the CORE_SIZE lemmas that have a concept link, ordered by
-        # frequency rank (ascending: rank 1 = most frequent).  Lemmas with
-        # NULL freq_rank sort after those with a numeric rank.
+        print(f"  Marking top {CORE_SIZE:,} headwords as core …")
+
+        # Build a dynamic placeholder list for content POS values.
+        pos_placeholders = ','.join('?' * len(_CONTENT_POS))
+        content_pos_list = list(_CONTENT_POS)
+
+        # Step 5a: select the 3000 most frequent HEADWORDS (grouped by lower(text)).
+        # A headword qualifies only if it has at least one content-POS row with a
+        # concept link.  Take the minimum freq_rank (best rank) across all
+        # content-POS rows of that headword; NULLs sort last.
+        # Step 5b: mark every row of those headwords (including non-content POS rows).
         cur.execute(
             f"""UPDATE lemma SET is_core = 1
-                WHERE id IN (
-                    SELECT DISTINCT l.id
-                    FROM lemma l
-                    JOIN lemma_concept lc ON lc.lemma_id = l.id
-                    ORDER BY l.freq_rank ASC NULLS LAST
-                    LIMIT {CORE_SIZE}
-                )"""
+                WHERE lower(text) IN (
+                    -- CTE: find the 3000 most frequent headword strings
+                    WITH core_headwords AS (
+                        SELECT lower(l.text) AS hw
+                        FROM lemma l
+                        JOIN lemma_concept lc ON lc.lemma_id = l.id
+                        WHERE l.pos IN ({pos_placeholders})
+                          AND l.freq_rank IS NOT NULL
+                        GROUP BY lower(l.text)
+                        ORDER BY MIN(l.freq_rank) ASC
+                        LIMIT {CORE_SIZE}
+                    )
+                    SELECT hw FROM core_headwords
+                )""",
+            content_pos_list,
         )
-        core_marked = cur.rowcount
-        pack_conn.commit()
-        print(f"  {core_marked:,} lemmas marked is_core = 1.")
+        core_rows = cur.rowcount
 
-        # --- Step 5: example sentences from Tatoeba -----------------------
+        # Count distinct headwords marked core.
+        core_hw_count = pack_conn.execute(
+            "SELECT COUNT(DISTINCT lower(text)) FROM lemma WHERE is_core = 1"
+        ).fetchone()[0]
+
+        # Find the maximum freq_rank among core headwords (using the best rank per hw).
+        max_core_rank = pack_conn.execute(
+            """SELECT MAX(min_rank) FROM (
+                   SELECT MIN(freq_rank) AS min_rank
+                   FROM lemma
+                   WHERE is_core = 1 AND freq_rank IS NOT NULL
+                   GROUP BY lower(text)
+               )"""
+        ).fetchone()[0]
+
+        # Verify "bank" is marked core (should be for EN pack).
+        bank_core = pack_conn.execute(
+            "SELECT MAX(is_core) FROM lemma WHERE lower(text) = 'bank'"
+        ).fetchone()[0]
+
+        pack_conn.commit()
+        print(f"  Marked {core_hw_count:,} distinct headwords as core ({core_rows:,} total rows).")
+        print(f"  Max freq_rank of core headwords: {max_core_rank}.")
+        print(f"  bank is_core: {bank_core}.")
+
+        # --- Step 6: example sentences from Tatoeba --------------------------
 
         # Load Tatoeba if the caller did not supply a pre-loaded instance.
         if tatoeba is None:
@@ -356,7 +504,7 @@ def run_build_pack(
             sentences_path = raw_dir / 'tatoeba_sentences.csv'
             links_path = raw_dir / 'tatoeba_links.csv'
             if sentences_path.exists() and links_path.exists():
-                tatoeba.load(sentences_path, links_path, [lang_code, 'en'])
+                tatoeba.load(sentences_path, links_path, [lang_code, 'en', 'de', 'es'])
             else:
                 print("  Tatoeba files not found — skipping example sentences.")
                 tatoeba = None
@@ -364,33 +512,43 @@ def run_build_pack(
         if tatoeba is not None:
             print("  Attaching example sentences …")
             ex_buffer: list[tuple] = []
+            # Buffer for (example_id placeholder, lang, text, source_id).
+            # We use two separate inserts: one for example, one for example_translation.
             cur2 = pack_conn.cursor()
             # Iterate only core lemmas to keep example attachment fast.
             cur2.execute(
-                "SELECT id, text_unaccented FROM lemma WHERE is_core = 1"
+                "SELECT id, text, text_unaccented FROM lemma WHERE is_core = 1"
             )
             rows = cur2.fetchall()
             ex_count = 0
-            for lemma_id, t_unaccented in rows:
-                result = tatoeba.find_example(lang_code, t_unaccented)
+            for lemma_id, lemma_text, t_unaccented in rows:
+                result = tatoeba.find_example(lang_code, lemma_text, t_unaccented)
                 if result:
-                    text, translation_en, source_id = result
-                    ex_buffer.append(
-                        (lemma_id, None, text, translation_en, 'tatoeba', source_id)
+                    sent_text, translations, source_id, author = result
+                    # Insert the example row (author is NULL pending sentences_detailed).
+                    cur2.execute(
+                        """INSERT INTO example
+                           (lemma_id, concept_id, text, source, source_id, author)
+                           VALUES (?, ?, ?, ?, ?, ?)""",
+                        (lemma_id, None, sent_text, 'tatoeba', source_id, author),
                     )
+                    example_id = cur2.lastrowid
                     ex_count += 1
 
-            cur2.executemany(
-                """INSERT INTO example
-                   (lemma_id, concept_id, text, translation_en, source, source_id)
-                   VALUES (?, ?, ?, ?, ?, ?)""",
-                ex_buffer,
-            )
+                    # Insert one example_translation row per available language.
+                    for trans_lang, trans_text in translations.items():
+                        cur2.execute(
+                            """INSERT OR IGNORE INTO example_translation
+                               (example_id, lang, text, source_id)
+                               VALUES (?, ?, ?, ?)""",
+                            (example_id, trans_lang, trans_text, None),
+                        )
+
             pack_conn.commit()
             print(f"  {ex_count:,} example sentences attached "
                   f"({ex_count/max(CORE_SIZE,1)*100:.1f}% of core).")
 
-        # --- Step 6: rebuild FTS index ------------------------------------
+        # --- Step 7: rebuild FTS index ----------------------------------------
 
         print("  Rebuilding FTS index …")
         populate_fts(pack_conn)
@@ -418,6 +576,7 @@ def _flush_lc(
     """
     if lc_buffer:
         cur.executemany(
+            # Insert lemma-to-concept links; ignore duplicates.
             """INSERT OR IGNORE INTO lemma_concept(lemma_id, concept_id, sense_rank)
                VALUES (?, ?, ?)""",
             lc_buffer,

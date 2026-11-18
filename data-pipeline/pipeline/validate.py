@@ -6,6 +6,12 @@ Opens data-pipeline/out/base.db and each pack_<lang>.db and reports:
   - % of concepts with translations in each other pack
   - % of core lemmas with an example sentence
   - Orphan rows (referential integrity violations)
+  - Concept distribution per core lemma row (Finding 5)
+  - Inflected-form rows in core (Finding 5)
+  - Headwords with identical concept sets across rows (Finding 5)
+  - Example translation coverage (Finding 5)
+  - Pair coverage matrix with warnings below 70% (Finding 5)
+  - Writes out/review_<lang>.txt for manual sampling (Finding 5)
 
 Exits with code 1 if any referential error is found (CLAUDE.md section 6 rule 4).
 
@@ -14,12 +20,25 @@ Architecture position: cli.py → validate.py → data-pipeline/out/*.db (read-o
 
 from __future__ import annotations
 
-import sys
+import random
 import sqlite3
+import sys
 from pathlib import Path
 
 # Languages to validate (must match packs present in out/).
 _PACK_LANGS: list[str] = ['en', 'de', 'es']
+
+# Minimum acceptable pair coverage percentage before a warning is printed.
+_PAIR_COVERAGE_WARN_THRESHOLD: float = 70.0
+
+# Number of headwords written to the review file per language.
+_REVIEW_SAMPLE_SIZE: int = 40
+
+# Random seed for reproducible review samples.
+_REVIEW_SEED: int = 42
+
+# Maximum concepts shown per headword in the review file.
+_REVIEW_MAX_CONCEPTS: int = 5
 
 
 def _open_ro(path: Path) -> sqlite3.Connection:
@@ -53,6 +72,285 @@ def _count(conn: sqlite3.Connection, table: str) -> int:
         Integer row count.
     """
     return conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+
+
+def _percentile(values: list[int], pct: float) -> float:
+    """Return the *pct*-th percentile of a sorted list of integers.
+
+    Uses the nearest-rank method.  Values must be non-empty.
+
+    Args:
+        values: Sorted list of integers.
+        pct:    Percentile between 0 and 100.
+
+    Returns:
+        Float percentile value.
+    """
+    if not values:
+        return 0.0
+    idx = max(0, int(len(values) * pct / 100) - 1)
+    return float(values[idx])
+
+
+def _concept_distribution_report(conn: sqlite3.Connection) -> None:
+    """Print concept-count distribution for all core lemma rows.
+
+    Reports median, 90th percentile, rows with more than 20 concepts, and the
+    top 10 rows by concept count.
+
+    Args:
+        conn: Open read-only connection to a pack_<lang>.db.
+    """
+    # Count concepts per core lemma row; include lemmas with zero concepts via LEFT JOIN.
+    rows = conn.execute(
+        """SELECT l.text, l.pos, l.id, COUNT(lc.concept_id) AS cnt
+           FROM lemma l
+           LEFT JOIN lemma_concept lc ON lc.lemma_id = l.id
+           WHERE l.is_core = 1
+           GROUP BY l.id
+           ORDER BY cnt DESC"""
+    ).fetchall()
+
+    if not rows:
+        print("  (no core lemmas)")
+        return
+
+    counts = sorted(r[3] for r in rows)
+    median = _percentile(counts, 50)
+    p90 = _percentile(counts, 90)
+    over_20 = sum(1 for c in counts if c > 20)
+
+    print(f"  Median concepts per row:   {median:.0f}")
+    print(f"  90th percentile:           {p90:.0f}")
+    print(f"  Rows with > 20 concepts:   {over_20:,} (should ideally be 0 after the fix)")
+    print("  Top 10 rows by concept count:")
+    for text, pos, _lid, cnt in rows[:10]:
+        print(f"    {text} [{pos}]  {cnt} concepts")
+
+
+def _inflected_core_report(conn: sqlite3.Connection) -> None:
+    """Count core lemma rows whose text matches a form-of pattern.
+
+    A simple heuristic: check whether the lemma has zero concept links and a
+    non-NULL freq_rank, which is a symptom of an inflected form that slipped
+    through.  The ideal target after Finding 1 is 0.
+
+    In practice this reports lemma rows with no concept links in core, which
+    is a proxy for form-of entries that were not filtered (since substantive
+    lemmas always get concept links via build_base).
+
+    Args:
+        conn: Open read-only connection to a pack_<lang>.db.
+    """
+    # Core rows with no concept link: likely form-of entries that slipped through.
+    n = conn.execute(
+        """SELECT COUNT(*) FROM lemma l
+           WHERE l.is_core = 1
+             AND NOT EXISTS (SELECT 1 FROM lemma_concept lc WHERE lc.lemma_id = l.id)"""
+    ).fetchone()[0]
+    print(f"  Inflected-form rows in core (no concept link):  {n:,}  (target: 0)")
+
+
+def _identical_concept_sets_report(conn: sqlite3.Connection) -> None:
+    """Count headwords whose rows all share identical concept sets.
+
+    A headword with two rows (noun + verb) having the same concepts is a sign
+    of over-linking from Finding 3.  Result of zero is ideal.
+
+    Args:
+        conn: Open read-only connection to a pack_<lang>.db.
+    """
+    # Build a string representation of each row's concept set, grouped by headword.
+    # For simplicity use GROUP_CONCAT which works across all SQLite versions.
+    rows = conn.execute(
+        """SELECT lower(l.text),
+                  GROUP_CONCAT(lc.concept_id ORDER BY lc.concept_id) AS cset
+           FROM lemma l
+           JOIN lemma_concept lc ON lc.lemma_id = l.id
+           WHERE l.is_core = 1
+           GROUP BY l.id"""
+    ).fetchall()
+
+    # Map headword → set of distinct concept-set strings.
+    hw_csets: dict[str, set[str]] = {}
+    for hw, cset in rows:
+        if cset:
+            hw_csets.setdefault(hw, set()).add(cset)
+
+    # Count headwords where all rows have the same concept set (only one distinct set).
+    identical = sum(1 for csets in hw_csets.values() if len(csets) == 1)
+    print(f"  Headwords with identical concept sets across rows:  {identical:,}")
+
+
+def _example_translation_coverage(conn: sqlite3.Connection, langs: list[str]) -> None:
+    """Print example translation coverage for core lemmas.
+
+    For each language in *langs* reports what percentage of core lemmas that
+    have an example sentence also have a translation for that language.
+
+    Args:
+        conn:  Open read-only connection to a pack_<lang>.db.
+        langs: BCP-47 language codes to check coverage for.
+    """
+    # Total core lemmas that have at least one example sentence.
+    total_with_ex = conn.execute(
+        """SELECT COUNT(DISTINCT e.lemma_id) FROM example e
+           JOIN lemma l ON l.id = e.lemma_id
+           WHERE l.is_core = 1"""
+    ).fetchone()[0]
+
+    if not total_with_ex:
+        print("  Example translation coverage: no core examples found.")
+        return
+
+    print("  Example translation coverage (core lemmas with examples):")
+    for lang in langs:
+        # Count how many examples have a translation in *lang*.
+        with_trans = conn.execute(
+            """SELECT COUNT(DISTINCT e.lemma_id)
+               FROM example e
+               JOIN lemma l ON l.id = e.lemma_id
+               JOIN example_translation et ON et.example_id = e.id
+               WHERE l.is_core = 1 AND et.lang = ?""",
+            (lang,),
+        ).fetchone()[0]
+        pct = with_trans * 100.0 / total_with_ex
+        print(f"    With {lang} translation:  {pct:.0f}%  ({with_trans:,} / {total_with_ex:,})")
+
+
+def _pair_coverage_matrix(pack_conns: dict[str, sqlite3.Connection]) -> None:
+    """Print a cross-language pair coverage matrix.
+
+    For each source → target pair, computes the percentage of source-core
+    concepts that also appear in the target pack.  Flags pairs below
+    _PAIR_COVERAGE_WARN_THRESHOLD with a warning.
+
+    Args:
+        pack_conns: {lang_code: open_connection} for each loaded pack.
+    """
+    print("Pair coverage matrix (% of source-core concepts also in target):")
+
+    # Build core concept sets per language (concepts from is_core lemmas only).
+    core_concepts: dict[str, set[int]] = {}
+    for lang, conn in pack_conns.items():
+        ids = conn.execute(
+            """SELECT DISTINCT lc.concept_id
+               FROM lemma_concept lc
+               JOIN lemma l ON l.id = lc.lemma_id
+               WHERE l.is_core = 1"""
+        ).fetchall()
+        core_concepts[lang] = {r[0] for r in ids}
+
+    warnings: list[str] = []
+    for src_lang in _PACK_LANGS:
+        if src_lang not in core_concepts:
+            continue
+        parts: list[str] = []
+        for tgt_lang in _PACK_LANGS:
+            if tgt_lang == src_lang or tgt_lang not in core_concepts:
+                continue
+            src = core_concepts[src_lang]
+            tgt = core_concepts[tgt_lang]
+            shared = len(src & tgt)
+            pct = shared * 100.0 / max(len(src), 1)
+            parts.append(f"  {src_lang}->{tgt_lang}: {pct:.0f}%")
+            if pct < _PAIR_COVERAGE_WARN_THRESHOLD:
+                warnings.append(
+                    f"WARNING: {src_lang}->{tgt_lang} coverage {pct:.1f}% is below "
+                    f"{_PAIR_COVERAGE_WARN_THRESHOLD:.0f}%"
+                )
+        print("".join(parts))
+
+    for w in warnings:
+        print(f"  {w}")
+
+
+def _write_review_file(
+    lang: str,
+    pack_conn: sqlite3.Connection,
+    pack_conns: dict[str, sqlite3.Connection],
+    base_conn: sqlite3.Connection,
+    out_dir: Path,
+) -> None:
+    """Write a plain-text review file with 40 random core headwords.
+
+    For each headword shows POS, up to 5 concepts with their glosses, and
+    the translation text from each pack in {EN, DE, ES}.
+
+    Args:
+        lang:       The language being reviewed (source pack).
+        pack_conn:  Open read-only connection to this language's pack.
+        pack_conns: {lang_code: connection} for all loaded packs (for translations).
+        base_conn:  Open read-only connection to base.db (for concept glosses).
+        out_dir:    Directory where out/review_<lang>.txt will be written.
+    """
+    # Collect all distinct core headwords.
+    headwords = pack_conn.execute(
+        """SELECT DISTINCT lower(text) FROM lemma WHERE is_core = 1"""
+    ).fetchall()
+    headwords = [r[0] for r in headwords]
+
+    # Pick 40 at random with a fixed seed for reproducibility.
+    rng = random.Random(_REVIEW_SEED)
+    sample = rng.sample(headwords, min(_REVIEW_SAMPLE_SIZE, len(headwords)))
+    sample.sort()
+
+    review_path = out_dir / f'review_{lang}.txt'
+    with review_path.open('w', encoding='utf-8') as fh:
+        fh.write(f"Review sample for pack_{lang}.db — {len(sample)} core headwords\n")
+        fh.write("=" * 70 + "\n\n")
+
+        for hw in sample:
+            # Fetch all rows for this headword (may be noun + verb etc.).
+            lemma_rows = pack_conn.execute(
+                "SELECT id, text, pos FROM lemma WHERE lower(text) = ? AND is_core = 1",
+                (hw,),
+            ).fetchall()
+
+            for lemma_id, display_text, pos in lemma_rows:
+                fh.write(f"=== {display_text} [{pos}] ===\n")
+
+                # Fetch concept IDs for this row (up to _REVIEW_MAX_CONCEPTS).
+                # concept table lives in base.db, not in the pack.
+                concept_ids = pack_conn.execute(
+                    """SELECT concept_id FROM lemma_concept
+                       WHERE lemma_id = ?
+                       ORDER BY sense_rank
+                       LIMIT ?""",
+                    (lemma_id, _REVIEW_MAX_CONCEPTS),
+                ).fetchall()
+                # Look up gloss and pos from base.db for each concept id.
+                concepts = []
+                for (cid,) in concept_ids:
+                    row = base_conn.execute(
+                        "SELECT id, gloss_en, pos FROM concept WHERE id = ?",
+                        (cid,),
+                    ).fetchone()
+                    if row:
+                        concepts.append(row)
+
+                fh.write(f"  Concepts: {len(concepts)}\n")
+                for concept_id, gloss_en, cpos in concepts:
+                    fh.write(f"  {gloss_en} ({cpos})\n")
+
+                    # Look up translations in each pack.
+                    for tgt_lang, tgt_conn in pack_conns.items():
+                        if tgt_lang == lang:
+                            continue
+                        # Find lemma text in target pack for this concept.
+                        trans_row = tgt_conn.execute(
+                            """SELECT l.text FROM lemma_concept lc
+                               JOIN lemma l ON l.id = lc.lemma_id
+                               WHERE lc.concept_id = ?
+                               LIMIT 1""",
+                            (concept_id,),
+                        ).fetchone()
+                        trans_text = trans_row[0] if trans_row else "(none)"
+                        fh.write(f"    {tgt_lang.upper()}: {trans_text}\n")
+
+                fh.write("\n")
+
+    print(f"  Review file written: {review_path}")
 
 
 def run_validate(out_dir: Path) -> None:
@@ -103,7 +401,7 @@ def run_validate(out_dir: Path) -> None:
         errors.append(f"base.db: {orphan_pl} orphan rows in pending_link (bad concept_id)")
 
     total_concepts = _count(base_conn, 'concept')
-    base_conn.close()
+    # base_conn stays open — needed later by _write_review_file for concept glosses.
     print()
 
     # --- Validate each language pack --------------------------------------
@@ -122,7 +420,8 @@ def run_validate(out_dir: Path) -> None:
         print(f"pack_{lang}.db")
         print(f"{'=' * 60}")
 
-        for table in ('meta', 'lemma', 'lemma_concept', 'example'):
+        # Row counts for pack tables (now includes example_translation).
+        for table in ('meta', 'lemma', 'lemma_concept', 'example', 'example_translation'):
             n = _count(conn, table)
             print(f"  {table:<25} {n:>10,} rows")
 
@@ -165,6 +464,16 @@ def run_validate(out_dir: Path) -> None:
         if orphan_ex:
             errors.append(f"pack_{lang}.db: {orphan_ex} orphan rows in example (bad lemma_id)")
 
+        # Orphan check: example_translation.example_id must exist in example.
+        orphan_et = conn.execute(
+            """SELECT COUNT(*) FROM example_translation et
+               WHERE NOT EXISTS (SELECT 1 FROM example e WHERE e.id = et.example_id)"""
+        ).fetchone()[0]
+        if orphan_et:
+            errors.append(
+                f"pack_{lang}.db: {orphan_et} orphan rows in example_translation (bad example_id)"
+            )
+
         # What % of all concepts have a translation in this pack?
         concepts_covered = conn.execute(
             "SELECT COUNT(DISTINCT concept_id) FROM lemma_concept"
@@ -172,6 +481,17 @@ def run_validate(out_dir: Path) -> None:
         pct_concepts = concepts_covered * 100.0 / max(total_concepts, 1)
         print(f"  concepts covered:          {concepts_covered:>10,}  "
               f"({pct_concepts:.1f}% of {total_concepts:,} total)")
+
+        # --- Extended quality stats (Finding 5) ----------------------------
+
+        print(f"\nConcept distribution per core lemma row (pack_{lang}.db):")
+        _concept_distribution_report(conn)
+
+        _inflected_core_report(conn)
+        _identical_concept_sets_report(conn)
+
+        print("\nExample translation coverage:")
+        _example_translation_coverage(conn, _PACK_LANGS)
         print()
 
     # --- Cross-language coverage ------------------------------------------
@@ -200,15 +520,29 @@ def run_validate(out_dir: Path) -> None:
                 print(f"  {src_lang} -> {tgt_lang}: {shared:,} shared concepts ({pct:.1f}%)")
         print()
 
+        # Pair coverage matrix using core lemmas only.
+        print("=" * 60)
+        _pair_coverage_matrix(pack_conns)
+        print()
+
+    # --- Write review files -----------------------------------------------
+
+    print("=" * 60)
+    print("Writing review files …")
+    for lang, conn in pack_conns.items():
+        _write_review_file(lang, conn, pack_conns, base_conn, out_dir)
+    print()
+
     for conn in pack_conns.values():
         conn.close()
+    base_conn.close()
 
     # --- Summary ----------------------------------------------------------
 
     if errors:
         print("ERRORS FOUND:")
         for err in errors:
-            print(f"  ✗ {err}")
+            print(f"  x {err}")
         sys.exit(1)
     else:
         print("All checks passed.")

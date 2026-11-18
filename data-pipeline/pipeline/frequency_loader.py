@@ -18,11 +18,13 @@ Architecture position: imported by build_pack.py.
 from pathlib import Path
 
 
-def load_frequency_file(path: Path) -> dict[str, int]:
-    """Parse a hermitdave FrequencyWords file and return a word-to-rank mapping.
+def load_frequency_file(path: Path) -> dict[str, tuple[int, int]]:
+    """Parse a hermitdave FrequencyWords file and return a word-to-(rank, count) mapping.
 
     Rank 1 means the most frequent word in the list.  Words are stored
     lowercase so that the lookup in build_pack.py is case-insensitive.
+    Count is the raw occurrence count from the frequency file, used to
+    roll up form-of frequencies into their base lemma before recomputing ranks.
 
     Lines that are blank or cannot be parsed (not exactly two whitespace-
     separated fields) are silently skipped — the files are externally produced
@@ -32,7 +34,7 @@ def load_frequency_file(path: Path) -> dict[str, int]:
         path: Path to the plain-text frequency file, e.g. ``raw/freq_en.txt``.
 
     Returns:
-        Dict mapping lowercase word string to its 1-based frequency rank.
+        Dict mapping lowercase word string to a tuple of (1-based rank, count).
         The most common word has rank 1.
 
     Raises:
@@ -44,8 +46,9 @@ def load_frequency_file(path: Path) -> dict[str, int]:
             "Run 'python main.py fetch' first."
         )
 
-    word_to_rank: dict[str, int] = {}
-    rank = 0
+    # First pass: collect (word, count) pairs in file order.
+    word_counts: list[tuple[str, int]] = []
+    seen: set[str] = set()
 
     with path.open(encoding='utf-8', errors='replace') as fh:
         for raw_line in fh:
@@ -60,9 +63,19 @@ def load_frequency_file(path: Path) -> dict[str, int]:
                 continue
 
             word = parts[0].lower()
-            rank += 1
-            # Keep only the first occurrence (highest rank) for duplicate words.
-            if word not in word_to_rank:
-                word_to_rank[word] = rank
+            try:
+                count = int(parts[1])
+            except ValueError:
+                continue
 
-    return word_to_rank
+            # Keep only the first occurrence (highest rank) for duplicate words.
+            if word not in seen:
+                seen.add(word)
+                word_counts.append((word, count))
+
+    # Second pass: assign 1-based ranks in the order already established.
+    word_to_rank_count: dict[str, tuple[int, int]] = {}
+    for rank, (word, count) in enumerate(word_counts, start=1):
+        word_to_rank_count[word] = (rank, count)
+
+    return word_to_rank_count

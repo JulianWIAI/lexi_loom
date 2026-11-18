@@ -13,8 +13,11 @@ Architecture position: imported by build_base.py and build_pack.py.
 import sqlite3
 
 # Schema version written to meta.schema_version in both database types.
-# Increment this if any table definition changes.
-SCHEMA_VERSION: str = "1"
+# Increment this whenever any table definition changes.
+# Version 2: pending_link gains (pos, entry_idx) columns for per-entry concept
+# linking; example drops translation_en and gains author; example_translation
+# table added.
+SCHEMA_VERSION: str = "2"
 
 
 def create_base_db(conn: sqlite3.Connection) -> None:
@@ -98,13 +101,19 @@ def create_base_db(conn: sqlite3.Connection) -> None:
 
     # pending_link: temporary staging table written by build_base.py and read
     # by build_pack.py to link target-language lemmas to their concepts.
-    # Not part of the CLAUDE.md schema but essential for the two-pass build.
+    # (pos, entry_idx) narrow the link to a specific entry within (word_lower, pos)
+    # so that noun rows do not receive verb concepts and vice versa.
+    # entry_idx is the 0-based order of appearance within (word_lower, pos) in the
+    # English dump for EN rows; always 0 for DE/ES translation targets because the
+    # target-language dump order is independent of the English dump order.
     cur.execute("""
         CREATE TABLE pending_link (
-            lang_code  TEXT NOT NULL,  -- BCP-47 target language, e.g. 'de'
-            word_lower TEXT NOT NULL,  -- lowercased lemma as it appears in EN translations
+            lang_code  TEXT NOT NULL,     -- BCP-47 target language, e.g. 'de'
+            word_lower TEXT NOT NULL,     -- lowercased lemma
+            pos        TEXT NOT NULL,     -- part of speech of the source EN entry
+            entry_idx  INTEGER NOT NULL,  -- 0-based index within (word_lower, pos)
             concept_id INTEGER NOT NULL,
-            PRIMARY KEY (lang_code, word_lower, concept_id),
+            PRIMARY KEY (lang_code, word_lower, pos, entry_idx, concept_id),
             FOREIGN KEY (concept_id) REFERENCES concept(id)
         )
     """)
@@ -112,7 +121,7 @@ def create_base_db(conn: sqlite3.Connection) -> None:
     # Index for fast lookup of pending links during pack builds.
     cur.execute("""
         CREATE INDEX idx_pending_link_lang_word
-            ON pending_link(lang_code, word_lower)
+            ON pending_link(lang_code, word_lower, pos, entry_idx)
     """)
 
     conn.commit()
@@ -170,16 +179,30 @@ def create_pack_db(conn: sqlite3.Connection) -> None:
     """)
 
     # example: one or more example sentences per lemma.
+    # translation_en removed (Phase 0C): translations now live in example_translation.
+    # author added for Tatoeba CC BY attribution; NULL when sentences_detailed not loaded.
     cur.execute("""
         CREATE TABLE example (
-            id             INTEGER PRIMARY KEY,
-            lemma_id       INTEGER NOT NULL,
-            concept_id     INTEGER,          -- optional sense association; NULL = general
-            text           TEXT NOT NULL,    -- sentence in this language
-            translation_en TEXT,             -- English translation (NULL for English packs)
-            source         TEXT,             -- 'tatoeba'
-            source_id      TEXT,             -- Tatoeba sentence_id as text
+            id         INTEGER PRIMARY KEY,
+            lemma_id   INTEGER NOT NULL,
+            concept_id INTEGER,          -- optional sense association; NULL = general
+            text       TEXT NOT NULL,    -- sentence in this language
+            source     TEXT,             -- 'tatoeba'
+            source_id  TEXT,             -- Tatoeba sentence_id as text
+            author     TEXT,             -- Tatoeba author (NULL when sentences_detailed not available)
             FOREIGN KEY (lemma_id) REFERENCES lemma(id)
+        )
+    """)
+
+    # example_translation: one row per (example, language) for Tatoeba translations.
+    # Replaces the single translation_en column so all our languages are supported.
+    cur.execute("""
+        CREATE TABLE example_translation (
+            example_id INTEGER NOT NULL,
+            lang       TEXT NOT NULL,     -- BCP-47 language code, e.g. 'en', 'de'
+            text       TEXT NOT NULL,     -- translated sentence text
+            source_id  TEXT,              -- Tatoeba sentence_id of the translation
+            PRIMARY KEY (example_id, lang)
         )
     """)
 
@@ -213,6 +236,11 @@ def create_pack_db(conn: sqlite3.Connection) -> None:
     # Example lookup by lemma.
     cur.execute("""
         CREATE INDEX idx_example_lemma ON example(lemma_id)
+    """)
+
+    # Translation lookup by example (used when rendering word detail cards).
+    cur.execute("""
+        CREATE INDEX idx_example_translation ON example_translation(example_id)
     """)
 
     conn.commit()
