@@ -1,7 +1,7 @@
 // Entry point of the app. Contains startup code only.
 //
 // This file's sole responsibility is to initialize the Flutter engine binding
-// and hand control to [PolyglotPocketApp] via [runApp]. No widgets, theme,
+// and hand control to [LexiLoomApp] via [runApp]. No widgets, theme,
 // routes, or business logic belong here; they live in app.dart and below.
 //
 // Architecture position: main.dart → app.dart → features/
@@ -18,5 +18,5 @@ void main() {
 
   // ProviderScope is the Riverpod container that owns all provider state.
   // Wrapping the entire app ensures every widget can read providers.
-  runApp(const ProviderScope(child: PolyglotPocketApp()));
+  runApp(const ProviderScope(child: LexiLoomApp()));
 }

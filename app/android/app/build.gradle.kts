@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.polyglotpocket"
+    namespace = "com.julianwiai.lexiloom"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -16,10 +16,10 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.polyglotpocket"
+        applicationId = "com.julianwiai.lexiloom"
         // minSdk 21 (Android 5.0) is the minimum required by sqlite3_flutter_libs,
         // flutter_tts, and Flutter itself since v3.3. See docs/DECISIONS.md.
-        minSdk = 21
+        minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)

@@ -197,7 +197,7 @@ def run_validate(out_dir: Path) -> None:
                 )
                 shared = len(src_concepts & tgt_concepts)
                 pct = shared * 100.0 / max(len(src_concepts), 1)
-                print(f"  {src_lang} → {tgt_lang}: {shared:,} shared concepts ({pct:.1f}%)")
+                print(f"  {src_lang} -> {tgt_lang}: {shared:,} shared concepts ({pct:.1f}%)")
         print()
 
     for conn in pack_conns.values():

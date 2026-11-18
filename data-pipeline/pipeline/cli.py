@@ -1,4 +1,4 @@
-"""Command-line interface for the Polyglot Pocket data pipeline.
+"""Command-line interface for the Lexi Loom data pipeline.
 
 Parses the top-level command name from sys.argv and dispatches to the
 appropriate pipeline module.  All heavy logic lives in the modules; this file
@@ -93,7 +93,7 @@ def _build_parser() -> argparse.ArgumentParser:
     """
     parser = argparse.ArgumentParser(
         prog="main.py",
-        description="Polyglot Pocket data pipeline — builds SQLite dictionary packs.",
+        description="Lexi Loom data pipeline — builds SQLite dictionary packs.",
     )
 
     subparsers = parser.add_subparsers(dest="command", metavar="COMMAND")

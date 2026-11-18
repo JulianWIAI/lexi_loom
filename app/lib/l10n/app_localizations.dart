@@ -97,7 +97,7 @@ abstract class AppLocalizations {
   /// The name of the application shown in the title bar and about screen.
   ///
   /// In en, this message translates to:
-  /// **'Polyglot Pocket'**
+  /// **'Lexi Loom'**
   String get appTitle;
 }
 

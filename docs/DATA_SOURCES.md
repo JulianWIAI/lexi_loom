@@ -9,9 +9,7 @@ Attribution text in the last column must appear in the app's About/Licenses scre
 
 | Source | Local filename | URL | Version / Date fetched | License | Attribution text required |
 |--------|---------------|-----|------------------------|---------|--------------------------|
-| Kaikki.org / Wiktextract (English Wiktionary) | `raw/kaikki_en.jsonl.gz` | https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz | Fetched 2026-11-18 | CC BY-SA 4.0 / GFDL | "Dictionary data from Wiktionary (en.wiktionary.org) via Kaikki.org, licensed under CC BY-SA 4.0." |
-| Kaikki.org / Wiktextract (German Wiktionary) | `raw/kaikki_de.jsonl.gz` | https://kaikki.org/dewiktionary/de-extract.jsonl.gz | Fetched 2026-11-18 | CC BY-SA 4.0 / GFDL | "German dictionary data from Wiktionary (de.wiktionary.org) via Kaikki.org, licensed under CC BY-SA 4.0." |
-| Kaikki.org / Wiktextract (Spanish Wiktionary) | `raw/kaikki_es.jsonl.gz` | https://kaikki.org/eswiktionary/es-extract.jsonl.gz | Fetched 2026-11-18 | CC BY-SA 4.0 / GFDL | "Spanish dictionary data from Wiktionary (es.wiktionary.org) via Kaikki.org, licensed under CC BY-SA 4.0." |
+| Kaikki.org / Wiktextract (all languages via EN Wiktionary) | `raw/kaikki_en.jsonl.gz` | https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz | Fetched 2026-11-18 | CC BY-SA 4.0 / GFDL | "Dictionary data from Wiktionary (en.wiktionary.org) via Kaikki.org, licensed under CC BY-SA 4.0." |
 | Tatoeba sentences | `raw/tatoeba_sentences.csv` | https://downloads.tatoeba.org/exports/sentences.csv | Fetched 2026-11-18 | CC BY 2.0 FR | "Example sentences from Tatoeba (tatoeba.org), licensed under CC BY 2.0 FR." |
 | Tatoeba translation links | `raw/tatoeba_links.csv` | https://downloads.tatoeba.org/exports/links.csv | Fetched 2026-11-18 | CC BY 2.0 FR | (covered by Tatoeba attribution above) |
 | hermitdave/FrequencyWords (EN) | `raw/freq_en.txt` | https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt | 2018 release | CC BY-SA 4.0 | "Word frequency data from hermitdave/FrequencyWords (OpenSubtitles), licensed under CC BY-SA 4.0." |

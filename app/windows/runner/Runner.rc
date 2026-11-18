@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.example.polyglotpocket" "\0"
-            VALUE "FileDescription", "polyglot_pocket" "\0"
+            VALUE "CompanyName", "com.julianwiai.lexiloom" "\0"
+            VALUE "FileDescription", "Lexi Loom" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "polyglot_pocket" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.example.polyglotpocket. All rights reserved." "\0"
-            VALUE "OriginalFilename", "polyglot_pocket.exe" "\0"
-            VALUE "ProductName", "polyglot_pocket" "\0"
+            VALUE "InternalName", "lexi_loom" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 JulianWIAI. All rights reserved." "\0"
+            VALUE "OriginalFilename", "lexi_loom.exe" "\0"
+            VALUE "ProductName", "Lexi Loom" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

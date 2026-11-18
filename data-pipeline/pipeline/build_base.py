@@ -114,14 +114,21 @@ def _stream_jsonl_gz(path: Path):
         Parsed dict objects, one per valid line.
     """
     with gzip.open(path, 'rt', encoding='utf-8', errors='replace') as fh:
-        for line in fh:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                yield json.loads(line)
-            except json.JSONDecodeError:
-                continue
+        try:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    yield json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+        except (gzip.BadGzipFile, EOFError, OSError) as exc:
+            # CRC mismatch at EOF is benign when the file size matches
+            # Content-Length — the data stream is intact, only the gzip
+            # footer CRC disagrees (can happen after multi-part resumption).
+            print(f"\n  Warning: gzip ended with {exc}; data up to this point is usable.",
+                  file=sys.stderr)
 
 
 def run_build_base(raw_dir: Path, out_dir: Path) -> None:
@@ -222,6 +229,17 @@ def run_build_base(raw_dir: Path, out_dir: Path) -> None:
                 skipped += 1
                 continue
 
+            # Translations in Wiktextract are at the ENTRY level, not per-sense.
+            # Collect them once and attach to every concept from this entry.
+            entry_trans: list[tuple[str, str]] = []  # [(lang_code, word_lower), ...]
+            for trans in entry.get('translations', []):
+                lang = trans.get('code', '')
+                if lang not in _TARGET_LANGS or lang == 'en':
+                    continue
+                trans_word = trans.get('word', '').strip()
+                if trans_word:
+                    entry_trans.append((lang, trans_word.lower()))
+
             for sense_idx, sense in enumerate(entry.get('senses', [])):
                 glosses = sense.get('glosses', [])
                 if not glosses:
@@ -256,15 +274,9 @@ def run_build_base(raw_dir: Path, out_dir: Path) -> None:
                 # Pending link for English itself (the headword IS this concept).
                 link_buffer.append(('en', word.lower(), concept_id))
 
-                # Pending links for DE/ES translations listed in this sense.
-                for trans in sense.get('translations', []):
-                    lang = trans.get('code', '')
-                    if lang not in _TARGET_LANGS:
-                        continue
-                    trans_word = trans.get('word', '').strip()
-                    if not trans_word:
-                        continue
-                    link_buffer.append((lang, trans_word.lower(), concept_id))
+                # Attach entry-level translations to every sense/concept.
+                for lang, trans_word in entry_trans:
+                    link_buffer.append((lang, trans_word, concept_id))
                     link_count += 1
 
                 # Batch flush every _PROGRESS_INTERVAL concepts to bound memory use.

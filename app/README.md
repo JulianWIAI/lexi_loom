@@ -1,6 +1,6 @@
-# polyglot_pocket
+# lexi_loom
 
-A new Flutter project.
+A Flutter offline multilingual dictionary app.
 
 ## Getting Started
 

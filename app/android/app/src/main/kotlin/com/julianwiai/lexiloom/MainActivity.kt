@@ -1,4 +1,4 @@
-package com.example.polyglotpocket.polyglot_pocket
+package com.julianwiai.lexiloom
 
 import io.flutter.embedding.android.FlutterActivity
 

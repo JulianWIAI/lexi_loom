@@ -1,4 +1,4 @@
-"""Text normalization utilities for the Polyglot Pocket data pipeline.
+"""Text normalization utilities for the Lexi Loom data pipeline.
 
 Provides two normalization functions used throughout the pipeline:
   - text_unaccented(): strips diacritics, lowercases — used for FTS search keys

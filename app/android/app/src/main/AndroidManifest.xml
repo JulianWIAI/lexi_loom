@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:label="polyglot_pocket"
+        android:label="Lexi Loom"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

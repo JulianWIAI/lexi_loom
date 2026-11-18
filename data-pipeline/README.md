@@ -1,4 +1,4 @@
-# Polyglot Pocket — Data Pipeline
+# Lexi Loom — Data Pipeline
 
 This directory contains the Python pipeline that downloads raw linguistic data,
 processes it, and produces the SQLite dictionary packs consumed by the Flutter app.

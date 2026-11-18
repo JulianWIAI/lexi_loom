@@ -32,11 +32,14 @@ from pipeline.tatoeba_index import TatoebaIndex
 # Number of lemmas marked is_core per language (most frequent with concept link).
 CORE_SIZE: int = 3000
 
-# Wiktextract dump filename for each language.
+# All languages are extracted from the single English Wiktextract dump.
+# English Wiktionary contains headword entries for many languages
+# (e.g. the page "Bank (German)" gives lang_code='de' with IPA and gender).
+# The separate DE/ES Wiktionary dumps returned 404; see docs/DECISIONS.md.
 _DUMP_FILE: dict[str, str] = {
     'en': 'kaikki_en.jsonl.gz',
-    'de': 'kaikki_de.jsonl.gz',
-    'es': 'kaikki_es.jsonl.gz',
+    'de': 'kaikki_en.jsonl.gz',
+    'es': 'kaikki_en.jsonl.gz',
 }
 
 # Frequency file for each language (hermitdave/FrequencyWords).
@@ -139,14 +142,18 @@ def _stream_jsonl_gz(path: Path):
         Parsed dict objects.
     """
     with gzip.open(path, 'rt', encoding='utf-8', errors='replace') as fh:
-        for line in fh:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                yield json.loads(line)
-            except json.JSONDecodeError:
-                continue
+        try:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    yield json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+        except (gzip.BadGzipFile, EOFError, OSError) as exc:
+            print(f"\n  Warning: gzip ended with {exc}; data up to this point is usable.",
+                  file=sys.stderr)
 
 
 def _load_pending_links(base_conn: sqlite3.Connection, lang_code: str) -> dict[str, list[int]]:

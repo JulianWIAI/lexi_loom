@@ -1,4 +1,4 @@
-"""Download raw source files for the Polyglot Pocket pipeline.
+"""Download raw source files for the Lexi Loom pipeline.
 
 Downloads all upstream data needed by build_base.py and build_pack.py into
 data-pipeline/raw/.  Every download is resumable via HTTP Range requests and
@@ -28,25 +28,18 @@ import requests
 # Each entry: (local_filename, url, description)
 # URLs verified against source pages on 2026-11-18; re-verify before large runs.
 _DOWNLOADS: list[tuple[str, str, str]] = [
-    # Kaikki.org / Wiktextract JSONL dumps --------------------------------
-    # English Wiktionary extract — used as the concept pivot in build_base.
+    # Kaikki.org / Wiktextract JSONL dump ------------------------------------
+    # The English Wiktionary extract contains entries for ALL languages
+    # (English Wiktionary has pages for German, Spanish, etc. words too).
+    # Each entry carries a 'lang_code' field (e.g. 'en', 'de', 'es') so
+    # build_base and build_pack can filter to the language they need.
+    # This single file replaces the previously planned separate DE/ES dumps
+    # whose URLs returned 404. See docs/DECISIONS.md.
     # WARNING: ~2.9 GB compressed, ~10 GB uncompressed. Allow 30–90 min.
     (
         "kaikki_en.jsonl.gz",
         "https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz",
-        "Kaikki EN Wiktextract (~2.9 GB)",
-    ),
-    # German Wiktionary extract — provides DE lemma metadata (IPA, gender).
-    (
-        "kaikki_de.jsonl.gz",
-        "https://kaikki.org/dewiktionary/de-extract.jsonl.gz",
-        "Kaikki DE Wiktextract (~296 MB)",
-    ),
-    # Spanish Wiktionary extract — provides ES lemma metadata.
-    (
-        "kaikki_es.jsonl.gz",
-        "https://kaikki.org/eswiktionary/es-extract.jsonl.gz",
-        "Kaikki ES Wiktextract (~98 MB)",
+        "Kaikki Wiktextract all-languages (~2.9 GB)",
     ),
     # Tatoeba sentence corpus ---------------------------------------------
     # Full sentence list; build_pack filters to eng/deu/spa rows.
@@ -135,11 +128,18 @@ def _download(url: str, dest: Path, description: str) -> None:
         mode = "wb"
 
     with requests.get(url, headers=headers, stream=True, timeout=60) as resp:
-        # HTTP 206 = Partial Content (resume accepted); 200 = full response.
         if resp.status_code not in (200, 206):
             resp.raise_for_status()
 
-        downloaded = local_size
+        # If we requested a range but got 200, the server sent the full file.
+        # Appending it would corrupt the existing partial — restart from scratch.
+        if resp.status_code == 200 and local_size > 0:
+            print(f"  [restart] Server ignored Range header (200 not 206); restarting.")
+            mode = "wb"
+            downloaded = 0
+        else:
+            downloaded = local_size
+
         with dest.open(mode) as fh:
             for chunk in resp.iter_content(chunk_size=_CHUNK_BYTES):
                 if chunk:

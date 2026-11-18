@@ -1,6 +1,6 @@
-// Root widget of the Polyglot Pocket application.
+// Root widget of the Lexi Loom application.
 //
-// This file contains [PolyglotPocketApp], the widget returned by runApp in
+// This file contains [LexiLoomApp], the widget returned by runApp in
 // main.dart. In Phase 1 this will become a full MaterialApp.router with
 // Material 3 theme, go_router configuration, and gen-l10n localization
 // delegates. For now it renders a minimal placeholder screen.
@@ -9,18 +9,20 @@
 
 import 'package:flutter/material.dart';
 
+import 'core/constants.dart';
+
 /// Root widget of the application.
 ///
 /// Builds a minimal [MaterialApp] placeholder. The full implementation
 /// (Material 3 theme, go_router, localization) is added in Phase 1.
-class PolyglotPocketApp extends StatelessWidget {
+class LexiLoomApp extends StatelessWidget {
   /// Creates the root application widget.
-  const PolyglotPocketApp({super.key});
+  const LexiLoomApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Polyglot Pocket',
+      title: kAppName,
       // debugShowCheckedModeBanner removed in production; kept false here
       // so the placeholder screen looks clean during development.
       debugShowCheckedModeBanner: false,
@@ -40,7 +42,7 @@ class _PlaceholderScreen extends StatelessWidget {
     return Scaffold(
       body: Center(
         child: Text(
-          'Polyglot Pocket',
+          kAppName,
           style: Theme.of(context).textTheme.headlineMedium,
         ),
       ),
