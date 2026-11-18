@@ -21,6 +21,7 @@ _FORM_OF_PREFIXES: tuple[str, ...] = (
     "nominative of",
     "past tense of",
     "simple past of",
+    "simple past tense of",
     "past participle of",
     "present tense of",
     "third-person",
@@ -87,6 +88,24 @@ def is_form_of(entry: dict) -> tuple[bool, str | None]:
 
     if has_form_of_sense and target_lemma:
         return True, target_lemma
+
+    # Fallback: if every gloss was a form-of marker but no 'form_of' list was
+    # present in any sense, try to extract the target from the gloss text itself.
+    # Pattern: take the last token after "of " in the first form-of gloss.
+    # This handles entries where the Wiktextract parser emitted a gloss such as
+    # "simple past tense of schließen" without a structured form_of field.
+    if not has_form_of_sense and senses:
+        # Verify that ALL senses had only form-of glosses (we have not returned
+        # False yet, so the loop completed without finding a substantive gloss).
+        for sense in senses:
+            for gloss in sense.get('glosses', []):
+                gloss_lower = gloss.strip().lower()
+                # Find the last " of " occurrence and take the remainder as target.
+                of_idx = gloss_lower.rfind(' of ')
+                if of_idx != -1:
+                    candidate = gloss[of_idx + 4:].strip().split()[0] if gloss[of_idx + 4:].strip() else ''
+                    if candidate:
+                        return True, candidate.lower()
 
     # Either no form_of list was found, or no usable target word was present.
     return False, None

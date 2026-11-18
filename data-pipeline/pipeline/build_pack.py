@@ -33,6 +33,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from pipeline.db_schema import SCHEMA_VERSION, create_pack_db, populate_fts
+from pipeline.entry_filter import EntryFilter
 from pipeline.form_of_detector import is_form_of
 from pipeline.frequency_loader import load_frequency_file
 from pipeline.normalizer import text_sort, text_unaccented
@@ -208,6 +209,7 @@ def _load_pending_links(
 def _recompute_freq_ranks(
     raw_freq: dict[str, tuple[int, int]],
     form_of_map: dict[str, str],
+    lemma_words: set[str] | None = None,
 ) -> dict[str, int]:
     """Adjust frequency counts for form-of words and return new rank mapping.
 
@@ -218,11 +220,18 @@ def _recompute_freq_ranks(
     Args:
         raw_freq:     {word_lower: (rank, count)} from load_frequency_file.
         form_of_map:  {form_lower: target_lemma_lower} from is_form_of detection.
+        lemma_words:  Set of word strings that have at least one non-form-of entry.
+                      A word in this set keeps its freq_rank even if it also appears
+                      in form_of_map (via a different POS entry).
 
     Returns:
         {word_lower: adjusted_rank} with ranks starting at 1 for form-of targets.
         Words not in raw_freq are absent from the returned dict.
     """
+    # Default to empty set so callers that do not pass lemma_words still work.
+    if lemma_words is None:
+        lemma_words = set()
+
     # Build adjusted count dict starting from the raw counts.
     adjusted: dict[str, int] = {w: cnt for w, (_, cnt) in raw_freq.items()}
 
@@ -231,8 +240,10 @@ def _recompute_freq_ranks(
         form_count = raw_freq.get(form_word, (0, 0))[1]
         if form_count and target_lemma in adjusted:
             adjusted[target_lemma] += form_count
-        # Remove the form-of word so it does not get a lemma row.
-        adjusted.pop(form_word, None)
+        # Only remove words that have no real lemma entry of their own.
+        # Words like 'banco' (also a noun) must keep their freq_rank.
+        if form_word not in lemma_words:
+            adjusted.pop(form_word, None)
 
     # Recompute ranks: sort descending by count, assign 1-based ranks.
     sorted_words = sorted(adjusted.items(), key=lambda kv: kv[1], reverse=True)
@@ -330,21 +341,30 @@ def run_build_pack(
         # grammatical inflections with no substantive definition.
         form_of_map: dict[str, str] = {}
 
-        # --- Step 2: stream Wiktextract dump (first pass: build form_of_map) --
+        # --- Step 2: stream Wiktextract dump (two-pass form-of detection) -----
 
         print(f"  Streaming {dump_path.name} to detect form-of entries …")
-        form_of_count = 0
-        # entry_counters_pack counts (word_lower, pos) occurrences in this pass
-        # so that the EN pack lookup key (word_lower, pos, entry_idx) matches
-        # the entry_idx used by build_base.py.
-        entry_counters_pack: dict[tuple[str, str], int] = {}
 
-        # Collect all valid non-form-of entries so we can insert them in Step 3.
-        # We buffer them in a list to avoid streaming the file twice.
+        # Pass 1: ingest every lang-filtered entry so EntryFilter has the
+        # complete forms map before we decide which entries to skip.  This
+        # mirrors the pre-scan in build_base.py and prevents the case where an
+        # entry's word appears in a later entry's forms list but was already
+        # evaluated by should_skip() with an incomplete map.
+        ef = EntryFilter()
+        for entry in _stream_jsonl_gz(dump_path):
+            if entry.get('lang_code') != lang_code:
+                continue
+            ef.ingest(entry)
+
+        # Pass 2: apply the now-complete filter and assign entry_idx.
+        # Skipped entries do NOT consume an entry_idx slot — matching the
+        # convention in build_base.py so the pending_link keys align exactly.
+        form_of_count = 0
+        entry_counters_pack: dict[tuple[str, str], int] = {}
+        # Collect valid entries for the insertion loop below.
         valid_entries: list[tuple[dict, int]] = []  # (entry, entry_idx)
 
         for entry in _stream_jsonl_gz(dump_path):
-            # Filter to the target language only.
             if entry.get('lang_code') != lang_code:
                 continue
             word = entry.get('word', '').strip()
@@ -352,24 +372,33 @@ def run_build_pack(
             if not word or not pos:
                 continue
 
-            # Determine per-entry index for this (word_lower, pos) pair.
-            entry_key = (word.lower(), pos)
-            entry_idx = entry_counters_pack.get(entry_key, 0)
-            entry_counters_pack[entry_key] = entry_idx + 1
-
-            # Finding 1: skip entries that are purely grammatical form-of references.
-            is_fo, target = is_form_of(entry)
-            if is_fo and target:
-                form_of_map[word.lower()] = target
+            skip, target = ef.should_skip(entry)
+            if skip:
+                if target:
+                    form_of_map[word.lower()] = target
                 form_of_count += 1
                 continue
 
+            # Increment entry_idx AFTER the skip check so that skipped entries
+            # do not advance the counter — keeping parity with build_base.py.
+            entry_key = (word.lower(), pos)
+            entry_idx = entry_counters_pack.get(entry_key, 0)
+            entry_counters_pack[entry_key] = entry_idx + 1
             valid_entries.append((entry, entry_idx))
 
-        print(f"  Excluded {form_of_count:,} form-of entries.")
+        print(f"  Excluded {form_of_count:,} entries (form-of gloss or forms-list rule).")
+
+        # Merge forms-list-only entries into form_of_map for frequency rollup.
+        # These are words the EntryFilter knows as pure inflected forms but that
+        # were never encountered as headwords (so their target was not set above).
+        for f_word, f_target in ef.fo_map.items():
+            form_of_map.setdefault(f_word, f_target)
+
+        # Build lemma_words from entries that survived the filter.
+        lemma_words: set[str] = {e.get('word', '').lower() for e, _ in valid_entries}
 
         # Build the adjusted frequency map after collecting form_of_map.
-        freq_map = _recompute_freq_ranks(raw_freq, form_of_map)
+        freq_map = _recompute_freq_ranks(raw_freq, form_of_map, lemma_words)
 
         # Count how many distinct lemmas received rolled-up frequency.
         rolled_up = sum(
@@ -438,6 +467,22 @@ def run_build_pack(
         print(f"\n  Inserted {lemma_count:,} lemmas, "
               f"{linked_count:,} concept links ({linked_count/max(lemma_count,1)*100:.1f}% linked).")
 
+        # --- Step 4b: drop lemma rows with no concept link --------------------------
+        # Rows that carry zero concept links cannot be shown in the word-detail screen
+        # and must not be counted toward the 3000 core headwords.
+        print("  Removing lemma rows with no concept link …")
+        no_concept_count = pack_conn.execute(
+            """SELECT COUNT(*) FROM lemma
+               WHERE NOT EXISTS (SELECT 1 FROM lemma_concept lc WHERE lc.lemma_id = lemma.id)"""
+        ).fetchone()[0]
+        pack_conn.execute(
+            """DELETE FROM lemma
+               WHERE NOT EXISTS (SELECT 1 FROM lemma_concept lc WHERE lc.lemma_id = lemma.id)"""
+        )
+        pack_conn.commit()
+        remaining_lemmas = pack_conn.execute("SELECT COUNT(*) FROM lemma").fetchone()[0]
+        print(f"  Dropped {no_concept_count:,} concept-less rows; {remaining_lemmas:,} remain.")
+
         # --- Step 5: mark is_core per headword -------------------------------
 
         print(f"  Marking top {CORE_SIZE:,} headwords as core …")
@@ -495,6 +540,20 @@ def run_build_pack(
         print(f"  Marked {core_hw_count:,} distinct headwords as core ({core_rows:,} total rows).")
         print(f"  Max freq_rank of core headwords: {max_core_rank}.")
         print(f"  bank is_core: {bank_core}.")
+
+        # --- Step 5 measurement: potential form-lookup table size -------------------
+        # Count raw form rows from forms lists of core lemma entries.  This gives the
+        # upper-bound size of a future lemma_form search table (not created yet).
+        core_words_set: set[str] = set(
+            r[0].lower()
+            for r in pack_conn.execute("SELECT DISTINCT lower(text) FROM lemma WHERE is_core=1")
+        )
+        form_row_estimate = sum(
+            len([f for f in entry.get('forms', []) if f.get('form', '').strip()])
+            for entry, _ in valid_entries
+            if entry.get('word', '').lower() in core_words_set
+        )
+        print(f"  Form-table estimate (core entries, raw): {form_row_estimate:,} rows.")
 
         # --- Step 6: example sentences from Tatoeba --------------------------
 

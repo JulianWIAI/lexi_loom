@@ -218,51 +218,83 @@ def _example_translation_coverage(conn: sqlite3.Connection, langs: list[str]) ->
         print(f"    With {lang} translation:  {pct:.0f}%  ({with_trans:,} / {total_with_ex:,})")
 
 
-def _pair_coverage_matrix(pack_conns: dict[str, sqlite3.Connection]) -> None:
-    """Print a cross-language pair coverage matrix.
+def _pair_coverage_matrix(
+    pack_conns: dict[str, sqlite3.Connection],
+) -> list[str]:
+    """Print a cross-language pair coverage matrix and return error strings.
 
-    For each source → target pair, computes the percentage of source-core
-    concepts that also appear in the target pack.  Flags pairs below
-    _PAIR_COVERAGE_WARN_THRESHOLD with a warning.
+    For each directed pair (src -> tgt) among all loaded packs reports:
+      (a) % of src-core headwords with at least one translation in tgt (any word)
+      (b) % of src-core headwords with at least one translation in tgt-core
+
+    Returns a list of warning strings for pairs below _PAIR_COVERAGE_WARN_THRESHOLD.
 
     Args:
         pack_conns: {lang_code: open_connection} for each loaded pack.
     """
-    print("Pair coverage matrix (% of source-core concepts also in target):")
+    print("Pair coverage matrix:")
+    print("  (a) = % src-core headwords with any tgt word")
+    print("  (b) = % src-core headwords with a tgt-CORE word")
 
-    # Build core concept sets per language (concepts from is_core lemmas only).
-    core_concepts: dict[str, set[int]] = {}
+    # Build per-language data structures once.
+    # hw_concepts[lang] = {hw_lower: set(concept_ids)} for core headwords only.
+    hw_concepts: dict[str, dict[str, set[int]]] = {}
+    tgt_all_concepts: dict[str, set[int]] = {}
+    tgt_core_concepts: dict[str, set[int]] = {}
+
     for lang, conn in pack_conns.items():
-        ids = conn.execute(
-            """SELECT DISTINCT lc.concept_id
-               FROM lemma_concept lc
-               JOIN lemma l ON l.id = lc.lemma_id
+        # Map each core headword to its concept set.
+        hw_map: dict[str, set[int]] = {}
+        for text_lower, cid in conn.execute(
+            """SELECT lower(l.text), lc.concept_id
+               FROM lemma l JOIN lemma_concept lc ON lc.lemma_id = l.id
                WHERE l.is_core = 1"""
-        ).fetchall()
-        core_concepts[lang] = {r[0] for r in ids}
+        ):
+            hw_map.setdefault(text_lower, set()).add(cid)
+        hw_concepts[lang] = hw_map
+
+        # All concepts (any lemma).
+        tgt_all_concepts[lang] = set(
+            r[0] for r in conn.execute("SELECT DISTINCT concept_id FROM lemma_concept")
+        )
+        # Core-only concepts.
+        tgt_core_concepts[lang] = set(
+            r[0] for r in conn.execute(
+                """SELECT DISTINCT lc.concept_id FROM lemma_concept lc
+                   JOIN lemma l ON l.id = lc.lemma_id WHERE l.is_core = 1"""
+            )
+        )
 
     warnings: list[str] = []
+
     for src_lang in _PACK_LANGS:
-        if src_lang not in core_concepts:
+        if src_lang not in hw_concepts:
             continue
         parts: list[str] = []
         for tgt_lang in _PACK_LANGS:
-            if tgt_lang == src_lang or tgt_lang not in core_concepts:
+            if tgt_lang == src_lang or tgt_lang not in hw_concepts:
                 continue
-            src = core_concepts[src_lang]
-            tgt = core_concepts[tgt_lang]
-            shared = len(src & tgt)
-            pct = shared * 100.0 / max(len(src), 1)
-            parts.append(f"  {src_lang}->{tgt_lang}: {pct:.0f}%")
-            if pct < _PAIR_COVERAGE_WARN_THRESHOLD:
+            src_hws = hw_concepts[src_lang]
+            tgt_all = tgt_all_concepts[tgt_lang]
+            tgt_core = tgt_core_concepts[tgt_lang]
+
+            total_hw = len(src_hws)
+            count_a = sum(1 for cids in src_hws.values() if cids & tgt_all)
+            count_b = sum(1 for cids in src_hws.values() if cids & tgt_core)
+            pct_a = count_a * 100.0 / max(total_hw, 1)
+            pct_b = count_b * 100.0 / max(total_hw, 1)
+            parts.append(f"  {src_lang}->{tgt_lang}: {pct_a:.0f}%a / {pct_b:.0f}%b")
+            if pct_a < _PAIR_COVERAGE_WARN_THRESHOLD:
                 warnings.append(
-                    f"WARNING: {src_lang}->{tgt_lang} coverage {pct:.1f}% is below "
+                    f"WARNING: {src_lang}->{tgt_lang} (a) {pct_a:.1f}% below "
                     f"{_PAIR_COVERAGE_WARN_THRESHOLD:.0f}%"
                 )
         print("".join(parts))
 
     for w in warnings:
         print(f"  {w}")
+
+    return warnings
 
 
 def _write_review_file(
@@ -522,8 +554,44 @@ def run_validate(out_dir: Path) -> None:
 
         # Pair coverage matrix using core lemmas only.
         print("=" * 60)
-        _pair_coverage_matrix(pack_conns)
+        pair_warnings = _pair_coverage_matrix(pack_conns)
+        # pair_warnings are informational only (not added to errors list)
         print()
+
+    # --- Orphan concept check ------------------------------------------------
+    # A concept used by any DE/ES pack but not linked to ANY EN lemma is an
+    # orphan: it means build_base created a concept from an entry that
+    # build_pack.py skipped for EN.  This must not happen after the EntryFilter
+    # is shared between both modules.
+    print("=" * 60)
+    print("Orphan concept check")
+    print("=" * 60)
+    if 'en' in pack_conns:
+        en_concepts_all = set(
+            r[0] for r in pack_conns['en'].execute(
+                "SELECT DISTINCT concept_id FROM lemma_concept"
+            )
+        )
+        for lang in ('de', 'es'):
+            if lang not in pack_conns:
+                continue
+            lang_concepts = set(
+                r[0] for r in pack_conns[lang].execute(
+                    "SELECT DISTINCT concept_id FROM lemma_concept"
+                )
+            )
+            orphans = lang_concepts - en_concepts_all
+            if orphans:
+                errors.append(
+                    f"pack_{lang}.db: {len(orphans):,} concepts not linked by any EN lemma "
+                    f"(orphans — build_base and build_pack filter must stay in sync)"
+                )
+                print(f"  pack_{lang}.db: FAIL — {len(orphans):,} orphan concepts")
+            else:
+                print(f"  pack_{lang}.db: OK — 0 orphan concepts")
+    else:
+        print("  [SKIP] pack_en.db not loaded, cannot check orphans")
+    print()
 
     # --- Write review files -----------------------------------------------
 

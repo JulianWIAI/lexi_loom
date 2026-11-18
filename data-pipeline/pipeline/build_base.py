@@ -22,6 +22,7 @@ from pathlib import Path
 
 from pipeline.category_mapper import get_all_categories, map_topics
 from pipeline.db_schema import SCHEMA_VERSION, create_base_db
+from pipeline.entry_filter import EntryFilter
 
 # Languages we build packs for in Phase 0.
 # Only translation targets in this set are written to pending_link.
@@ -205,6 +206,19 @@ def run_build_base(raw_dir: Path, out_dir: Path) -> None:
 
         conn.commit()
 
+        # Pre-scan pass: build EntryFilter so we can skip form-of EN entries
+        # when creating concepts.  This keeps base.db free of concepts that
+        # the packs will never link to (orphan concepts).
+        print(f"  Pre-scanning EN entries to build entry filter …")
+        ef = EntryFilter()
+        for entry in _stream_jsonl_gz(en_dump):
+            if entry.get('lang_code') != 'en':
+                continue
+            ef.ingest(entry)
+        print(f"  Entry filter ready "
+              f"({len(ef._non_fo_headwords):,} EN headwords, "
+              f"{len(ef._forms_to_lemma):,} form strings).")
+
         # --- Stream English Wiktextract dump --------------------------------
 
         print(f"Streaming {en_dump} (this may take 20–40 minutes) …")
@@ -232,6 +246,12 @@ def run_build_base(raw_dir: Path, out_dir: Path) -> None:
             word = entry.get('word', '').strip()
             pos = entry.get('pos', '').strip()
             if not word or not pos:
+                skipped += 1
+                continue
+
+            # Skip entries the packs would not ship as lemma rows.
+            skip, _target = ef.should_skip(entry)
+            if skip:
                 skipped += 1
                 continue
 
