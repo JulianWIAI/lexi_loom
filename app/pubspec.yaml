@@ -1,0 +1,73 @@
+name: polyglot_pocket
+description: "Offline multilingual dictionary and vocabulary app."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.7
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # flutter_localizations provides the Material/Cupertino locale delegates
+  # used by gen-l10n to serve translated strings.
+  flutter_localizations:
+    sdk: flutter
+
+  # State management via Riverpod (providers replace singletons and InheritedWidget).
+  flutter_riverpod: ^3.5.0
+
+  # Declarative navigation with URL-based routing.
+  go_router: ^18.1.4
+
+  # Read-only SQLite access for dictionary packs (base.db, pack_<lang>.db).
+  sqlite3: ^3.9.1
+  # Bundles the SQLite native library for Android, Windows, Linux and macOS.
+  # Requires Android minSdk 21; see docs/DECISIONS.md.
+  sqlite3_flutter_libs: ^0.6.0+eol
+
+  # User data (favorites, history) stored in a separate drift-managed database.
+  # drift wraps SQLite with a type-safe Dart query API and code generation.
+  drift: ^2.35.4
+
+  # Persistent key-value storage for app settings (theme, language, etc.).
+  shared_preferences: ^2.5.6
+
+  # Platform text-to-speech for headword and example-sentence playback.
+  flutter_tts: ^4.2.5
+
+  # Cross-platform paths to documents, support, and cache directories.
+  path_provider: ^2.1.6
+
+  # Pure-Dart path manipulation (join, basename, extension, etc.).
+  path: ^1.9.1
+
+  # Required by gen-l10n for date/number formatting in translated strings.
+  intl: ^0.20.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  # Canonical Flutter lint rules; flutter analyze uses this.
+  flutter_lints: ^6.0.0
+
+  # drift code generator — produces type-safe table/query classes from annotations.
+  drift_dev: ^2.35.3
+
+  # Build system runner used by drift_dev (and any other source-gen packages).
+  build_runner: ^2.17.1
+
+flutter:
+  uses-material-design: true
+
+  # generate: true activates flutter gen-l10n, which reads lib/l10n/app_en.arb
+  # (and sibling ARB files) and emits lib/l10n/app_localizations.dart.
+  generate: true
+
+  assets:
+    # SQLite database packs shipped with the app.
+    - assets/db/
+    # Placeholder app logo (user will replace; keep behind one constant).
+    - assets/logo/

@@ -61,8 +61,9 @@ var/
 sdist/
 develop-eggs/
 .installed.cfg
-lib/
-lib64/
+# Python venv lib dirs — scoped to data-pipeline only so app/lib/ is not hidden.
+data-pipeline/lib/
+data-pipeline/lib64/
 .env
 .venv
 env/

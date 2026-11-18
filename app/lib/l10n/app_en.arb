@@ -1,0 +1,8 @@
+{
+  "@@locale": "en",
+  "@@last_modified": "2026-11-18",
+  "appTitle": "Polyglot Pocket",
+  "@appTitle": {
+    "description": "The name of the application shown in the title bar and about screen."
+  }
+}
