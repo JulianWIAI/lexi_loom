@@ -22,6 +22,8 @@ import '../features/browse/browse_screen.dart';
 import '../features/categories/categories_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/splash/splash_screen.dart';
+import '../features/word_detail/word_detail_args.dart';
+import '../features/word_detail/word_detail_screen.dart';
 import 'app_shell.dart';
 
 // ── Route name constants ───────────────────────────────────────────────────────
@@ -39,6 +41,9 @@ const String kRouteCategories = 'categories';
 /// Route name for the settings screen.
 const String kRouteSettings = 'settings';
 
+/// Route name for the word detail screen.
+const String kRouteWordDetail = 'word-detail';
+
 // ── Router instance ────────────────────────────────────────────────────────────
 
 /// The application-level [GoRouter].
@@ -54,6 +59,17 @@ final GoRouter appRouter = GoRouter(
       name: kRouteSplash,
       builder: (BuildContext context, GoRouterState state) =>
           const SplashScreen(),
+    ),
+
+    // Word detail is outside the shell so it shows its own AppBar without
+    // the bottom navigation bar or navigation rail.
+    GoRoute(
+      path: '/word-detail',
+      name: kRouteWordDetail,
+      builder: (BuildContext context, GoRouterState state) {
+        final WordDetailArgs args = state.extra! as WordDetailArgs;
+        return WordDetailScreen(args: args);
+      },
     ),
 
     // Shell route: owns the NavigationBar / NavigationRail and renders its

@@ -70,8 +70,10 @@ INSERT INTO meta VALUES('mode',           'full');
 INSERT INTO meta VALUES('sources',        'fixture');
 
 -- ── Lemmas ───────────────────────────────────────────────────────────────────
--- text_sort: lowercase, umlauts expanded (ä→ae, ö→oe, ü→ue) for A-Z ordering.
--- text_unaccented: same as text_sort.
+-- text_sort:        lowercase, umlauts expanded (ä→ae, ö→oe, ü→ue, ß→ss) for A-Z ordering.
+-- text_unaccented:  diacritics stripped to base letter (ä→a, ö→o, ü→u); ß has no NFD
+--                   decomposition and passes through as-is (Python normalizer behaviour).
+--                   NOT the same as text_sort for German umlaut words.
 
 -- A range
 INSERT INTO lemma VALUES(101, 'Auge',       'auge',      'auge',      NULL,NULL,'ˈaʊɡə',   'noun','n','das',  190, 1);
@@ -120,7 +122,7 @@ INSERT INTO lemma VALUES(124, 'Katze',      'katze',     'katze',     NULL,NULL,
 -- L range — umlaut: Lösung
 INSERT INTO lemma VALUES(125, 'Licht',      'licht',     'licht',     NULL,NULL,'lɪçt',    'noun','n','das',  118, 1);
 INSERT INTO lemma VALUES(126, 'Liebe',      'liebe',     'liebe',     NULL,NULL,'ˈliːbə',  'noun','f','die',  225, 1);
-INSERT INTO lemma VALUES(127, 'Lösung',     'loesung',   'loesung',   NULL,NULL,'ˈløːzʊŋ', 'noun','f','die',  430, 1);
+INSERT INTO lemma VALUES(127, 'Lösung',     'loesung',   'losung',    NULL,NULL,'ˈløːzʊŋ', 'noun','f','die',  430, 1);
 
 -- M range
 INSERT INTO lemma VALUES(128, 'machen',     'machen',    'machen',    NULL,NULL,'ˈmaxən',  'verb',NULL,NULL,  25,  1);
@@ -138,18 +140,18 @@ INSERT INTO lemma VALUES(133, 'reden',      'reden',     'reden',     NULL,NULL,
 INSERT INTO lemma VALUES(134, 'sagen',      'sagen',     'sagen',     NULL,NULL,'ˈzaːɡən', 'verb',NULL,NULL,  8,   1);
 INSERT INTO lemma VALUES(135, 'sehen',      'sehen',     'sehen',     NULL,NULL,'ˈzeːən',  'verb',NULL,NULL,  10,  1);
 INSERT INTO lemma VALUES(136, 'Schule',     'schule',    'schule',    NULL,NULL,'ˈʃuːlə',  'noun','f','die',  215, 1);
-INSERT INTO lemma VALUES(137, 'Straße',     'strasse',   'strasse',   NULL,NULL,'ˈʃtʁaːsə','noun','f','die',  255, 1);
-INSERT INTO lemma VALUES(138, 'Schüler',    'schueler',  'schueler',  NULL,NULL,'ˈʃyːlɐ',  'noun','m','der',  420, 1);
+INSERT INTO lemma VALUES(137, 'Straße',     'strasse',   'straße',    NULL,NULL,'ˈʃtʁaːsə','noun','f','die',  255, 1);
+INSERT INTO lemma VALUES(138, 'Schüler',    'schueler',  'schuler',   NULL,NULL,'ˈʃyːlɐ',  'noun','m','der',  420, 1);
 
 -- T range
 INSERT INTO lemma VALUES(139, 'Tisch',      'tisch',     'tisch',     NULL,NULL,'tɪʃ',     'noun','m','der',  295, 1);
-INSERT INTO lemma VALUES(140, 'Tür',        'tuer',      'tuer',      NULL,NULL,'tyːɐ̯',   'noun','f','die',  265, 1);
+INSERT INTO lemma VALUES(140, 'Tür',        'tuer',      'tur',       NULL,NULL,'tyːɐ̯',   'noun','f','die',  265, 1);
 INSERT INTO lemma VALUES(141, 'Tag',        'tag',       'tag',       NULL,NULL,'taːk',    'noun','m','der',  55,  1);
 
 -- W range — umlaut: Wörterbuch
 INSERT INTO lemma VALUES(142, 'Wasser',     'wasser',    'wasser',    NULL,NULL,'ˈvasɐ',   'noun','n','das',  135, 1);
 INSERT INTO lemma VALUES(143, 'wissen',     'wissen',    'wissen',    NULL,NULL,'ˈvɪsən',  'verb',NULL,NULL,  32,  1);
-INSERT INTO lemma VALUES(144, 'Wörterbuch', 'woerterbuch','woerterbuch',NULL,NULL,'ˈvœʁtɐˌbuːx','noun','n','das',500,0);
+INSERT INTO lemma VALUES(144, 'Wörterbuch', 'woerterbuch','worterbuch', NULL,NULL,'ˈvœʁtɐˌbuːx','noun','n','das',500,0);
 INSERT INTO lemma VALUES(145, 'Weg',        'weg',       'weg',       NULL,NULL,'veːk',    'noun','m','der',  260, 1);
 
 -- Z range — umlaut: zügellos (edge: sort key z→z, no expansion needed)
@@ -157,13 +159,13 @@ INSERT INTO lemma VALUES(146, 'Zeit',       'zeit',      'zeit',      NULL,NULL,
 INSERT INTO lemma VALUES(147, 'Zug',        'zug',       'zug',       NULL,NULL,'tsuːk',   'noun','m','der',  310, 1);
 
 -- Ö range (sort after o in German alphabetical order, before p; sort_key = oe*)
-INSERT INTO lemma VALUES(148, 'öffnen',     'oeffnen',   'oeffnen',   NULL,NULL,'ˈœfnən',  'verb',NULL,NULL,  350, 1);
+INSERT INTO lemma VALUES(148, 'öffnen',     'oeffnen',   'offnen',    NULL,NULL,'ˈœfnən',  'verb',NULL,NULL,  350, 1);
 
 -- Ü range
-INSERT INTO lemma VALUES(149, 'über',       'ueber',     'ueber',     NULL,NULL,'ˈyːbɐ',   'prep',NULL,NULL,  40,  1);
+INSERT INTO lemma VALUES(149, 'über',       'ueber',     'uber',      NULL,NULL,'ˈyːbɐ',   'prep',NULL,NULL,  40,  1);
 
 -- Ä range
-INSERT INTO lemma VALUES(150, 'Ärger',      'aerger',    'aerger',    NULL,NULL,'ˈɛʁɡɐ',   'noun','m','der',  380, 1);
+INSERT INTO lemma VALUES(150, 'Ärger',      'aerger',    'arger',     NULL,NULL,'ˈɛʁɡɐ',   'noun','m','der',  380, 1);
 
 -- ── Lemma–concept links ───────────────────────────────────────────────────────
 

@@ -1,0 +1,153 @@
+/// Widget that renders one part-of-speech section on the word detail screen.
+///
+/// Shows the POS label, IPA, gender/article, a row of sense-group chips (when
+/// there are multiple groups), and the [LanguageCard]s for the currently
+/// selected group.
+///
+/// Architecture position: features/word_detail layer — rendered by
+/// [WordDetailBody] for each [PosSection].
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/models/pos_section.dart';
+import '../../data/models/sense_group.dart';
+import '../../data/settings_providers.dart';
+import 'language_card.dart';
+
+/// Renders a single [PosSection] including sense-chip bar and language cards.
+///
+/// Extends [ConsumerStatefulWidget] to track the selected sense-chip index
+/// locally (no need to persist across navigations).
+class PosSectionWidget extends ConsumerStatefulWidget {
+  /// Creates a POS section widget.
+  const PosSectionWidget({super.key, required this.section});
+
+  /// The POS section data to display.
+  final PosSection section;
+
+  @override
+  ConsumerState<PosSectionWidget> createState() => _PosSectionWidgetState();
+}
+
+class _PosSectionWidgetState extends ConsumerState<PosSectionWidget> {
+  /// Index of the currently selected [SenseGroup].
+  int _selectedGroupIndex = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme colors = theme.colorScheme;
+    final TextTheme textTheme = theme.textTheme;
+    final PosSection section = widget.section;
+
+    // Guard: clamp selected index in case the group list changed.
+    if (_selectedGroupIndex >= section.senseGroups.length) {
+      _selectedGroupIndex = 0;
+    }
+
+    final SenseGroup selected = section.senseGroups[_selectedGroupIndex];
+
+    // Read target languages to know which LanguageCards to render.
+    final AsyncValue<List<String>> targetLangsAsync = ref.watch(
+      targetLanguagesProvider,
+    );
+    final List<String> targetLangs = targetLangsAsync.asData?.value ?? const [];
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ── POS badge + IPA + gender/article ──────────────────────────────
+          Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              // POS chip/badge.
+              Chip(
+                label: Text(
+                  section.pos,
+                  style: textTheme.labelMedium?.copyWith(
+                    color: colors.onPrimaryContainer,
+                  ),
+                ),
+                backgroundColor: colors.primaryContainer,
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              // IPA pronunciation when available.
+              if (section.lemmaRow.ipa != null)
+                Text(
+                  '[${section.lemmaRow.ipa}]',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              // Article + gender when available.
+              if (section.lemmaRow.article != null ||
+                  section.lemmaRow.gender != null)
+                Text(
+                  _articleGenderLabel(
+                    section.lemmaRow.article,
+                    section.lemmaRow.gender,
+                  ),
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+            ],
+          ),
+
+          // ── Sense-group chip bar (only shown when >1 group) ───────────────
+          if (section.senseGroups.length > 1) ...[
+            const SizedBox(height: 8),
+            Semantics(
+              label: 'Senses',
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (int i = 0; i < section.senseGroups.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          label: Text(
+                            section.senseGroups[i].label,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          selected: _selectedGroupIndex == i,
+                          onSelected: (selected) {
+                            if (selected) {
+                              setState(() => _selectedGroupIndex = i);
+                            }
+                          },
+                          tooltip: section.senseGroups[i].label,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+
+          // ── Language cards for the selected sense group ───────────────────
+          const SizedBox(height: 8),
+          for (final String lang in targetLangs)
+            LanguageCard(langCode: lang, senseGroup: selected),
+        ],
+      ),
+    );
+  }
+
+  /// Formats the article and gender into a compact display string.
+  ///
+  /// E.g. article='die', gender='f' → 'die (f)'; only article → 'die'.
+  String _articleGenderLabel(String? article, String? gender) {
+    if (article != null && gender != null) return '$article ($gender)';
+    if (article != null) return article;
+    if (gender != null) return '($gender)';
+    return '';
+  }
+}

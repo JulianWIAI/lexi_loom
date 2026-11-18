@@ -20,6 +20,8 @@ library;
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -96,6 +98,17 @@ class PackManager {
     required List<LanguageRow> availableLanguages,
   }) : availableLanguages = List.unmodifiable(availableLanguages);
 
+  /// Test-only constructor that accepts pre-opened in-memory databases.
+  ///
+  /// Allows unit tests to build a [PackManager] from [DbBuilder] databases
+  /// without going through the asset-copy and file-system path of [open].
+  @visibleForTesting
+  PackManager.forTest({
+    required this._baseDb,
+    required this._packDbs,
+    required List<LanguageRow> availableLanguages,
+  }) : availableLanguages = List.unmodifiable(availableLanguages);
+
   final Database _baseDb;
   final Map<String, Database> _packDbs;
 
@@ -144,6 +157,10 @@ class PackManager {
     final String basePath = p.join(docsDir, kBaseDbFile);
     final Database baseDb = sqlite3.open(basePath, mode: OpenMode.readOnly);
     _validateSchema(baseDb, kBaseDbFile);
+
+    // Temporary FTS5 availability check — prints to `flutter run` console so
+    // the result can be verified on Android.  Remove when confirmed on device.
+    _logFts5Availability(baseDb);
 
     final List<LanguageRow> langs = _readLanguages(baseDb);
 
@@ -264,6 +281,21 @@ class PackManager {
     if (version < kSchemaVersionMin || version > kSchemaVersionMax) {
       throw PackSchemaException(packName: packName, foundVersion: version);
     }
+  }
+
+  /// Logs FTS5 availability to the console for device verification.
+  ///
+  /// Temporary helper called once during [open]. Prints sqlite3 version and
+  /// whether ENABLE_FTS5 appears in PRAGMA compile_options.
+  /// Remove after FTS5 is confirmed on the Android target device.
+  static void _logFts5Availability(Database db) {
+    final String ver = sqlite3.version.libVersion;
+    final ResultSet opts = db.select('PRAGMA compile_options');
+    final bool hasFts5 = opts.any(
+      (r) => (r['compile_options'] as String).contains('ENABLE_FTS5'),
+    );
+    // ignore: avoid_print
+    print('[LexiLoom] sqlite3 $ver — FTS5 available: $hasFts5');
   }
 
   /// Reads all rows from the [language] table and returns them as [LanguageRow]s.

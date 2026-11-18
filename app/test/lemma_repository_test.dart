@@ -1,0 +1,207 @@
+/// Tests for [SqliteLemmaRepository] against the fixture pack_en.db.
+///
+/// All tests use [DbBuilder] to build an in-memory database from
+/// test/fixtures/pack_en.sql and exercise the repository methods directly.
+library;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart';
+
+import 'package:lexi_loom/data/repositories/sqlite_lemma_repository.dart';
+
+import 'fixtures/db_builder.dart';
+
+void main() {
+  late Database db;
+  late SqliteLemmaRepository repo;
+
+  setUp(() {
+    db = DbBuilder.buildFromFixture('pack_en');
+    repo = SqliteLemmaRepository(db);
+  });
+
+  tearDown(() => db.close());
+
+  // ── listHeadwords ────────────────────────────────────────────────────────────
+
+  group('listHeadwords', () {
+    test(
+      'first page (coreOnly=true, limit=10) returns at most 10 items',
+      () async {
+        final headwords = await repo.listHeadwords(coreOnly: true, limit: 10);
+        expect(headwords.length, lessThanOrEqualTo(10));
+      },
+    );
+
+    test('all items on a core-only page have isCore=true', () async {
+      final headwords = await repo.listHeadwords(coreOnly: true, limit: 20);
+      for (final hw in headwords) {
+        expect(hw.isCore, isTrue, reason: '"${hw.text}" should be core');
+      }
+    });
+
+    test(
+      'coreOnly=false returns at least as many items as coreOnly=true',
+      () async {
+        final coreCount = await repo.headwordCount(coreOnly: true);
+        final fullCount = await repo.headwordCount(coreOnly: false);
+        // The fixture has at least one non-core lemma ('quaint').
+        expect(fullCount, greaterThanOrEqualTo(coreCount));
+      },
+    );
+
+    test('second page (afterKey set) has no overlap with first page', () async {
+      final page1 = await repo.listHeadwords(coreOnly: false, limit: 5);
+      if (page1.length < 5) return; // too few headwords to test paging
+
+      final String afterKey = page1.last.textSort;
+      final page2 = await repo.listHeadwords(
+        coreOnly: false,
+        afterKey: afterKey,
+        limit: 5,
+      );
+
+      final page1Texts = page1.map((h) => h.text).toSet();
+      final page2Texts = page2.map((h) => h.text).toSet();
+      expect(page1Texts.intersection(page2Texts), isEmpty);
+    });
+
+    test('"bank" appears exactly once (dedup of noun+verb rows)', () async {
+      final all = await repo.listHeadwords(coreOnly: false, limit: 100);
+      final bankEntries = all.where((h) => h.text == 'bank').toList();
+      expect(bankEntries, hasLength(1));
+    });
+
+    test('"bank" headword has both noun and verb in posList', () async {
+      final all = await repo.listHeadwords(coreOnly: false, limit: 100);
+      final bank = all.firstWhere((h) => h.text == 'bank');
+      expect(bank.posList, containsAll(['noun', 'verb']));
+    });
+
+    test('results are in A-Z order (text_sort ascending)', () async {
+      final all = await repo.listHeadwords(coreOnly: false, limit: 100);
+      for (int i = 1; i < all.length; i++) {
+        expect(
+          all[i].textSort.compareTo(all[i - 1].textSort),
+          greaterThanOrEqualTo(0),
+          reason: '"${all[i].text}" should come after "${all[i - 1].text}"',
+        );
+      }
+    });
+  });
+
+  // ── headwordCount ─────────────────────────────────────────────────────────────
+
+  group('headwordCount', () {
+    test('core count is at least 1', () async {
+      final count = await repo.headwordCount(coreOnly: true);
+      expect(count, greaterThan(0));
+    });
+
+    test('full count >= core count', () async {
+      final coreCount = await repo.headwordCount(coreOnly: true);
+      final fullCount = await repo.headwordCount(coreOnly: false);
+      expect(fullCount, greaterThanOrEqualTo(coreCount));
+    });
+
+    test('fixture has approximately 50 headwords (45–55)', () async {
+      final count = await repo.headwordCount(coreOnly: false);
+      expect(count, greaterThanOrEqualTo(45));
+      expect(count, lessThanOrEqualTo(55));
+    });
+  });
+
+  // ── letterIndex ───────────────────────────────────────────────────────────────
+
+  group('letterIndex', () {
+    test('returns a non-empty map', () async {
+      final index = await repo.letterIndex(coreOnly: false);
+      expect(index, isNotEmpty);
+    });
+
+    test('contains letter "b" (fixture has "bank", "book", etc.)', () async {
+      final index = await repo.letterIndex(coreOnly: false);
+      expect(index.containsKey('b'), isTrue);
+    });
+
+    test('each first_key starts with its letter', () async {
+      final index = await repo.letterIndex(coreOnly: false);
+      for (final entry in index.entries) {
+        expect(
+          entry.value.startsWith(entry.key),
+          isTrue,
+          reason: 'Key "${entry.key}" → first_key "${entry.value}" mismatch',
+        );
+      }
+    });
+
+    test('keys are sorted alphabetically', () async {
+      final index = await repo.letterIndex(coreOnly: false);
+      final keys = index.keys.toList();
+      final sorted = List<String>.from(keys)..sort();
+      expect(keys, sorted);
+    });
+  });
+
+  // ── searchHeadwords ───────────────────────────────────────────────────────────
+
+  group('searchHeadwords', () {
+    test('"ban" prefix finds "bank"', () async {
+      final results = await repo.searchHeadwords(
+        query: 'ban',
+        coreOnly: false,
+        limit: 20,
+      );
+      final texts = results.map((h) => h.text).toList();
+      expect(texts, contains('bank'));
+    });
+
+    test('"xyz" prefix returns empty list', () async {
+      final results = await repo.searchHeadwords(
+        query: 'xyz',
+        coreOnly: false,
+        limit: 20,
+      );
+      expect(results, isEmpty);
+    });
+
+    test('empty query returns empty list', () async {
+      final results = await repo.searchHeadwords(
+        query: '',
+        coreOnly: false,
+        limit: 20,
+      );
+      expect(results, isEmpty);
+    });
+
+    test('"hou" prefix finds "house"', () async {
+      final results = await repo.searchHeadwords(
+        query: 'hou',
+        coreOnly: false,
+        limit: 20,
+      );
+      final texts = results.map((h) => h.text).toList();
+      expect(texts, contains('house'));
+    });
+
+    test('search result count respects the limit', () async {
+      // 'a' prefix potentially matches many words.
+      final results = await repo.searchHeadwords(
+        query: 'a',
+        coreOnly: false,
+        limit: 3,
+      );
+      expect(results.length, lessThanOrEqualTo(3));
+    });
+
+    test('"bank" appears once in search results (dedup)', () async {
+      final results = await repo.searchHeadwords(
+        query: 'bank',
+        coreOnly: false,
+        limit: 20,
+      );
+      final bankEntries = results.where((h) => h.text == 'bank').toList();
+      expect(bankEntries, hasLength(1));
+    });
+  });
+}

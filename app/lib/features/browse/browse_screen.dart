@@ -1,35 +1,434 @@
-/// A-Z browse screen for Lexi Loom.
+/// A-Z Browse screen for Lexi Loom.
 ///
-/// Phase 1A: placeholder scaffold. The full implementation — letter-index
-/// strip, lazy lemma list, search bar and dictionary-language selector — is
-/// built in Phase 1 (see CLAUDE.md section 15).
+/// Shows a searchable, paginated list of headwords for the current dictionary
+/// language. A letter-index strip on the right enables fast scrolling. The
+/// app bar contains a search field and a dictionary-language selector.
 ///
-/// Architecture position: features/browse layer — routed to by core/router.dart.
+/// Paging uses keyset cursors (text_sort values) so deep pages are fast even
+/// on 150k-row full packs. See docs/decisions-app.md for the rationale.
+///
+/// Architecture position: features/browse layer — routed to by [kRouteBrowse].
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../core/router.dart';
+import '../../data/lemma_repository_provider.dart';
+import '../../data/models/headword.dart';
+import '../../data/pack_manager_provider.dart';
+import '../../data/repositories/lemma_repository.dart';
+import '../../data/settings_providers.dart';
 import '../../l10n/app_localizations.dart';
+import '../word_detail/word_detail_args.dart';
+import 'headword_tile.dart';
+import 'letter_strip.dart';
 
-/// Placeholder screen for the A-Z browse tab.
-///
-/// Shows an [AppBar] with the correct title and an empty body ready to be
-/// filled with the letter-index strip and lemma list in Phase 1.
-class BrowseScreen extends StatelessWidget {
+// packManagerProvider is used in _showLangPicker via ref.read.
+
+/// Number of headwords fetched per page.
+const int _kPageSize = 50;
+
+/// Maximum search results shown in the search dropdown list.
+const int _kSearchLimit = 20;
+
+/// Debounce delay before firing the FTS5 search query (milliseconds).
+const int _kDebounceMsec = 150;
+
+/// Full A-Z browse screen with search, paging, and letter-index strip.
+class BrowseScreen extends ConsumerStatefulWidget {
   /// Creates the browse screen.
   const BrowseScreen({super.key});
 
   @override
+  ConsumerState<BrowseScreen> createState() => _BrowseScreenState();
+}
+
+class _BrowseScreenState extends ConsumerState<BrowseScreen> {
+  // ── Search state ────────────────────────────────────────────────────────────
+  final TextEditingController _searchController = TextEditingController();
+
+  /// Debounced search query. Updated 150 ms after the user stops typing.
+  String _searchQuery = '';
+
+  Timer? _debounce;
+
+  // ── Paged list state ────────────────────────────────────────────────────────
+  /// Accumulated headword pages. Appended to as the user scrolls.
+  final List<Headword> _pageData = [];
+
+  /// Keyset cursor: text_sort of the last item loaded, null = first page.
+  String? _afterKey;
+
+  /// True when there are more pages to load.
+  bool _hasMore = true;
+
+  /// True while a page load is in progress.
+  bool _isLoadingMore = false;
+
+  final ScrollController _scrollController = ScrollController();
+
+  // ── Letter index state ──────────────────────────────────────────────────────
+  /// Map from letter → first text_sort key starting with that letter.
+  Map<String, String> _letterIndex = {};
+
+  // ── Lifecycle ───────────────────────────────────────────────────────────────
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _debounce?.cancel();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  // ── Scroll listener for infinite pagination ─────────────────────────────────
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final double max = _scrollController.position.maxScrollExtent;
+    final double current = _scrollController.offset;
+    // Trigger next page load when the user has scrolled past 80% of the list.
+    if (current >= max * 0.8 && _hasMore && !_isLoadingMore) {
+      _loadNextPage();
+    }
+  }
+
+  // ── Data loading ────────────────────────────────────────────────────────────
+
+  /// Loads the first page, discarding any previously loaded data.
+  ///
+  /// Called when the dict language, vocab mode, or the pack manager changes.
+  Future<void> _resetAndLoad(LemmaRepository repo, bool coreOnly) async {
+    if (!mounted) return;
+    setState(() {
+      _pageData.clear();
+      _afterKey = null;
+      _hasMore = true;
+      _isLoadingMore = false;
+    });
+    await _loadNextPage(repo: repo, coreOnly: coreOnly);
+    final Map<String, String> idx = await repo.letterIndex(coreOnly: coreOnly);
+    if (mounted) setState(() => _letterIndex = idx);
+  }
+
+  /// Appends the next page of headwords to [_pageData].
+  Future<void> _loadNextPage({LemmaRepository? repo, bool? coreOnly}) async {
+    if (!_hasMore || _isLoadingMore) return;
+
+    // Resolve repo and coreOnly from the current provider state if not passed.
+    final String dictLang =
+        ref.read(dictLanguageProvider).asData?.value ?? 'en';
+    final LemmaRepository? resolvedRepo =
+        repo ?? ref.read(lemmaRepositoryProvider(dictLang));
+    if (resolvedRepo == null) return;
+
+    final String vocabMode =
+        ref.read(vocabModeProvider).asData?.value ?? 'core';
+    final bool resolvedCoreOnly = coreOnly ?? (vocabMode == 'core');
+
+    setState(() => _isLoadingMore = true);
+
+    final List<Headword> page = await resolvedRepo.listHeadwords(
+      coreOnly: resolvedCoreOnly,
+      afterKey: _afterKey,
+      limit: _kPageSize,
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _pageData.addAll(page);
+      _afterKey = page.isNotEmpty ? page.last.textSort : _afterKey;
+      _hasMore = page.length == _kPageSize;
+      _isLoadingMore = false;
+    });
+  }
+
+  // ── Search ──────────────────────────────────────────────────────────────────
+
+  void _onSearchChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: _kDebounceMsec), () {
+      if (mounted) setState(() => _searchQuery = value.trim());
+    });
+  }
+
+  // ── Letter strip ────────────────────────────────────────────────────────────
+
+  void _onLetterSelected(String letter) {
+    if (!_scrollController.hasClients) return;
+    final String? firstKey = _letterIndex[letter];
+    if (firstKey == null) return;
+
+    // Find the index of the first headword whose textSort >= firstKey.
+    final int idx = _pageData.indexWhere(
+      (hw) => hw.textSort.compareTo(firstKey) >= 0,
+    );
+    if (idx < 0) return;
+
+    // Scroll the ListView to roughly the right position.
+    // Each tile is at least 48 dp; use that as an estimate.
+    _scrollController.animateTo(
+      idx * 56.0,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+    );
+  }
+
+  // ── Build ───────────────────────────────────────────────────────────────────
+
+  @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
+
+    // Watch dict language — rebuild and reload when it changes.
+    final AsyncValue<String> dictLangAsync = ref.watch(dictLanguageProvider);
+    final String dictLang = dictLangAsync.asData?.value ?? 'en';
+
+    final AsyncValue<String> vocabModeAsync = ref.watch(vocabModeProvider);
+    final String vocabMode = vocabModeAsync.asData?.value ?? 'core';
+    final bool coreOnly = vocabMode == 'core';
+
+    final LemmaRepository? repo = ref.watch(lemmaRepositoryProvider(dictLang));
+
+    // Reload data when the repo (lang/pack) or coreOnly changes.
+    ref.listen(lemmaRepositoryProvider(dictLang), (prev, next) {
+      if (next != null) _resetAndLoad(next, coreOnly);
+    });
+    ref.listen(vocabModeProvider, (prev, next) {
+      if (repo != null) _resetAndLoad(repo, next.asData?.value == 'core');
+    });
+
+    // Initial load: when _pageData is empty and a repo is available.
+    if (_pageData.isEmpty && repo != null && !_isLoadingMore && _hasMore) {
+      // Schedule after first build to avoid calling setState during build.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _resetAndLoad(repo, coreOnly),
+      );
+    }
+
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.browseTitle)),
-      body: Center(
-        child: Text(
-          l10n.browseTitle,
-          style: Theme.of(context).textTheme.headlineSmall,
+      appBar: AppBar(
+        titleSpacing: 8,
+        title: TextField(
+          controller: _searchController,
+          onChanged: _onSearchChanged,
+          decoration: InputDecoration(
+            hintText: l10n.searchHint,
+            border: InputBorder.none,
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: _searchQuery.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(Icons.clear),
+                    tooltip: 'Clear search',
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() => _searchQuery = '');
+                    },
+                  )
+                : null,
+          ),
+        ),
+        actions: [
+          // Dictionary-language selector button.
+          Tooltip(
+            message: l10n.browseSelectDictLang,
+            child: TextButton(
+              onPressed: () => _showLangPicker(context, dictLang),
+              child: Text(
+                dictLang.toUpperCase(),
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: Row(
+        children: [
+          // ── Main list ──────────────────────────────────────────────────────
+          Expanded(
+            child: _searchQuery.isEmpty
+                ? _PagedList(
+                    pageData: _pageData,
+                    isLoadingMore: _isLoadingMore,
+                    scrollController: _scrollController,
+                    dictLang: dictLang,
+                  )
+                : _SearchResultsList(
+                    query: _searchQuery,
+                    coreOnly: coreOnly,
+                    repo: repo,
+                    dictLang: dictLang,
+                  ),
+          ),
+
+          // ── Letter strip (right side, 24 dp) ──────────────────────────────
+          if (_searchQuery.isEmpty && _letterIndex.isNotEmpty)
+            LetterStrip(
+              letters: _letterIndex.keys.toList(),
+              onLetterSelected: _onLetterSelected,
+            ),
+        ],
+      ),
+    );
+  }
+
+  // ── Dict-lang picker ────────────────────────────────────────────────────────
+
+  void _showLangPicker(BuildContext context, String currentLang) {
+    final pm = ref.read(packManagerProvider);
+    final langs = pm.asData?.value.availableLanguages ?? const [];
+
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Text(
+                AppLocalizations.of(context)!.browseSelectDictLang,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            const Divider(),
+            for (final lang in langs)
+              ListTile(
+                title: Text('${lang.nameEn} (${lang.nameNative})'),
+                trailing: lang.code == currentLang
+                    ? const Icon(Icons.check)
+                    : null,
+                onTap: () {
+                  ref.read(dictLanguageProvider.notifier).set(lang.code);
+                  Navigator.of(ctx).pop();
+                },
+              ),
+          ],
         ),
       ),
+    );
+  }
+}
+
+// ── Paged A-Z list ─────────────────────────────────────────────────────────────
+
+/// [ListView.builder] showing the accumulated [pageData] pages.
+class _PagedList extends StatelessWidget {
+  const _PagedList({
+    required this.pageData,
+    required this.isLoadingMore,
+    required this.scrollController,
+    required this.dictLang,
+  });
+
+  final List<Headword> pageData;
+  final bool isLoadingMore;
+  final ScrollController scrollController;
+  final String dictLang;
+
+  @override
+  Widget build(BuildContext context) {
+    if (pageData.isEmpty && !isLoadingMore) {
+      return const Center(child: Text('No words found.'));
+    }
+
+    // Extra item at the bottom for the loading spinner.
+    final int itemCount = pageData.length + (isLoadingMore ? 1 : 0);
+
+    return ListView.builder(
+      controller: scrollController,
+      itemCount: itemCount,
+      itemBuilder: (ctx, index) {
+        if (index >= pageData.length) {
+          // Loading spinner row at the end.
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        final Headword hw = pageData[index];
+        return HeadwordTile(
+          headword: hw,
+          onTap: () => context.goNamed(
+            kRouteWordDetail,
+            extra: WordDetailArgs(text: hw.text, dictLang: dictLang),
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ── Search results list ────────────────────────────────────────────────────────
+
+/// A [FutureBuilder] list that shows live FTS5 search results.
+class _SearchResultsList extends StatelessWidget {
+  const _SearchResultsList({
+    required this.query,
+    required this.coreOnly,
+    required this.repo,
+    required this.dictLang,
+  });
+
+  final String query;
+  final bool coreOnly;
+  final LemmaRepository? repo;
+  final String dictLang;
+
+  @override
+  Widget build(BuildContext context) {
+    if (repo == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    return FutureBuilder<List<Headword>>(
+      // Re-runs whenever [query] changes (widget is rebuilt by parent setState).
+      future: repo!.searchHeadwords(
+        query: query,
+        coreOnly: coreOnly,
+        limit: _kSearchLimit,
+      ),
+      builder: (ctx, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final List<Headword> results = snap.data ?? const [];
+        if (results.isEmpty) {
+          return Center(
+            child: Text(
+              'No results for "$query"',
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
+          );
+        }
+        return ListView.builder(
+          itemCount: results.length,
+          itemBuilder: (c, i) {
+            final Headword hw = results[i];
+            return HeadwordTile(
+              headword: hw,
+              onTap: () => context.goNamed(
+                kRouteWordDetail,
+                extra: WordDetailArgs(text: hw.text, dictLang: dictLang),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }

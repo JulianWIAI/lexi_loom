@@ -1,0 +1,46 @@
+# Normalisation test cases for TextUtils (Dart) and normalizer.py (Python).
+#
+# Each row gives one input string and the expected output of:
+#   text_unaccented  — Python normalizer.text_unaccented() / Dart TextUtils.stripAccents()
+#   text_sort_de     — Python normalizer.text_sort(text, 'de') / Dart TextUtils.sortKey(text, 'de')
+#   text_sort_es     — Python normalizer.text_sort(text, 'es') / Dart TextUtils.sortKey(text, 'es')
+#
+# HOW TO INTERPRET:
+#   text_unaccented:  NFD-decompose, drop combining marks (category Mn), lowercase.
+#                     Characters without an NFD decomposition (ß, æ, ø, œ) pass
+#                     through unchanged — Python uses str.lower(), not str.casefold().
+#   text_sort (de):   Expand ä→ae, ö→oe, ü→ue, ß→ss FIRST, then apply text_unaccented.
+#   text_sort (non-de): Same as text_unaccented (no umlaut expansion).
+#
+# PYTHON ß CAVEAT:
+#   The Python test test_normalizer.py::TestTextUnaccented::test_german_sharp_s uses
+#   a loose assertion:
+#       assert "strasse" in result or "strase" in result or result == "straße"
+#   The comment in that test confirms: "ß passes through unchanged (still lowercase ß)".
+#   The actual value is "straße" (column 2 below), not "strasse".
+#   Users searching "strasse" will NOT find "Straße" via FTS5 prefix search;
+#   "stra" (4 chars before ß) will find it.  This is a known gap — see
+#   docs/decisions-app.md.
+#
+# FIXTURE DISCREPANCY (FIXED 2026-11-18):
+#   The original pack_de.sql fixture incorrectly used umlaut expansion for
+#   text_unaccented (same value as text_sort).  The correct text_unaccented
+#   strips diacritics without expansion (ü→u, not ü→ue).  The fixture was
+#   corrected to match the Python normaliser.
+#
+input,text_unaccented,text_sort_de,text_sort_es
+bank,bank,bank,bank
+ÜBER,uber,ueber,uber
+Ärger,arger,aerger,arger
+öffnen,offnen,oeffnen,offnen
+Lösung,losung,loesung,losung
+Tür,tur,tuer,tur
+Schüler,schuler,schueler,schuler
+Straße,straße,strasse,straße
+Schloß,schloß,schloss,schloß
+niño,nino,nino,nino
+señor,senor,senor,senor
+café,cafe,cafe,cafe
+año,ano,ano,ano
+Überzeugung,uberzeugung,ueberzeugung,uberzeugung
+árbol,arbol,arbol,arbol

@@ -1,30 +1,31 @@
 """Generate a large synthetic English pack for scroll and performance testing.
 
-Writes pack_en_perf.db into app/assets/db/ with ~5 000 headwords. The
-database uses the same schema as the real pack files (CLAUDE.md section 5.2)
-so the app's PackManager and repositories work without modification.
+Writes pack_en_perf.db into app/assets/db/.  Default is 150 000 headword rows
+(configurable via --rows).  The database uses the same schema as the real pack
+files (CLAUDE.md section 5.2) so PackManager and repositories work without
+modification.
 
-The generated file is gitignored. Run after build_fixtures.py so that
+The generated file is gitignored.  Run after build_fixtures.py so that
 assets/db/ already exists:
 
-    python app/tool/build_fixtures.py    # creates assets/db/
-    python app/tool/generate_synthetic.py
+    python app/tool/build_fixtures.py           # creates assets/db/
+    python app/tool/generate_synthetic.py       # 150 000 rows (default)
+    python app/tool/generate_synthetic.py --rows 5000   # smaller test run
 
 Python standard library only.
 """
 
+import argparse
 import random
 import sqlite3
-import string
-import sys
 from pathlib import Path
 
 _TOOL_DIR = Path(__file__).resolve().parent
 _APP_DIR = _TOOL_DIR.parent
 _OUTPUT_PATH = _APP_DIR / "assets" / "db" / "pack_en_perf.db"
 
-# Total number of synthetic headword rows to generate.
-_ROW_COUNT = 5_000
+# Default row count — large enough to stress-test list paging and search.
+_DEFAULT_ROW_COUNT = 150_000
 
 # Number of concept IDs available in the base fixture (1-52).
 _MAX_CONCEPT_ID = 52
@@ -124,11 +125,29 @@ def _random_word(rng: random.Random, min_syllables: int = 2, max_syllables: int 
     return "".join(rng.choice(_SYLLABLES) for _ in range(n))
 
 
+def _parse_args() -> argparse.Namespace:
+    """Parse command-line arguments."""
+    parser = argparse.ArgumentParser(
+        description="Generate a synthetic English performance pack.",
+    )
+    parser.add_argument(
+        "--rows",
+        type=int,
+        default=_DEFAULT_ROW_COUNT,
+        metavar="N",
+        help=f"Number of headword rows to generate (default: {_DEFAULT_ROW_COUNT})",
+    )
+    return parser.parse_args()
+
+
 def main() -> None:
     """Generate the performance test pack and write it to assets/db/."""
+    args = _parse_args()
+    row_count: int = args.rows
+
     rng = random.Random(42)  # Fixed seed for reproducible output.
 
-    print(f"Generating {_ROW_COUNT} synthetic lemmas -> {_OUTPUT_PATH}")
+    print(f"Generating {row_count} synthetic lemmas -> {_OUTPUT_PATH}")
 
     _OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     if _OUTPUT_PATH.exists():
@@ -148,7 +167,7 @@ def main() -> None:
         concept_rows: list[tuple] = []
         seen_texts: set[str] = set()
 
-        for i in range(1, _ROW_COUNT + 1):
+        for i in range(1, row_count + 1):
             # Ensure uniqueness by appending an index suffix when needed.
             base = _random_word(rng)
             text = base if base not in seen_texts else f"{base}{i}"
@@ -156,7 +175,8 @@ def main() -> None:
             text_sort = text.lower()
             pos = rng.choice(_POS_TAGS)
             freq_rank = i
-            # First 3 000 headwords are core (frequency-ordered).
+            # First 3 000 headwords are core (frequency-ordered), regardless
+            # of total row count so the core/full switch always works.
             is_core = 1 if i <= 3_000 else 0
             lemma_rows.append((
                 i, text, text_sort, text_sort,
@@ -187,7 +207,7 @@ def main() -> None:
         conn.close()
 
     size_kb = _OUTPUT_PATH.stat().st_size // 1024
-    print(f"Done. {_OUTPUT_PATH.name}  ({size_kb} KB, {_ROW_COUNT} rows)")
+    print(f"Done. {_OUTPUT_PATH.name}  ({size_kb} KB, {row_count} rows)")
 
 
 if __name__ == "__main__":

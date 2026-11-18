@@ -301,6 +301,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open settings'**
   String get tooltipSettings;
+
+  /// Placeholder text in the Browse screen search field.
+  ///
+  /// In en, this message translates to:
+  /// **'Search words…'**
+  String get searchHint;
+
+  /// Label above the sense-chip bar on the word detail screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Senses'**
+  String get wordDetailSensesLabel;
+
+  /// Label above the example sentence on the word detail screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Example'**
+  String get wordDetailExampleLabel;
+
+  /// Text shown on a language card when no direct translation exists.
+  ///
+  /// In en, this message translates to:
+  /// **'No direct translation found'**
+  String get wordDetailNoTranslation;
+
+  /// Sense-chip label for the no-translation group.
+  ///
+  /// In en, this message translates to:
+  /// **'No direct translation'**
+  String get wordDetailNoDirectLabel;
+
+  /// Label on the dict-lang selector button in the Browse app bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Dictionary language'**
+  String get browseSelectDictLang;
 }
 
 class _AppLocalizationsDelegate

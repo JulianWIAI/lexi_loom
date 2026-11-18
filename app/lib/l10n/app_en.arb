@@ -175,5 +175,35 @@
   "tooltipSettings": "Open settings",
   "@tooltipSettings": {
     "description": "Tooltip for the settings icon button in the top bar."
+  },
+
+  "searchHint": "Search words…",
+  "@searchHint": {
+    "description": "Placeholder text in the Browse screen search field."
+  },
+
+  "wordDetailSensesLabel": "Senses",
+  "@wordDetailSensesLabel": {
+    "description": "Label above the sense-chip bar on the word detail screen."
+  },
+
+  "wordDetailExampleLabel": "Example",
+  "@wordDetailExampleLabel": {
+    "description": "Label above the example sentence on the word detail screen."
+  },
+
+  "wordDetailNoTranslation": "No direct translation found",
+  "@wordDetailNoTranslation": {
+    "description": "Text shown on a language card when no direct translation exists."
+  },
+
+  "wordDetailNoDirectLabel": "No direct translation",
+  "@wordDetailNoDirectLabel": {
+    "description": "Sense-chip label for the no-translation group."
+  },
+
+  "browseSelectDictLang": "Dictionary language",
+  "@browseSelectDictLang": {
+    "description": "Label on the dict-lang selector button in the Browse app bar."
   }
 }

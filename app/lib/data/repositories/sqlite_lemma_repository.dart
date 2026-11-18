@@ -1,0 +1,205 @@
+/// SQLite implementation of [LemmaRepository].
+///
+/// Executes SQL against an open pack [Database] provided at construction time.
+/// Heavy queries are synchronous for now; if profiling shows they exceed ~16 ms
+/// they should be moved to an isolate (CLAUDE.md §12).
+///
+/// Architecture position: data/repositories layer — created by
+/// [lemmaRepositoryProvider] and never touched directly by UI code.
+library;
+
+import 'package:sqlite3/sqlite3.dart';
+
+import '../../core/text_utils.dart';
+import '../models/headword.dart';
+import 'lemma_repository.dart';
+
+/// Concrete [LemmaRepository] backed by an open sqlite3 pack [Database].
+class SqliteLemmaRepository implements LemmaRepository {
+  /// Creates a repository for the given open [packDb].
+  ///
+  /// [packDb] must already be open and must remain open for the lifetime of
+  /// this repository. Closing it externally while queries are in flight is
+  /// undefined behaviour.
+  SqliteLemmaRepository(this._packDb);
+
+  final Database _packDb;
+
+  // ── LemmaRepository interface ─────────────────────────────────────────────
+
+  @override
+  Future<List<Headword>> listHeadwords({
+    required bool coreOnly,
+    String? afterKey,
+    required int limit,
+  }) async {
+    // Fetch limit*3 raw rows to have headroom for Dart-side deduplication.
+    // Keyset paging on text_sort avoids full scans on deep pages (see
+    // docs/decisions-app.md §2026-11-18 — Keyset paging on text_sort).
+    final int batchSize = limit * 3;
+    final ResultSet rows = _packDb.select(
+      '''
+      SELECT text, text_sort, pos, freq_rank, is_core
+      FROM lemma
+      WHERE (:coreOnly = 0 OR is_core = 1)
+        AND (:afterKey IS NULL OR text_sort > :afterKey)
+      ORDER BY text_sort,
+               CASE WHEN freq_rank IS NULL THEN 1 ELSE 0 END,
+               freq_rank ASC
+      LIMIT :batchSize
+      ''',
+      [coreOnly ? 1 : 0, afterKey, batchSize],
+    );
+
+    return _deduplicateHeadwords(rows, limit);
+  }
+
+  @override
+  Future<int> headwordCount({required bool coreOnly}) async {
+    // COUNT(DISTINCT lower(text)) counts each unique headword once regardless
+    // of how many POS rows share the same text.
+    final ResultSet rows = _packDb.select(
+      '''
+      SELECT COUNT(DISTINCT lower(text)) AS cnt
+      FROM lemma
+      WHERE (:coreOnly = 0 OR is_core = 1)
+      ''',
+      [coreOnly ? 1 : 0],
+    );
+    return (rows.first['cnt'] as int?) ?? 0;
+  }
+
+  @override
+  Future<Map<String, String>> letterIndex({required bool coreOnly}) async {
+    // One row per distinct first character of text_sort, with the smallest
+    // text_sort value that starts with that character.  The LetterStrip uses
+    // the first_key to keyset-page directly to that letter.
+    final ResultSet rows = _packDb.select(
+      '''
+      SELECT DISTINCT substr(text_sort, 1, 1) AS letter,
+                      min(text_sort) AS first_key
+      FROM lemma
+      WHERE (:coreOnly = 0 OR is_core = 1)
+      GROUP BY letter
+      ORDER BY letter
+      ''',
+      [coreOnly ? 1 : 0],
+    );
+
+    final Map<String, String> index = {};
+    for (final Row row in rows) {
+      final String? letter = row['letter'] as String?;
+      final String? firstKey = row['first_key'] as String?;
+      if (letter != null && firstKey != null) {
+        index[letter] = firstKey;
+      }
+    }
+    return index;
+  }
+
+  @override
+  Future<List<Headword>> searchHeadwords({
+    required String query,
+    required bool coreOnly,
+    required int limit,
+  }) async {
+    // Build the FTS5 prefix query term; returns '' when input is blank.
+    final String ftsQuery = TextUtils.fts5PrefixQuery(query);
+    if (ftsQuery.isEmpty) return const [];
+
+    final int batchSize = limit * 3;
+
+    // FTS5 column filter syntax: 'text_unaccented : "term"*' restricts the
+    // prefix match to the text_unaccented column so accented input (e.g. 'bän')
+    // matches the stored unaccented form 'ban'.
+    final ResultSet rows = _packDb.select(
+      '''
+      SELECT l.text, l.text_sort, l.pos, l.freq_rank, l.is_core
+      FROM lemma l
+      JOIN lemma_fts f ON f.rowid = l.id
+      WHERE (:coreOnly = 0 OR l.is_core = 1)
+        AND lemma_fts MATCH ('text_unaccented : ' || :query)
+      ORDER BY l.text_sort,
+               CASE WHEN l.freq_rank IS NULL THEN 1 ELSE 0 END,
+               l.freq_rank
+      LIMIT :batchSize
+      ''',
+      [coreOnly ? 1 : 0, ftsQuery, batchSize],
+    );
+
+    return _deduplicateHeadwords(rows, limit);
+  }
+
+  // ── Private helpers ───────────────────────────────────────────────────────
+
+  /// Deduplicates a [ResultSet] of lemma rows into at most [limit] [Headword]s.
+  ///
+  /// Rows are already sorted by text_sort + freq_rank (nulls last), so we
+  /// iterate once and group consecutive rows that share the same lower(text).
+  /// The first row in each group (the one with the lowest freq_rank) becomes
+  /// the canonical headword; subsequent rows in the group contribute their POS
+  /// to [Headword.posList].
+  List<Headword> _deduplicateHeadwords(ResultSet rows, int limit) {
+    final List<Headword> result = [];
+    String? currentKey; // lower(text) of the current group
+    String currentText = '';
+    String currentTextSort = '';
+    bool currentIsCore = false;
+    int? currentFreqRank;
+    final List<String> currentPosList = [];
+
+    void flush() {
+      if (currentKey == null) return;
+      final List<String> sortedPos = List<String>.from(
+        currentPosList.toSet().toList()..sort(),
+      );
+      result.add(
+        Headword(
+          text: currentText,
+          textSort: currentTextSort,
+          isCore: currentIsCore,
+          posList: sortedPos,
+        ),
+      );
+      currentPosList.clear();
+    }
+
+    for (final Row row in rows) {
+      if (result.length >= limit) break;
+
+      final String text = row['text'] as String;
+      final String key = text.toLowerCase();
+      final String textSort = row['text_sort'] as String;
+      final String pos = (row['pos'] as String?) ?? '';
+      final int? freqRank = row['freq_rank'] as int?;
+      final bool isCore = (row['is_core'] as int?) == 1;
+
+      if (key != currentKey) {
+        // Starting a new headword group — flush the previous one first.
+        flush();
+        currentKey = key;
+        currentText = text;
+        currentTextSort = textSort;
+        currentFreqRank = freqRank;
+        currentIsCore = isCore;
+        if (pos.isNotEmpty) currentPosList.add(pos);
+      } else {
+        // Same headword, different POS row — accumulate POS only.
+        // The canonical text and textSort stay from the first (lowest-rank) row.
+        // Update freq_rank if this row has a lower value (should not happen
+        // given the ORDER BY, but guard anyway).
+        if (freqRank != null &&
+            (currentFreqRank == null || freqRank < currentFreqRank)) {
+          currentFreqRank = freqRank;
+          currentText = text;
+          currentTextSort = textSort;
+        }
+        if (pos.isNotEmpty) currentPosList.add(pos);
+      }
+    }
+    // Flush the last group.
+    if (result.length < limit) flush();
+
+    return result;
+  }
+}

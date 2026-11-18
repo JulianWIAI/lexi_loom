@@ -120,4 +120,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tooltipSettings => 'Open settings';
+
+  @override
+  String get searchHint => 'Search words…';
+
+  @override
+  String get wordDetailSensesLabel => 'Senses';
+
+  @override
+  String get wordDetailExampleLabel => 'Example';
+
+  @override
+  String get wordDetailNoTranslation => 'No direct translation found';
+
+  @override
+  String get wordDetailNoDirectLabel => 'No direct translation';
+
+  @override
+  String get browseSelectDictLang => 'Dictionary language';
 }

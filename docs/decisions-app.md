@@ -139,3 +139,52 @@ the full app lifetime.
 change. The fallback lookup key is `lang + ':' + text + ':' + pos` (see
 CLAUDE.md §5.3). This decision is deferred to Phase 2 when `user.db` is
 implemented; the note here is to ensure it is not forgotten.
+
+---
+
+## 2026-11-18 — Sense-group Jaccard threshold: 0.6 (placeholder)
+
+**Decision:** `kJaccardThreshold = 0.6` in `lib/data/repositories/sense_merger.dart`.
+
+**Reason:** No real production packs are available during Phase 1. The value must be
+tuned against real data once packs with real concept links are available. A value that
+is too low merges distinct senses; too high fragments synonymous micro-senses. The
+constant is in `SenseMerger` so a one-line change adjusts it.
+
+**Next step:** After Phase 0 packs are ready, run the reviewer samples
+(`out/review_<lang>.txt`) and manually check that the sense groupings feel correct for
+polysemous words like "bank", "light", "casa", "Hand". Adjust the constant if groups
+are over- or under-merged.
+
+---
+
+## 2026-11-18 — Keyset paging on text_sort for Browse
+
+**Decision:** `BrowseScreen` uses keyset paging (`text_sort > afterKey`) on the existing
+`idx_lemma_sort` index rather than OFFSET paging.
+
+**Reason:** OFFSET paging requires scanning and discarding all skipped rows, making deep
+pages slow on 150 000-row full packs. Keyset paging seeks directly to the cursor using
+the existing index. Dart-side deduplication (grouping consecutive rows sharing
+`lower(text)`) handles the noun/verb rows of one headword without a GROUP BY.
+
+**Batch multiplier:** The repository fetches `limit × 3` raw rows per page to have
+headroom for Dart-side deduplication before returning `limit` headwords.
+
+---
+
+## 2026-11-18 — ß in text_unaccented: Python normaliser gap
+
+**Decision:** `TextUtils.stripAccents` preserves ß (U+00DF) unchanged, matching
+Python `normalizer.text_unaccented` which uses `str.lower()` (not `str.casefold()`).
+ß has no canonical NFD decomposition.
+
+**Gap:** A user typing "strasse" will NOT find "Straße" via FTS5 prefix search because
+the stored `text_unaccented` is "straße" (ß intact). "stra" (the four-character prefix
+before ß) will find it. The Python pipeline test `test_german_sharp_s` uses a loose
+assertion that permits this result.
+
+**Fix path:** Change the Python pipeline to use `casefold()` instead of `lower()` in
+`text_unaccented`, or add an explicit ß→ss substitution before stripping. This requires
+regenerating all German packs and updating `normalization_cases.csv`. Deferred to the
+next pipeline quality pass.
