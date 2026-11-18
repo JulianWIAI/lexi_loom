@@ -1,0 +1,86 @@
+/// go_router configuration for Lexi Loom.
+///
+/// Declares all named routes and exports [appRouter] — a [GoRouter] instance
+/// consumed by [LexiLoomApp] in app.dart. The shell route wraps Browse,
+/// Categories and Settings inside [AppShell], which provides the responsive
+/// bottom navigation bar or navigation rail depending on screen width.
+///
+/// Route hierarchy:
+///   /splash            — SplashScreen (pack init; no shell)
+///   /                  — AppShell
+///     /browse          — BrowseScreen  (A-Z tab)
+///     /categories      — CategoriesScreen
+///     /settings        — SettingsScreen
+///
+/// Architecture position: core layer — imported by app.dart only.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../features/browse/browse_screen.dart';
+import '../features/categories/categories_screen.dart';
+import '../features/settings/settings_screen.dart';
+import '../features/splash/splash_screen.dart';
+import 'app_shell.dart';
+
+// ── Route name constants ───────────────────────────────────────────────────────
+// Use these names with context.goNamed() rather than raw path strings.
+
+/// Route name for the splash / initialisation screen.
+const String kRouteSplash = 'splash';
+
+/// Route name for the A-Z browse screen.
+const String kRouteBrowse = 'browse';
+
+/// Route name for the categories screen.
+const String kRouteCategories = 'categories';
+
+/// Route name for the settings screen.
+const String kRouteSettings = 'settings';
+
+// ── Router instance ────────────────────────────────────────────────────────────
+
+/// The application-level [GoRouter].
+///
+/// Starts at /splash so the app always initialises the PackManager before
+/// routing to content. The shell wraps the three main tabs.
+final GoRouter appRouter = GoRouter(
+  initialLocation: '/splash',
+  routes: [
+    // Splash is outside the shell so it has no navigation chrome.
+    GoRoute(
+      path: '/splash',
+      name: kRouteSplash,
+      builder: (BuildContext context, GoRouterState state) =>
+          const SplashScreen(),
+    ),
+
+    // Shell route: owns the NavigationBar / NavigationRail and renders its
+    // child routes in its body. The shell widget itself lives in app_shell.dart.
+    ShellRoute(
+      builder: (BuildContext context, GoRouterState state, Widget child) =>
+          AppShell(child: child),
+      routes: [
+        GoRoute(
+          path: '/browse',
+          name: kRouteBrowse,
+          builder: (BuildContext context, GoRouterState state) =>
+              const BrowseScreen(),
+        ),
+        GoRoute(
+          path: '/categories',
+          name: kRouteCategories,
+          builder: (BuildContext context, GoRouterState state) =>
+              const CategoriesScreen(),
+        ),
+        GoRoute(
+          path: '/settings',
+          name: kRouteSettings,
+          builder: (BuildContext context, GoRouterState state) =>
+              const SettingsScreen(),
+        ),
+      ],
+    ),
+  ],
+);
