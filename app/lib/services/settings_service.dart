@@ -1,0 +1,119 @@
+/// SharedPreferences-backed service for persistent app settings.
+///
+/// [SettingsService] is a thin wrapper around [SharedPreferences] that reads
+/// and writes each setting using the key constants from core/constants.dart.
+/// It knows nothing about Riverpod; providers in data/settings_providers.dart
+/// own the reactive layer on top of this service.
+///
+/// All writes are fire-and-forget (async but not awaited by callers) because
+/// SharedPreferences persists synchronously to an in-memory cache and flushes
+/// to disk in the background. This is the standard Flutter pattern for
+/// settings that do not require transactional guarantees.
+///
+/// Architecture position: services layer — created once and injected via
+/// Riverpod in data/settings_providers.dart.
+library;
+
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../core/constants.dart';
+
+/// Thin wrapper around [SharedPreferences] for Lexi Loom settings.
+///
+/// Each method reads from or writes to the in-memory [SharedPreferences]
+/// cache. Call [SettingsService.create()] to obtain an initialised instance.
+class SettingsService {
+  /// Creates a [SettingsService] backed by the provided [SharedPreferences].
+  ///
+  /// Prefer [SettingsService.create()] for production use; pass a custom
+  /// instance in tests to avoid touching the real preferences store.
+  const SettingsService(this._prefs);
+
+  /// Convenience factory that opens [SharedPreferences] asynchronously.
+  static Future<SettingsService> create() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    return SettingsService(prefs);
+  }
+
+  final SharedPreferences _prefs;
+
+  // ── UI language ─────────────────────────────────────────────────────────────
+
+  /// Returns the saved UI language code, defaulting to 'en'.
+  String getUiLanguage() => _prefs.getString(kPrefUiLanguage) ?? 'en';
+
+  /// Persists [code] as the UI language.
+  Future<void> setUiLanguage(String code) =>
+      _prefs.setString(kPrefUiLanguage, code);
+
+  // ── Dictionary language ──────────────────────────────────────────────────────
+
+  /// Returns the saved dictionary language code, defaulting to 'en'.
+  String getDictLanguage() => _prefs.getString(kPrefDictLanguage) ?? 'en';
+
+  /// Persists [code] as the dictionary language.
+  Future<void> setDictLanguage(String code) =>
+      _prefs.setString(kPrefDictLanguage, code);
+
+  // ── Target languages ─────────────────────────────────────────────────────────
+
+  /// Returns the saved target language codes.
+  ///
+  /// Defaults to ['de', 'es'] so the app starts with two translation columns.
+  List<String> getTargetLanguages() {
+    final String? raw = _prefs.getString(kPrefTargetLanguages);
+    if (raw == null) return ['de', 'es'];
+    // The list is JSON-encoded to avoid SharedPreferences list-type quirks.
+    final Object? decoded = jsonDecode(raw);
+    if (decoded is List) return decoded.cast<String>();
+    return ['de', 'es'];
+  }
+
+  /// Persists [codes] as the target language list.
+  ///
+  /// [codes] must contain at least one entry; callers are responsible for
+  /// enforcing this invariant before calling.
+  Future<void> setTargetLanguages(List<String> codes) =>
+      _prefs.setString(kPrefTargetLanguages, jsonEncode(codes));
+
+  // ── Vocabulary mode ──────────────────────────────────────────────────────────
+
+  /// Returns the saved vocabulary mode string ('core' or 'full').
+  ///
+  /// Defaults to [kVocabModeCore].
+  String getVocabMode() => _prefs.getString(kPrefVocabMode) ?? kVocabModeCore;
+
+  /// Persists [mode] as the vocabulary mode.
+  ///
+  /// [mode] must be [kVocabModeCore] or [kVocabModeFull].
+  Future<void> setVocabMode(String mode) =>
+      _prefs.setString(kPrefVocabMode, mode);
+
+  // ── Font scale ───────────────────────────────────────────────────────────────
+
+  /// Returns the saved font scale factor, defaulting to [kFontScaleDefault].
+  double getFontScale() =>
+      _prefs.getDouble(kPrefFontScale) ?? kFontScaleDefault;
+
+  /// Persists [scale] as the font scale factor.
+  ///
+  /// [scale] should be clamped to [kFontScaleMin]..[kFontScaleMax] by the
+  /// caller before calling this method.
+  Future<void> setFontScale(double scale) =>
+      _prefs.setDouble(kPrefFontScale, scale);
+
+  // ── Theme mode ───────────────────────────────────────────────────────────────
+
+  /// Returns the saved theme mode string ('system', 'light', or 'dark').
+  ///
+  /// Defaults to 'system'.
+  String getThemeMode() => _prefs.getString(kPrefThemeMode) ?? 'system';
+
+  /// Persists [mode] as the theme mode.
+  ///
+  /// [mode] must be 'system', 'light', or 'dark'.
+  Future<void> setThemeMode(String mode) =>
+      _prefs.setString(kPrefThemeMode, mode);
+}

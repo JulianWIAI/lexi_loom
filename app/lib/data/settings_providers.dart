@@ -1,0 +1,193 @@
+/// Riverpod providers for all persistent app settings.
+///
+/// Each setting is exposed as an [AsyncNotifierProvider] that:
+///   1. Reads the initial value from [SettingsService] on first access.
+///   2. Exposes a [set*()] method on the notifier that writes back to
+///      [SettingsService] and updates the in-memory state so the UI rebuilds.
+///
+/// Widgets read these providers with [ref.watch] to react to live changes.
+/// The settings screen calls the notifier's setter methods directly.
+///
+/// [settingsServiceProvider] is an override point: tests inject a fake
+/// [SharedPreferences] instance so no real preferences file is touched.
+///
+/// Architecture position: data layer — imported by settings/settings_screen.dart
+/// and app.dart (for theme and font scale).
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/constants.dart';
+import '../services/settings_service.dart';
+
+// ── Service provider ──────────────────────────────────────────────────────────
+
+/// Provides the [SettingsService] singleton.
+///
+/// Override this in tests:
+/// ```dart
+/// final container = ProviderContainer(overrides: [
+///   settingsServiceProvider.overrideWith((ref) async => SettingsService(fakePrefs)),
+/// ]);
+/// ```
+final settingsServiceProvider = FutureProvider<SettingsService>(
+  (Ref ref) => SettingsService.create(),
+);
+
+// ── UI language ───────────────────────────────────────────────────────────────
+
+/// Notifier for the UI display language code (e.g. 'en', 'de').
+class UiLanguageNotifier extends AsyncNotifier<String> {
+  @override
+  Future<String> build() async {
+    final SettingsService svc = await ref.watch(settingsServiceProvider.future);
+    return svc.getUiLanguage();
+  }
+
+  /// Persists [code] and rebuilds any watching widgets.
+  Future<void> set(String code) async {
+    final SettingsService svc = await ref.read(settingsServiceProvider.future);
+    await svc.setUiLanguage(code);
+    state = AsyncData(code);
+  }
+}
+
+/// Provider for the UI language code.
+final uiLanguageProvider = AsyncNotifierProvider<UiLanguageNotifier, String>(
+  UiLanguageNotifier.new,
+);
+
+// ── Dictionary language ───────────────────────────────────────────────────────
+
+/// Notifier for the dictionary language code (the language the user looks up).
+class DictLanguageNotifier extends AsyncNotifier<String> {
+  @override
+  Future<String> build() async {
+    final SettingsService svc = await ref.watch(settingsServiceProvider.future);
+    return svc.getDictLanguage();
+  }
+
+  /// Persists [code] and rebuilds any watching widgets.
+  Future<void> set(String code) async {
+    final SettingsService svc = await ref.read(settingsServiceProvider.future);
+    await svc.setDictLanguage(code);
+    state = AsyncData(code);
+  }
+}
+
+/// Provider for the dictionary language code.
+final dictLanguageProvider =
+    AsyncNotifierProvider<DictLanguageNotifier, String>(
+      DictLanguageNotifier.new,
+    );
+
+// ── Target languages ──────────────────────────────────────────────────────────
+
+/// Notifier for the list of target language codes shown on the word detail screen.
+class TargetLanguagesNotifier extends AsyncNotifier<List<String>> {
+  @override
+  Future<List<String>> build() async {
+    final SettingsService svc = await ref.watch(settingsServiceProvider.future);
+    return svc.getTargetLanguages();
+  }
+
+  /// Persists [codes] and rebuilds.
+  ///
+  /// [codes] must be non-empty; this is enforced in the UI before calling.
+  Future<void> set(List<String> codes) async {
+    final SettingsService svc = await ref.read(settingsServiceProvider.future);
+    await svc.setTargetLanguages(codes);
+    state = AsyncData(List<String>.unmodifiable(codes));
+  }
+}
+
+/// Provider for the list of target language codes.
+final targetLanguagesProvider =
+    AsyncNotifierProvider<TargetLanguagesNotifier, List<String>>(
+      TargetLanguagesNotifier.new,
+    );
+
+// ── Vocabulary mode ───────────────────────────────────────────────────────────
+
+/// Notifier for the vocabulary mode ('core' or 'full').
+class VocabModeNotifier extends AsyncNotifier<String> {
+  @override
+  Future<String> build() async {
+    final SettingsService svc = await ref.watch(settingsServiceProvider.future);
+    return svc.getVocabMode();
+  }
+
+  /// Persists [mode] ([kVocabModeCore] or [kVocabModeFull]) and rebuilds.
+  Future<void> set(String mode) async {
+    final SettingsService svc = await ref.read(settingsServiceProvider.future);
+    await svc.setVocabMode(mode);
+    state = AsyncData(mode);
+  }
+}
+
+/// Provider for the vocabulary mode string.
+final vocabModeProvider = AsyncNotifierProvider<VocabModeNotifier, String>(
+  VocabModeNotifier.new,
+);
+
+// ── Font scale ────────────────────────────────────────────────────────────────
+
+/// Notifier for the font scale factor (0.8–1.6).
+class FontScaleNotifier extends AsyncNotifier<double> {
+  @override
+  Future<double> build() async {
+    final SettingsService svc = await ref.watch(settingsServiceProvider.future);
+    return svc.getFontScale();
+  }
+
+  /// Persists [scale] clamped to [kFontScaleMin]..[kFontScaleMax] and rebuilds.
+  Future<void> set(double scale) async {
+    final double clamped = scale.clamp(kFontScaleMin, kFontScaleMax);
+    final SettingsService svc = await ref.read(settingsServiceProvider.future);
+    await svc.setFontScale(clamped);
+    state = AsyncData(clamped);
+  }
+}
+
+/// Provider for the font scale factor.
+final fontScaleProvider = AsyncNotifierProvider<FontScaleNotifier, double>(
+  FontScaleNotifier.new,
+);
+
+// ── Theme mode ────────────────────────────────────────────────────────────────
+
+/// Notifier for the theme mode string ('system', 'light', or 'dark').
+class ThemeModeNotifier extends AsyncNotifier<ThemeMode> {
+  @override
+  Future<ThemeMode> build() async {
+    final SettingsService svc = await ref.watch(settingsServiceProvider.future);
+    return _parse(svc.getThemeMode());
+  }
+
+  /// Persists [mode] and rebuilds.
+  Future<void> set(ThemeMode mode) async {
+    final SettingsService svc = await ref.read(settingsServiceProvider.future);
+    await svc.setThemeMode(_serialize(mode));
+    state = AsyncData(mode);
+  }
+
+  /// Converts the stored string to [ThemeMode].
+  static ThemeMode _parse(String raw) => switch (raw) {
+    'light' => ThemeMode.light,
+    'dark' => ThemeMode.dark,
+    _ => ThemeMode.system,
+  };
+
+  /// Converts [ThemeMode] to the string stored in SharedPreferences.
+  static String _serialize(ThemeMode mode) => switch (mode) {
+    ThemeMode.light => 'light',
+    ThemeMode.dark => 'dark',
+    ThemeMode.system => 'system',
+  };
+}
+
+/// Provider for the [ThemeMode] value.
+final themeModeProvider = AsyncNotifierProvider<ThemeModeNotifier, ThemeMode>(
+  ThemeModeNotifier.new,
+);
