@@ -1,9 +1,10 @@
 # Data pipeline dependencies — pinned for reproducibility.
 # Install with: pip install -r requirements.txt
+#
+# NOTE: wordfreq is NOT listed here. No released version of wordfreq supports
+# Python 3.14, and version 3.0.4 (originally planned) does not exist on PyPI.
+# Frequency data is sourced from hermitdave/FrequencyWords (plain-text downloads)
+# which requires no Python package. See docs/DECISIONS.md.
 
 requests==2.32.3
-# wordfreq is used for frequency ranking (core 3000 selection).
-# NOTE: check Python 3.14 compatibility before installing; may require a
-# pre-release wheel or a fallback frequency source.
-wordfreq==3.0.4
 pytest==8.3.5

@@ -1,11 +1,186 @@
 """Download raw source files for the Polyglot Pocket pipeline.
 
-Responsibility: fetch all upstream data dumps (Kaikki.org Wiktextract,
-Tatoeba sentence exports, frequency word lists) into data-pipeline/raw/.
-Downloads are resumable via HTTP Range requests and are verified with
-checksums so the pipeline is re-runnable without re-downloading.
+Downloads all upstream data needed by build_base.py and build_pack.py into
+data-pipeline/raw/.  Every download is resumable via HTTP Range requests and
+re-runs are skipped when the local file already matches the server's
+Content-Length.
+
+Sources fetched:
+  - Kaikki.org Wiktextract dumps: English (EN), German (DE), Spanish (ES)
+  - Tatoeba: sentences.csv, links.csv
+  - hermitdave/FrequencyWords: en_50k.txt, de_50k.txt, es_50k.txt
 
 Architecture position: cli.py → fetch.py → data-pipeline/raw/
-
-Implemented in Phase 0B.
 """
+
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+import requests
+
+# ---------------------------------------------------------------------------
+# Download manifest
+# ---------------------------------------------------------------------------
+
+# Each entry: (local_filename, url, description)
+# URLs verified against source pages on 2026-11-18; re-verify before large runs.
+_DOWNLOADS: list[tuple[str, str, str]] = [
+    # Kaikki.org / Wiktextract JSONL dumps --------------------------------
+    # English Wiktionary extract — used as the concept pivot in build_base.
+    # WARNING: ~2.9 GB compressed, ~10 GB uncompressed. Allow 30–90 min.
+    (
+        "kaikki_en.jsonl.gz",
+        "https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz",
+        "Kaikki EN Wiktextract (~2.9 GB)",
+    ),
+    # German Wiktionary extract — provides DE lemma metadata (IPA, gender).
+    (
+        "kaikki_de.jsonl.gz",
+        "https://kaikki.org/dewiktionary/de-extract.jsonl.gz",
+        "Kaikki DE Wiktextract (~296 MB)",
+    ),
+    # Spanish Wiktionary extract — provides ES lemma metadata.
+    (
+        "kaikki_es.jsonl.gz",
+        "https://kaikki.org/eswiktionary/es-extract.jsonl.gz",
+        "Kaikki ES Wiktextract (~98 MB)",
+    ),
+    # Tatoeba sentence corpus ---------------------------------------------
+    # Full sentence list; build_pack filters to eng/deu/spa rows.
+    (
+        "tatoeba_sentences.csv",
+        "https://downloads.tatoeba.org/exports/sentences.csv",
+        "Tatoeba sentences (~762 MB)",
+    ),
+    # Translation links between sentences (used to find EN translations).
+    (
+        "tatoeba_links.csv",
+        "https://downloads.tatoeba.org/exports/links.csv",
+        "Tatoeba links (~459 MB)",
+    ),
+    # hermitdave/FrequencyWords (OpenSubtitles-based) ---------------------
+    # Plain-text word-frequency lists; replaces wordfreq (Python 3.14 incompatible).
+    (
+        "freq_en.txt",
+        "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt",
+        "EN frequency list (hermitdave)",
+    ),
+    (
+        "freq_de.txt",
+        "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2016/de/de_50k.txt",
+        "DE frequency list (hermitdave)",
+    ),
+    (
+        "freq_es.txt",
+        "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/es/es_50k.txt",
+        "ES frequency list (hermitdave)",
+    ),
+]
+
+# Chunk size for streaming downloads (8 MB per read).
+_CHUNK_BYTES: int = 8 * 1024 * 1024
+
+
+def _get_remote_size(url: str) -> int | None:
+    """Return the Content-Length of *url* via a HEAD request, or None.
+
+    Args:
+        url: Remote URL to query.
+
+    Returns:
+        Integer byte count, or None if the server does not report a size.
+    """
+    try:
+        resp = requests.head(url, timeout=15, allow_redirects=True)
+        resp.raise_for_status()
+        length = resp.headers.get("Content-Length")
+        return int(length) if length else None
+    except Exception:
+        return None
+
+
+def _download(url: str, dest: Path, description: str) -> None:
+    """Download *url* to *dest* with resume support and progress display.
+
+    If *dest* already exists:
+    - If its size equals the remote Content-Length, the download is skipped.
+    - Otherwise, a Range request is used to resume from the existing file size.
+
+    Args:
+        url:         Remote URL.
+        dest:        Local destination path.
+        description: Human-readable label shown in progress output.
+
+    Raises:
+        requests.HTTPError: If the server returns a non-2xx response.
+        IOError:            If the local file cannot be written.
+    """
+    remote_size = _get_remote_size(url)
+    local_size = dest.stat().st_size if dest.exists() else 0
+
+    if remote_size is not None and local_size == remote_size:
+        print(f"  [skip] {description} — already complete ({local_size:,} bytes)")
+        return
+
+    if local_size > 0:
+        print(f"  [resume] {description} — continuing from byte {local_size:,}")
+        headers = {"Range": f"bytes={local_size}-"}
+        mode = "ab"  # append to resume
+    else:
+        print(f"  [download] {description}")
+        headers = {}
+        mode = "wb"
+
+    with requests.get(url, headers=headers, stream=True, timeout=60) as resp:
+        # HTTP 206 = Partial Content (resume accepted); 200 = full response.
+        if resp.status_code not in (200, 206):
+            resp.raise_for_status()
+
+        downloaded = local_size
+        with dest.open(mode) as fh:
+            for chunk in resp.iter_content(chunk_size=_CHUNK_BYTES):
+                if chunk:
+                    fh.write(chunk)
+                    downloaded += len(chunk)
+                    # Simple one-line progress: overwrite the same terminal line.
+                    if remote_size:
+                        pct = downloaded * 100 // remote_size
+                        sys.stdout.write(
+                            f"\r    {pct:3d}%  {downloaded:>12,} / {remote_size:,} bytes"
+                        )
+                    else:
+                        sys.stdout.write(f"\r    {downloaded:>12,} bytes")
+                    sys.stdout.flush()
+
+    sys.stdout.write("\n")
+    print(f"  [done]   {description}")
+
+
+def run_fetch(raw_dir: Path) -> None:
+    """Download all source files into *raw_dir*.
+
+    Creates *raw_dir* if it does not exist.  Skips files that are already
+    fully downloaded.  For large files (Kaikki EN dump ~2.9 GB) this command
+    may take 30–90 minutes depending on connection speed.
+
+    Args:
+        raw_dir: Directory to save downloaded files, e.g. data-pipeline/raw/.
+
+    Raises:
+        requests.HTTPError: If any download fails with a non-retryable error.
+    """
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    print(f"Fetching {len(_DOWNLOADS)} source files into {raw_dir} …\n")
+
+    for filename, url, description in _DOWNLOADS:
+        dest = raw_dir / filename
+        try:
+            _download(url, dest, description)
+        except Exception as exc:
+            # Print the error but continue so other files can be fetched.
+            print(f"\n  [ERROR] {description}: {exc}", file=sys.stderr)
+
+    print("\nFetch complete.  Run 'python main.py build-base' next.")

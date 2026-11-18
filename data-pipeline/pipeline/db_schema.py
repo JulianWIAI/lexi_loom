@@ -1,0 +1,232 @@
+"""SQLite schema creation for base.db and pack_<lang>.db.
+
+Encapsulates all CREATE TABLE / CREATE INDEX / CREATE VIRTUAL TABLE statements
+so that build_base.py and build_pack.py stay focused on data transformation.
+
+The schemas must match CLAUDE.md section 5 exactly.  Any change here is a
+schema version bump and requires updating the meta.schema_version value in
+the calling module.
+
+Architecture position: imported by build_base.py and build_pack.py.
+"""
+
+import sqlite3
+
+# Schema version written to meta.schema_version in both database types.
+# Increment this if any table definition changes.
+SCHEMA_VERSION: str = "1"
+
+
+def create_base_db(conn: sqlite3.Connection) -> None:
+    """Create all tables and indexes for base.db.
+
+    Applies the schema from CLAUDE.md section 5.1.  Drops nothing; assumes
+    the database file was just created and is empty.
+
+    Args:
+        conn: Open SQLite connection to the new base.db file.
+    """
+    cur = conn.cursor()
+
+    # Enforce foreign key constraints at the connection level.
+    cur.execute("PRAGMA foreign_keys = ON")
+
+    # meta: key-value store for database metadata (schema_version, build_date).
+    cur.execute("""
+        CREATE TABLE meta (
+            key   TEXT PRIMARY KEY,
+            value TEXT
+        )
+    """)
+
+    # language: one row per supported language. sort_mode distinguishes
+    # Latin-script A-Z ordering from Japanese gojuon ordering.
+    cur.execute("""
+        CREATE TABLE language (
+            code        TEXT PRIMARY KEY,  -- BCP-47 code, e.g. 'en', 'de'
+            name_en     TEXT,              -- English name, e.g. 'German'
+            name_native TEXT,              -- Native name, e.g. 'Deutsch'
+            script      TEXT,              -- Script name, e.g. 'Latin', 'Kana'
+            tts_locale  TEXT,              -- Default TTS locale, e.g. 'de-DE'
+            sort_mode   TEXT               -- 'alpha' or 'gojuon' (Japanese)
+        )
+    """)
+
+    # concept: one row per word sense, anchored to an English Wiktionary sense.
+    # stable_key must remain stable across pipeline rebuilds so that favorites
+    # (stored by concept_id path) survive re-fetches.
+    cur.execute("""
+        CREATE TABLE concept (
+            id         INTEGER PRIMARY KEY,
+            stable_key TEXT UNIQUE NOT NULL,  -- 'en:{word}:{pos}:{gloss_hash}'
+            gloss_en   TEXT,                  -- English gloss / definition
+            pos        TEXT                   -- Part of speech, e.g. 'noun'
+        )
+    """)
+
+    # category: curated thematic groups (~15 in Phase 0, ~30 in Phase 2).
+    cur.execute("""
+        CREATE TABLE category (
+            id         INTEGER PRIMARY KEY,
+            key        TEXT UNIQUE,  -- stable identifier, e.g. 'food'
+            sort_order INTEGER,
+            icon       TEXT          -- Material icon name shown in the app
+        )
+    """)
+
+    # category_name: translated names for each category in each UI language.
+    cur.execute("""
+        CREATE TABLE category_name (
+            category_id INTEGER,
+            lang        TEXT,       -- BCP-47 UI language code
+            name        TEXT,
+            PRIMARY KEY (category_id, lang),
+            FOREIGN KEY (category_id) REFERENCES category(id)
+        )
+    """)
+
+    # concept_category: many-to-many between concepts and categories.
+    cur.execute("""
+        CREATE TABLE concept_category (
+            concept_id  INTEGER,
+            category_id INTEGER,
+            PRIMARY KEY (concept_id, category_id),
+            FOREIGN KEY (concept_id)  REFERENCES concept(id),
+            FOREIGN KEY (category_id) REFERENCES category(id)
+        )
+    """)
+
+    # pending_link: temporary staging table written by build_base.py and read
+    # by build_pack.py to link target-language lemmas to their concepts.
+    # Not part of the CLAUDE.md schema but essential for the two-pass build.
+    cur.execute("""
+        CREATE TABLE pending_link (
+            lang_code  TEXT NOT NULL,  -- BCP-47 target language, e.g. 'de'
+            word_lower TEXT NOT NULL,  -- lowercased lemma as it appears in EN translations
+            concept_id INTEGER NOT NULL,
+            PRIMARY KEY (lang_code, word_lower, concept_id),
+            FOREIGN KEY (concept_id) REFERENCES concept(id)
+        )
+    """)
+
+    # Index for fast lookup of pending links during pack builds.
+    cur.execute("""
+        CREATE INDEX idx_pending_link_lang_word
+            ON pending_link(lang_code, word_lower)
+    """)
+
+    conn.commit()
+
+
+def create_pack_db(conn: sqlite3.Connection) -> None:
+    """Create all tables, indexes, and the FTS virtual table for a language pack.
+
+    Applies the schema from CLAUDE.md section 5.2.  Assumes the database file
+    was just created and is empty.
+
+    Args:
+        conn: Open SQLite connection to the new pack_<lang>.db file.
+    """
+    cur = conn.cursor()
+
+    cur.execute("PRAGMA foreign_keys = ON")
+
+    # meta: key-value store (lang, schema_version, mode, sources).
+    cur.execute("""
+        CREATE TABLE meta (
+            key   TEXT PRIMARY KEY,
+            value TEXT
+        )
+    """)
+
+    # lemma: one row per dictionary headword in this language.
+    cur.execute("""
+        CREATE TABLE lemma (
+            id              INTEGER PRIMARY KEY,
+            text            TEXT NOT NULL,     -- display form, e.g. 'Bank'
+            text_sort       TEXT NOT NULL,     -- collation key, e.g. 'bank' (de: 'bank')
+            text_unaccented TEXT NOT NULL,     -- search key, e.g. 'bank'
+            reading         TEXT,              -- Japanese kana reading; NULL for Latin scripts
+            romaji          TEXT,              -- Japanese romanisation; NULL for Latin scripts
+            ipa             TEXT,              -- IPA pronunciation, e.g. '/bæŋk/'
+            pos             TEXT,              -- part of speech, e.g. 'noun'
+            gender          TEXT,              -- m/f/n/c or NULL
+            article         TEXT,              -- 'der'/'die'/'das', 'el'/'la', etc.; NULL for EN
+            freq_rank       INTEGER,           -- 1 = most frequent; NULL if not in freq list
+            is_core         INTEGER NOT NULL DEFAULT 0  -- 1 if in core 3000 set
+        )
+    """)
+
+    # lemma_concept: many-to-many between lemmas and concepts in base.db.
+    # sense_rank orders multiple concepts for the same lemma (polysemy).
+    cur.execute("""
+        CREATE TABLE lemma_concept (
+            lemma_id   INTEGER NOT NULL,
+            concept_id INTEGER NOT NULL,  -- references concept.id in base.db
+            sense_rank INTEGER,           -- 1 = primary sense
+            PRIMARY KEY (lemma_id, concept_id),
+            FOREIGN KEY (lemma_id) REFERENCES lemma(id)
+        )
+    """)
+
+    # example: one or more example sentences per lemma.
+    cur.execute("""
+        CREATE TABLE example (
+            id             INTEGER PRIMARY KEY,
+            lemma_id       INTEGER NOT NULL,
+            concept_id     INTEGER,          -- optional sense association; NULL = general
+            text           TEXT NOT NULL,    -- sentence in this language
+            translation_en TEXT,             -- English translation (NULL for English packs)
+            source         TEXT,             -- 'tatoeba'
+            source_id      TEXT,             -- Tatoeba sentence_id as text
+            FOREIGN KEY (lemma_id) REFERENCES lemma(id)
+        )
+    """)
+
+    # lemma_fts: FTS5 content table for prefix-based accent-insensitive search.
+    # prefix='2 3 4' indexes 2-, 3- and 4-character prefixes for fast prefix queries.
+    # content='lemma' + content_rowid='id' mean FTS data is derived from lemma rows.
+    cur.execute("""
+        CREATE VIRTUAL TABLE lemma_fts USING fts5 (
+            text,
+            text_unaccented,
+            reading,
+            romaji,
+            content='lemma',
+            content_rowid='id',
+            prefix='2 3 4'
+        )
+    """)
+
+    # Indexes for the most common query patterns.
+
+    # Browse A-Z (is_core filter + sort order).
+    cur.execute("""
+        CREATE INDEX idx_lemma_sort ON lemma(is_core, text_sort)
+    """)
+
+    # Cross-language lookup: find all lemmas for a given concept.
+    cur.execute("""
+        CREATE INDEX idx_lemma_concept_c ON lemma_concept(concept_id)
+    """)
+
+    # Example lookup by lemma.
+    cur.execute("""
+        CREATE INDEX idx_example_lemma ON example(lemma_id)
+    """)
+
+    conn.commit()
+
+
+def populate_fts(conn: sqlite3.Connection) -> None:
+    """Rebuild the lemma_fts index from the current lemma table contents.
+
+    Must be called after all lemma rows have been inserted into the pack.
+    Uses the FTS5 'rebuild' command which re-reads the content table.
+
+    Args:
+        conn: Open SQLite connection to a pack_<lang>.db file.
+    """
+    # The 'rebuild' command re-indexes all rows from the content table (lemma).
+    conn.execute("INSERT INTO lemma_fts(lemma_fts) VALUES('rebuild')")
+    conn.commit()

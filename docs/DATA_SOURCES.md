@@ -1,21 +1,48 @@
 # DATA_SOURCES.md — Data Sources, Licenses, and Attribution
 
-Every data source used in the pipeline must be recorded here before use.
+Every data source used in the pipeline is recorded here before use.
 Attribution text in the last column must appear in the app's About/Licenses screen.
 
 ---
 
 ## Sources
 
-| Source | URL | Version / Date | License | Attribution text required |
-|--------|-----|----------------|---------|--------------------------|
-| (to be filled in Phase 0B) | | | | |
+| Source | Local filename | URL | Version / Date fetched | License | Attribution text required |
+|--------|---------------|-----|------------------------|---------|--------------------------|
+| Kaikki.org / Wiktextract (English Wiktionary) | `raw/kaikki_en.jsonl.gz` | https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz | Fetched 2026-11-18 | CC BY-SA 4.0 / GFDL | "Dictionary data from Wiktionary (en.wiktionary.org) via Kaikki.org, licensed under CC BY-SA 4.0." |
+| Kaikki.org / Wiktextract (German Wiktionary) | `raw/kaikki_de.jsonl.gz` | https://kaikki.org/dewiktionary/de-extract.jsonl.gz | Fetched 2026-11-18 | CC BY-SA 4.0 / GFDL | "German dictionary data from Wiktionary (de.wiktionary.org) via Kaikki.org, licensed under CC BY-SA 4.0." |
+| Kaikki.org / Wiktextract (Spanish Wiktionary) | `raw/kaikki_es.jsonl.gz` | https://kaikki.org/eswiktionary/es-extract.jsonl.gz | Fetched 2026-11-18 | CC BY-SA 4.0 / GFDL | "Spanish dictionary data from Wiktionary (es.wiktionary.org) via Kaikki.org, licensed under CC BY-SA 4.0." |
+| Tatoeba sentences | `raw/tatoeba_sentences.csv` | https://downloads.tatoeba.org/exports/sentences.csv | Fetched 2026-11-18 | CC BY 2.0 FR | "Example sentences from Tatoeba (tatoeba.org), licensed under CC BY 2.0 FR." |
+| Tatoeba translation links | `raw/tatoeba_links.csv` | https://downloads.tatoeba.org/exports/links.csv | Fetched 2026-11-18 | CC BY 2.0 FR | (covered by Tatoeba attribution above) |
+| hermitdave/FrequencyWords (EN) | `raw/freq_en.txt` | https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt | 2018 release | CC BY-SA 4.0 | "Word frequency data from hermitdave/FrequencyWords (OpenSubtitles), licensed under CC BY-SA 4.0." |
+| hermitdave/FrequencyWords (DE) | `raw/freq_de.txt` | https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2016/de/de_50k.txt | 2016 release | CC BY-SA 4.0 | (covered by FrequencyWords attribution above) |
+| hermitdave/FrequencyWords (ES) | `raw/freq_es.txt` | https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/es/es_50k.txt | 2018 release | CC BY-SA 4.0 | (covered by FrequencyWords attribution above) |
+
+---
+
+## License obligations
+
+### CC BY-SA 4.0 (Kaikki.org / Wiktextract, FrequencyWords)
+- Must display attribution in the app.
+- Derivative works must use the same or a compatible license.
+- The app distributes the processed `.db` files, not the raw dumps, which are
+  derivative works under CC BY-SA 4.0.
+
+### CC BY 2.0 FR (Tatoeba)
+- Must display attribution in the app.
+- No share-alike obligation, but attribution is required.
+
+### GFDL (Wiktionary)
+- Wiktionary content is dual-licensed under CC BY-SA 3.0 and GFDL.
+- Using it under CC BY-SA 4.0 (via Kaikki.org) is consistent with the
+  CC BY-SA 3.0 → 4.0 upgrade path.
 
 ---
 
 ## Notes
 
-- Check CC BY-SA and share-alike obligations carefully: redistributing derived
-  data may require the same license on the output.
-- Record the exact dump date/filename for reproducibility.
-- JMdict / KANJIDIC data (Phase 2) is covered by the EDRDG licence.
+- Phase 2 will add JMdict / KANJIDIC (Japanese): licensed under the EDRDG
+  licence, requires attribution and a note that the files are the property
+  of the Electronic Dictionary Research and Development Group.
+- Re-verify exact filenames and URLs before each major rebuild, as Kaikki.org
+  may rename files when Wiktextract is updated.

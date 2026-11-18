@@ -1,13 +1,315 @@
-"""Build base.db — the shared concept and category database.
+"""Build base.db — the shared concept, category, and language database.
 
-Responsibility: read processed Wiktextract data and produce
-data-pipeline/out/base.db with the schema defined in CLAUDE.md section 5.1:
-meta, language, concept, category, category_name, concept_category.
+Streams the English Wiktextract dump line-by-line (never loading the full
+~10 GB into RAM), creates one concept per English sense, and writes pending
+translation links for German and Spanish so that build_pack.py can link
+target-language lemmas to their concepts.
 
-The concept stable_key is derived from the English Wiktionary sense so that
-it remains stable across pipeline rebuilds.
+Output: data-pipeline/out/base.db
 
 Architecture position: cli.py → build_base.py → data-pipeline/out/base.db
-
-Implemented in Phase 0B.
 """
+
+from __future__ import annotations
+
+import gzip
+import hashlib
+import json
+import sqlite3
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+from pipeline.category_mapper import get_all_categories, map_topics
+from pipeline.db_schema import SCHEMA_VERSION, create_base_db
+
+# Languages we build packs for in Phase 0.
+# Only translation targets in this set are written to pending_link.
+_TARGET_LANGS: set[str] = {'en', 'de', 'es'}
+
+# Language metadata rows inserted into base.db.
+_LANGUAGE_ROWS: list[dict] = [
+    {
+        "code": "en", "name_en": "English", "name_native": "English",
+        "script": "Latin", "tts_locale": "en-GB", "sort_mode": "alpha",
+    },
+    {
+        "code": "de", "name_en": "German", "name_native": "Deutsch",
+        "script": "Latin", "tts_locale": "de-DE", "sort_mode": "alpha",
+    },
+    {
+        "code": "es", "name_en": "Spanish", "name_native": "Español",
+        "script": "Latin", "tts_locale": "es-ES", "sort_mode": "alpha",
+    },
+    # Phase 2 languages pre-registered so pack discovery works without code change.
+    {
+        "code": "fr", "name_en": "French", "name_native": "Français",
+        "script": "Latin", "tts_locale": "fr-FR", "sort_mode": "alpha",
+    },
+    {
+        "code": "nl", "name_en": "Dutch", "name_native": "Nederlands",
+        "script": "Latin", "tts_locale": "nl-NL", "sort_mode": "alpha",
+    },
+    {
+        "code": "it", "name_en": "Italian", "name_native": "Italiano",
+        "script": "Latin", "tts_locale": "it-IT", "sort_mode": "alpha",
+    },
+    {
+        "code": "ja", "name_en": "Japanese", "name_native": "日本語",
+        "script": "Kana", "tts_locale": "ja-JP", "sort_mode": "gojuon",
+    },
+]
+
+# How often to print progress (every N concepts created).
+_PROGRESS_INTERVAL: int = 10_000
+
+
+def _stable_key(word: str, pos: str, gloss: str) -> str:
+    """Generate a rebuild-stable concept identifier.
+
+    Uses a SHA-256 hash of the English gloss truncated to 8 hex characters.
+    This keeps the key short while making accidental collisions extremely
+    unlikely across the ~1 M entries in English Wiktionary.
+
+    Args:
+        word:  English headword, e.g. 'bank'.
+        pos:   Part of speech, e.g. 'noun'.
+        gloss: First English gloss of the sense, e.g. 'A financial institution…'.
+
+    Returns:
+        String like 'en:bank:noun:a1b2c3d4'.
+    """
+    gloss_hash = hashlib.sha256(gloss.encode()).hexdigest()[:8]
+    return f"en:{word}:{pos}:{gloss_hash}"
+
+
+def _extract_ipa(entry: dict) -> str | None:
+    """Return the first IPA pronunciation found in a Wiktextract entry.
+
+    Looks in entry['sounds'][n]['ipa']; returns None if none is present.
+
+    Args:
+        entry: Parsed Wiktextract JSON object.
+
+    Returns:
+        IPA string (e.g. '/bæŋk/') or None.
+    """
+    for sound in entry.get('sounds', []):
+        ipa = sound.get('ipa')
+        if ipa:
+            return ipa
+    return None
+
+
+def _stream_jsonl_gz(path: Path):
+    """Yield parsed JSON objects from a gzip-compressed JSONL file.
+
+    Skips lines that cannot be parsed as JSON (e.g. empty lines or truncated
+    entries caused by an interrupted download).
+
+    Args:
+        path: Path to a .jsonl.gz file.
+
+    Yields:
+        Parsed dict objects, one per valid line.
+    """
+    with gzip.open(path, 'rt', encoding='utf-8', errors='replace') as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                yield json.loads(line)
+            except json.JSONDecodeError:
+                continue
+
+
+def run_build_base(raw_dir: Path, out_dir: Path) -> None:
+    """Stream the English Wiktextract dump and build base.db.
+
+    Pass 1 — stream kaikki_en.jsonl.gz:
+      - For each English entry (lang_code == 'en'), for each sense:
+          * Create a concept row.
+          * Insert a pending_link row for the English headword itself.
+          * Insert pending_link rows for each DE/ES translation.
+      - Assign concept_category rows from the sense topics.
+
+    Args:
+        raw_dir: Directory containing kaikki_en.jsonl.gz.
+        out_dir: Directory where base.db will be written.
+
+    Raises:
+        FileNotFoundError: If kaikki_en.jsonl.gz is not in raw_dir.
+        sqlite3.Error:     On any database write failure.
+    """
+    en_dump = raw_dir / 'kaikki_en.jsonl.gz'
+    if not en_dump.exists():
+        raise FileNotFoundError(
+            f"Missing {en_dump}\nRun 'python main.py fetch' first."
+        )
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    db_path = out_dir / 'base.db'
+
+    # Remove any stale database before rebuilding so we start clean.
+    if db_path.exists():
+        db_path.unlink()
+        print(f"Removed stale {db_path}")
+
+    print(f"Creating {db_path} …")
+    conn = sqlite3.connect(db_path)
+
+    try:
+        # Apply schema from db_schema.py (creates all tables and indexes).
+        create_base_db(conn)
+        cur = conn.cursor()
+
+        # --- Insert static rows -------------------------------------------
+
+        build_date = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+        # Write schema version and build timestamp to meta.
+        cur.executemany(
+            "INSERT INTO meta(key, value) VALUES (?, ?)",
+            [("schema_version", SCHEMA_VERSION), ("build_date", build_date)],
+        )
+
+        # Insert all language rows (all seven languages, not just Phase 0 three).
+        cur.executemany(
+            """INSERT INTO language(code, name_en, name_native, script, tts_locale, sort_mode)
+               VALUES (:code, :name_en, :name_native, :script, :tts_locale, :sort_mode)""",
+            _LANGUAGE_ROWS,
+        )
+
+        # Insert category rows and English category names.
+        for cat in get_all_categories():
+            cur.execute(
+                "INSERT INTO category(key, sort_order, icon) VALUES (?, ?, ?)",
+                (cat["key"], cat["sort_order"], cat["icon"]),
+            )
+            cat_id = cur.lastrowid
+            cur.execute(
+                "INSERT INTO category_name(category_id, lang, name) VALUES (?, ?, ?)",
+                (cat_id, 'en', cat["name_en"]),
+            )
+        # Map category key → row id for concept_category insertion below.
+        cur.execute("SELECT id, key FROM category")
+        # Build a lookup dict: category key → integer id.
+        cat_key_to_id: dict[str, int] = {row[1]: row[0] for row in cur.fetchall()}
+
+        conn.commit()
+
+        # --- Stream English Wiktextract dump --------------------------------
+
+        print(f"Streaming {en_dump} (this may take 20–40 minutes) …")
+        concept_count = 0
+        link_count = 0
+        skipped = 0
+
+        # Collect concept_category pairs here and batch-insert every N concepts
+        # to avoid holding a huge list in memory.
+        cc_buffer: list[tuple[int, int]] = []
+        link_buffer: list[tuple[str, str, int]] = []
+
+        for entry in _stream_jsonl_gz(en_dump):
+            # We only use entries from English Wiktionary for the concept pivot.
+            if entry.get('lang_code') != 'en':
+                skipped += 1
+                continue
+
+            word = entry.get('word', '').strip()
+            pos = entry.get('pos', '').strip()
+            if not word or not pos:
+                skipped += 1
+                continue
+
+            for sense_idx, sense in enumerate(entry.get('senses', [])):
+                glosses = sense.get('glosses', [])
+                if not glosses:
+                    continue
+                gloss = glosses[0].strip()
+                if not gloss:
+                    continue
+
+                key = _stable_key(word, pos, gloss)
+
+                # INSERT OR IGNORE so that identical stable_keys from two
+                # Wiktionary entries for the same word (rare but possible) do
+                # not cause a UNIQUE violation.
+                cur.execute(
+                    "INSERT OR IGNORE INTO concept(stable_key, gloss_en, pos) VALUES (?, ?, ?)",
+                    (key, gloss, pos),
+                )
+                if cur.rowcount == 0:
+                    # Concept already existed (duplicate stable_key); skip linking.
+                    continue
+
+                concept_id = cur.lastrowid
+                concept_count += 1
+
+                # Assign categories from the sense topics.
+                topics: list[str] = sense.get('topics', [])
+                for cat_key in map_topics(topics):
+                    cat_id = cat_key_to_id.get(cat_key)
+                    if cat_id is not None:
+                        cc_buffer.append((concept_id, cat_id))
+
+                # Pending link for English itself (the headword IS this concept).
+                link_buffer.append(('en', word.lower(), concept_id))
+
+                # Pending links for DE/ES translations listed in this sense.
+                for trans in sense.get('translations', []):
+                    lang = trans.get('code', '')
+                    if lang not in _TARGET_LANGS:
+                        continue
+                    trans_word = trans.get('word', '').strip()
+                    if not trans_word:
+                        continue
+                    link_buffer.append((lang, trans_word.lower(), concept_id))
+                    link_count += 1
+
+                # Batch flush every _PROGRESS_INTERVAL concepts to bound memory use.
+                if concept_count % _PROGRESS_INTERVAL == 0:
+                    _flush_buffers(cur, cc_buffer, link_buffer)
+                    cc_buffer.clear()
+                    link_buffer.clear()
+                    conn.commit()
+                    print(f"  {concept_count:,} concepts, {link_count:,} DE/ES links …",
+                          end='\r', flush=True)
+
+        # Final flush.
+        _flush_buffers(cur, cc_buffer, link_buffer)
+        conn.commit()
+        print(f"\nDone: {concept_count:,} concepts, {link_count:,} DE/ES pending links, "
+              f"{skipped:,} non-EN entries skipped.")
+
+    finally:
+        conn.close()
+
+    print(f"base.db written to {db_path}")
+
+
+def _flush_buffers(
+    cur: sqlite3.Cursor,
+    cc_buffer: list[tuple[int, int]],
+    link_buffer: list[tuple[str, str, int]],
+) -> None:
+    """Batch-insert buffered concept_category and pending_link rows.
+
+    Uses INSERT OR IGNORE to handle the rare case where the same
+    (concept_id, category_id) or (lang, word, concept_id) triple appears twice.
+
+    Args:
+        cur:         SQLite cursor.
+        cc_buffer:   List of (concept_id, category_id) tuples.
+        link_buffer: List of (lang_code, word_lower, concept_id) tuples.
+    """
+    if cc_buffer:
+        cur.executemany(
+            "INSERT OR IGNORE INTO concept_category(concept_id, category_id) VALUES (?, ?)",
+            cc_buffer,
+        )
+    if link_buffer:
+        cur.executemany(
+            "INSERT OR IGNORE INTO pending_link(lang_code, word_lower, concept_id) VALUES (?, ?, ?)",
+            link_buffer,
+        )
