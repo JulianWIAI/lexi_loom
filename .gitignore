@@ -1,0 +1,96 @@
+# ============================================================
+# Polyglot Pocket — .gitignore
+# ============================================================
+
+# ----- Flutter / Dart -----
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+app/.dart_tool/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/.packages
+app/build/
+app/.pub-cache/
+
+# Generated Dart/Flutter files
+*.g.dart
+*.freezed.dart
+*.mocks.dart
+
+# Android
+app/android/.gradle/
+app/android/captures/
+app/android/gradlew
+app/android/gradlew.bat
+app/android/local.properties
+app/android/**/GeneratedPluginRegistrant.java
+**/android/app/debug/
+**/android/app/profile/
+**/android/app/release/
+
+# Windows
+app/windows/flutter/generated_plugin_registrant.cc
+app/windows/flutter/generated_plugin_registrant.h
+app/windows/flutter/generated_plugins.cmake
+
+# Keystores — never commit signing keys
+*.jks
+*.keystore
+keystore.properties
+**/key.properties
+
+# ----- Python / data-pipeline -----
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+.Python
+*.egg
+*.egg-info/
+dist/
+eggs/
+parts/
+var/
+sdist/
+develop-eggs/
+.installed.cfg
+lib/
+lib64/
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+*.pyc
+
+# Data pipeline raw downloads and generated output — never commit
+data-pipeline/raw/
+data-pipeline/out/
+
+# pytest
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ----- IDEs -----
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ----- Misc -----
+*.log
+*.tmp
+*.bak
