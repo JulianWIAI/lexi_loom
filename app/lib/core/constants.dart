@@ -1,9 +1,81 @@
 /// App-wide compile-time constants.
 ///
-/// A single source of truth for the values that appear in multiple places
-/// (title bar, about screen, metadata). Import this file rather than
-/// repeating string literals.
+/// A single source of truth for values that appear in multiple places (title
+/// bar, about screen, asset paths, schema version guard). Import this file
+/// rather than repeating string literals.
+///
+/// Architecture position: core layer — imported by any layer.
 library;
 
-/// The human-readable application name shown in the title bar and about screen.
+// ── Identity ─────────────────────────────────────────────────────────────────
+
+/// Human-readable application name shown in the title bar and about screen.
 const String kAppName = 'Lexi Loom';
+
+// ── Asset paths ───────────────────────────────────────────────────────────────
+
+/// Asset path for the placeholder application logo.
+///
+/// The user replaces the file at this path; keep the reference behind this
+/// constant so renaming requires only one edit.
+const String kLogoPath = 'assets/logo/logo.png';
+
+/// Asset folder that contains the shipped SQLite database packs.
+const String kDbAssetDir = 'assets/db';
+
+// ── Database filenames ────────────────────────────────────────────────────────
+
+/// Filename of the base database (shared concept / language / category tables).
+const String kBaseDbFile = 'base.db';
+
+// ── Schema version guard ──────────────────────────────────────────────────────
+
+/// Minimum supported pack schema_version (inclusive).
+///
+/// Bump [kSchemaVersionMin] when older packs become incompatible.
+const int kSchemaVersionMin = 1;
+
+/// Maximum supported pack schema_version (inclusive).
+///
+/// Bump [kSchemaVersionMax] when a new schema version ships.
+const int kSchemaVersionMax = 1;
+
+// ── Settings keys ─────────────────────────────────────────────────────────────
+// Used by SettingsService to read/write SharedPreferences.
+
+/// SharedPreferences key for the UI display language code (e.g. 'en').
+const String kPrefUiLanguage = 'ui_language';
+
+/// SharedPreferences key for the dictionary language code (e.g. 'de').
+const String kPrefDictLanguage = 'dict_language';
+
+/// SharedPreferences key for the JSON-encoded list of target language codes.
+const String kPrefTargetLanguages = 'target_languages';
+
+/// SharedPreferences key for the vocabulary mode string ('core' or 'full').
+const String kPrefVocabMode = 'vocab_mode';
+
+/// SharedPreferences key for the font scale factor (double, 0.8–1.6).
+const String kPrefFontScale = 'font_scale';
+
+/// SharedPreferences key for the theme mode string ('system', 'light', 'dark').
+const String kPrefThemeMode = 'theme_mode';
+
+// ── Vocabulary modes ──────────────────────────────────────────────────────────
+
+/// Value stored in SharedPreferences when Core 3 000 mode is selected.
+const String kVocabModeCore = 'core';
+
+/// Value stored in SharedPreferences when Full dictionary mode is selected.
+const String kVocabModeFull = 'full';
+
+// ── Font scale bounds ─────────────────────────────────────────────────────────
+
+/// Minimum font scale factor (applied via MediaQuery.textScaler).
+const double kFontScaleMin = 0.8;
+
+/// Maximum font scale factor.
+const double kFontScaleMax = 1.6;
+
+/// Default font scale factor (normal / 1× text size).
+const double kFontScaleDefault = 1.0;

@@ -99,6 +99,208 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lexi Loom'**
   String get appTitle;
+
+  /// Bottom navigation / rail label for the A-Z browse tab.
+  ///
+  /// In en, this message translates to:
+  /// **'A-Z'**
+  String get navBrowse;
+
+  /// Bottom navigation / rail label for the Categories tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories'**
+  String get navCategories;
+
+  /// Bottom navigation / rail label for the Settings tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get navSettings;
+
+  /// Status text shown on the splash screen while packs are being initialised.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get splashLoading;
+
+  /// Heading shown on the splash error screen when pack initialisation fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open language packs'**
+  String get splashErrorTitle;
+
+  /// Detail text shown below the splash error heading.
+  ///
+  /// In en, this message translates to:
+  /// **'The app data could not be loaded. Please reinstall the app.'**
+  String get splashErrorBody;
+
+  /// Heading shown when the pack schema_version is outside the supported range.
+  ///
+  /// In en, this message translates to:
+  /// **'Data format mismatch'**
+  String get splashErrorSchemaTitle;
+
+  /// Detail text explaining a schema-version mismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The language pack format ({packVersion}) is not supported by this version of the app (requires {minVersion}–{maxVersion}). Please update the app or reinstall the packs.'**
+  String splashErrorSchemaBody(
+    String packVersion,
+    String minVersion,
+    String maxVersion,
+  );
+
+  /// Button label that retries pack initialisation after an error.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get splashRetry;
+
+  /// AppBar title for the Settings screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settingsTitle;
+
+  /// Section header for display-related settings (theme, font size).
+  ///
+  /// In en, this message translates to:
+  /// **'Display'**
+  String get settingsSectionDisplay;
+
+  /// Section header for language-related settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get settingsSectionLanguage;
+
+  /// Section header for vocabulary-related settings (mode).
+  ///
+  /// In en, this message translates to:
+  /// **'Vocabulary'**
+  String get settingsSectionVocabulary;
+
+  /// Label for the UI language picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Interface language'**
+  String get settingsUiLanguage;
+
+  /// Label for the dictionary language selector. This is the language the user looks words up in.
+  ///
+  /// In en, this message translates to:
+  /// **'Dictionary language'**
+  String get settingsDictionaryLanguage;
+
+  /// Help text shown below the dictionary language selector.
+  ///
+  /// In en, this message translates to:
+  /// **'The language you look words up in'**
+  String get settingsDictionaryLanguageHint;
+
+  /// Label for the target-language multi-select. These are the languages shown on the word detail screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation languages'**
+  String get settingsTargetLanguages;
+
+  /// Help text shown below the target-language selector.
+  ///
+  /// In en, this message translates to:
+  /// **'Languages shown when you tap a word'**
+  String get settingsTargetLanguagesHint;
+
+  /// Validation message shown when the user deselects all target languages.
+  ///
+  /// In en, this message translates to:
+  /// **'Select at least one translation language.'**
+  String get settingsTargetLanguagesAtLeastOne;
+
+  /// Label for the Core 3000 / Full vocabulary toggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vocabulary mode'**
+  String get settingsVocabMode;
+
+  /// Label for the Core 3000 vocabulary mode option.
+  ///
+  /// In en, this message translates to:
+  /// **'Core 3 000'**
+  String get settingsVocabCore;
+
+  /// Label for the Full vocabulary mode option.
+  ///
+  /// In en, this message translates to:
+  /// **'Full dictionary'**
+  String get settingsVocabFull;
+
+  /// Label for the theme selector.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get settingsTheme;
+
+  /// Theme option that follows the OS light/dark setting.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get settingsThemeSystem;
+
+  /// Light theme option.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get settingsThemeLight;
+
+  /// Dark theme option.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get settingsThemeDark;
+
+  /// Label for the font-size slider.
+  ///
+  /// In en, this message translates to:
+  /// **'Font size'**
+  String get settingsFontSize;
+
+  /// Small end label for the font-size slider.
+  ///
+  /// In en, this message translates to:
+  /// **'Small'**
+  String get settingsFontSizeSmall;
+
+  /// Large end label for the font-size slider.
+  ///
+  /// In en, this message translates to:
+  /// **'Large'**
+  String get settingsFontSizeLarge;
+
+  /// AppBar title for the A-Z browse screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse'**
+  String get browseTitle;
+
+  /// AppBar title for the Categories screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories'**
+  String get categoriesTitle;
+
+  /// Generic error fallback text.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong.'**
+  String get errorGeneric;
+
+  /// Tooltip for the settings icon button in the top bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get tooltipSettings;
 }
 
 class _AppLocalizationsDelegate

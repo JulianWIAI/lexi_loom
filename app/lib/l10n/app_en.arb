@@ -1,8 +1,179 @@
 {
   "@@locale": "en",
   "@@last_modified": "2026-11-18",
+
   "appTitle": "Lexi Loom",
   "@appTitle": {
     "description": "The name of the application shown in the title bar and about screen."
+  },
+
+  "navBrowse": "A-Z",
+  "@navBrowse": {
+    "description": "Bottom navigation / rail label for the A-Z browse tab."
+  },
+
+  "navCategories": "Categories",
+  "@navCategories": {
+    "description": "Bottom navigation / rail label for the Categories tab."
+  },
+
+  "navSettings": "Settings",
+  "@navSettings": {
+    "description": "Bottom navigation / rail label for the Settings tab."
+  },
+
+  "splashLoading": "Loading…",
+  "@splashLoading": {
+    "description": "Status text shown on the splash screen while packs are being initialised."
+  },
+
+  "splashErrorTitle": "Could not open language packs",
+  "@splashErrorTitle": {
+    "description": "Heading shown on the splash error screen when pack initialisation fails."
+  },
+
+  "splashErrorBody": "The app data could not be loaded. Please reinstall the app.",
+  "@splashErrorBody": {
+    "description": "Detail text shown below the splash error heading."
+  },
+
+  "splashErrorSchemaTitle": "Data format mismatch",
+  "@splashErrorSchemaTitle": {
+    "description": "Heading shown when the pack schema_version is outside the supported range."
+  },
+
+  "splashErrorSchemaBody": "The language pack format ({packVersion}) is not supported by this version of the app (requires {minVersion}–{maxVersion}). Please update the app or reinstall the packs.",
+  "@splashErrorSchemaBody": {
+    "description": "Detail text explaining a schema-version mismatch.",
+    "placeholders": {
+      "packVersion": { "type": "String" },
+      "minVersion":  { "type": "String" },
+      "maxVersion":  { "type": "String" }
+    }
+  },
+
+  "splashRetry": "Retry",
+  "@splashRetry": {
+    "description": "Button label that retries pack initialisation after an error."
+  },
+
+  "settingsTitle": "Settings",
+  "@settingsTitle": {
+    "description": "AppBar title for the Settings screen."
+  },
+
+  "settingsSectionDisplay": "Display",
+  "@settingsSectionDisplay": {
+    "description": "Section header for display-related settings (theme, font size)."
+  },
+
+  "settingsSectionLanguage": "Language",
+  "@settingsSectionLanguage": {
+    "description": "Section header for language-related settings."
+  },
+
+  "settingsSectionVocabulary": "Vocabulary",
+  "@settingsSectionVocabulary": {
+    "description": "Section header for vocabulary-related settings (mode)."
+  },
+
+  "settingsUiLanguage": "Interface language",
+  "@settingsUiLanguage": {
+    "description": "Label for the UI language picker."
+  },
+
+  "settingsDictionaryLanguage": "Dictionary language",
+  "@settingsDictionaryLanguage": {
+    "description": "Label for the dictionary language selector. This is the language the user looks words up in."
+  },
+
+  "settingsDictionaryLanguageHint": "The language you look words up in",
+  "@settingsDictionaryLanguageHint": {
+    "description": "Help text shown below the dictionary language selector."
+  },
+
+  "settingsTargetLanguages": "Translation languages",
+  "@settingsTargetLanguages": {
+    "description": "Label for the target-language multi-select. These are the languages shown on the word detail screen."
+  },
+
+  "settingsTargetLanguagesHint": "Languages shown when you tap a word",
+  "@settingsTargetLanguagesHint": {
+    "description": "Help text shown below the target-language selector."
+  },
+
+  "settingsTargetLanguagesAtLeastOne": "Select at least one translation language.",
+  "@settingsTargetLanguagesAtLeastOne": {
+    "description": "Validation message shown when the user deselects all target languages."
+  },
+
+  "settingsVocabMode": "Vocabulary mode",
+  "@settingsVocabMode": {
+    "description": "Label for the Core 3000 / Full vocabulary toggle."
+  },
+
+  "settingsVocabCore": "Core 3 000",
+  "@settingsVocabCore": {
+    "description": "Label for the Core 3000 vocabulary mode option."
+  },
+
+  "settingsVocabFull": "Full dictionary",
+  "@settingsVocabFull": {
+    "description": "Label for the Full vocabulary mode option."
+  },
+
+  "settingsTheme": "Theme",
+  "@settingsTheme": {
+    "description": "Label for the theme selector."
+  },
+
+  "settingsThemeSystem": "System",
+  "@settingsThemeSystem": {
+    "description": "Theme option that follows the OS light/dark setting."
+  },
+
+  "settingsThemeLight": "Light",
+  "@settingsThemeLight": {
+    "description": "Light theme option."
+  },
+
+  "settingsThemeDark": "Dark",
+  "@settingsThemeDark": {
+    "description": "Dark theme option."
+  },
+
+  "settingsFontSize": "Font size",
+  "@settingsFontSize": {
+    "description": "Label for the font-size slider."
+  },
+
+  "settingsFontSizeSmall": "Small",
+  "@settingsFontSizeSmall": {
+    "description": "Small end label for the font-size slider."
+  },
+
+  "settingsFontSizeLarge": "Large",
+  "@settingsFontSizeLarge": {
+    "description": "Large end label for the font-size slider."
+  },
+
+  "browseTitle": "Browse",
+  "@browseTitle": {
+    "description": "AppBar title for the A-Z browse screen."
+  },
+
+  "categoriesTitle": "Categories",
+  "@categoriesTitle": {
+    "description": "AppBar title for the Categories screen."
+  },
+
+  "errorGeneric": "Something went wrong.",
+  "@errorGeneric": {
+    "description": "Generic error fallback text."
+  },
+
+  "tooltipSettings": "Open settings",
+  "@tooltipSettings": {
+    "description": "Tooltip for the settings icon button in the top bar."
   }
 }

@@ -11,4 +11,113 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appTitle => 'Lexi Loom';
+
+  @override
+  String get navBrowse => 'A-Z';
+
+  @override
+  String get navCategories => 'Categories';
+
+  @override
+  String get navSettings => 'Settings';
+
+  @override
+  String get splashLoading => 'Loading…';
+
+  @override
+  String get splashErrorTitle => 'Could not open language packs';
+
+  @override
+  String get splashErrorBody =>
+      'The app data could not be loaded. Please reinstall the app.';
+
+  @override
+  String get splashErrorSchemaTitle => 'Data format mismatch';
+
+  @override
+  String splashErrorSchemaBody(
+    String packVersion,
+    String minVersion,
+    String maxVersion,
+  ) {
+    return 'The language pack format ($packVersion) is not supported by this version of the app (requires $minVersion–$maxVersion). Please update the app or reinstall the packs.';
+  }
+
+  @override
+  String get splashRetry => 'Retry';
+
+  @override
+  String get settingsTitle => 'Settings';
+
+  @override
+  String get settingsSectionDisplay => 'Display';
+
+  @override
+  String get settingsSectionLanguage => 'Language';
+
+  @override
+  String get settingsSectionVocabulary => 'Vocabulary';
+
+  @override
+  String get settingsUiLanguage => 'Interface language';
+
+  @override
+  String get settingsDictionaryLanguage => 'Dictionary language';
+
+  @override
+  String get settingsDictionaryLanguageHint =>
+      'The language you look words up in';
+
+  @override
+  String get settingsTargetLanguages => 'Translation languages';
+
+  @override
+  String get settingsTargetLanguagesHint =>
+      'Languages shown when you tap a word';
+
+  @override
+  String get settingsTargetLanguagesAtLeastOne =>
+      'Select at least one translation language.';
+
+  @override
+  String get settingsVocabMode => 'Vocabulary mode';
+
+  @override
+  String get settingsVocabCore => 'Core 3 000';
+
+  @override
+  String get settingsVocabFull => 'Full dictionary';
+
+  @override
+  String get settingsTheme => 'Theme';
+
+  @override
+  String get settingsThemeSystem => 'System';
+
+  @override
+  String get settingsThemeLight => 'Light';
+
+  @override
+  String get settingsThemeDark => 'Dark';
+
+  @override
+  String get settingsFontSize => 'Font size';
+
+  @override
+  String get settingsFontSizeSmall => 'Small';
+
+  @override
+  String get settingsFontSizeLarge => 'Large';
+
+  @override
+  String get browseTitle => 'Browse';
+
+  @override
+  String get categoriesTitle => 'Categories';
+
+  @override
+  String get errorGeneric => 'Something went wrong.';
+
+  @override
+  String get tooltipSettings => 'Open settings';
 }
