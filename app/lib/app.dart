@@ -1,50 +1,71 @@
-// Root widget of the Lexi Loom application.
-//
-// This file contains [LexiLoomApp], the widget returned by runApp in
-// main.dart. In Phase 1 this will become a full MaterialApp.router with
-// Material 3 theme, go_router configuration, and gen-l10n localization
-// delegates. For now it renders a minimal placeholder screen.
-//
-// Architecture position: main.dart → app.dart → features/
+/// Root widget of the Lexi Loom application.
+///
+/// [LexiLoomApp] builds a [MaterialApp.router] with:
+///   - Material 3 light and dark [ThemeData] from core/theme.dart.
+///   - Font scale applied via [MediaQuery.textScaler] so every widget in the
+///     tree respects the user's chosen scale without individual overrides.
+///   - go_router configuration from core/router.dart.
+///   - Flutter gen-l10n localization delegates from lib/l10n/.
+///   - Live reactions to [themeModeProvider] and [fontScaleProvider] so
+///     changing either setting rebuilds only the shell, not the entire widget
+///     tree unnecessarily.
+///
+/// Architecture position: main.dart → app.dart → features/
+library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'core/constants.dart';
+import 'core/router.dart';
+import 'core/theme.dart';
+import 'data/settings_providers.dart';
+import 'l10n/app_localizations.dart';
 
 /// Root widget of the application.
 ///
-/// Builds a minimal [MaterialApp] placeholder. The full implementation
-/// (Material 3 theme, go_router, localization) is added in Phase 1.
-class LexiLoomApp extends StatelessWidget {
+/// Reads [themeModeProvider] and [fontScaleProvider] from Riverpod so that
+/// changing either setting in [SettingsScreen] is reflected immediately
+/// across the entire app.
+class LexiLoomApp extends ConsumerWidget {
   /// Creates the root application widget.
   const LexiLoomApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: kAppName,
-      // debugShowCheckedModeBanner removed in production; kept false here
-      // so the placeholder screen looks clean during development.
-      debugShowCheckedModeBanner: false,
-      home: const _PlaceholderScreen(),
-    );
-  }
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    // These providers load from SharedPreferences on first read; until they
+    // resolve the defaults (ThemeMode.system, scale 1.0) are used so the app
+    // starts visually clean with no flash of wrong theme.
+    final ThemeMode themeMode =
+        ref.watch(themeModeProvider).asData?.value ?? ThemeMode.system;
+    final double fontScale = ref.watch(fontScaleProvider).asData?.value ?? 1.0;
 
-/// Temporary placeholder shown while Phase 1 features are not yet built.
-///
-/// Will be replaced by the go_router shell with Splash → Browse navigation.
-class _PlaceholderScreen extends StatelessWidget {
-  const _PlaceholderScreen();
+    return MediaQuery(
+      // Apply the user's font scale to every widget in the tree.
+      // Using MediaQuery here (rather than per-widget TextStyle scaling)
+      // means third-party widgets also respect the preference.
+      data: MediaQueryData.fromView(View.of(context))
+          .copyWith(textScaler: TextScaler.linear(fontScale)),
+      child: MaterialApp.router(
+        title: 'Lexi Loom',
+        debugShowCheckedModeBanner: false,
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: Text(
-          kAppName,
-          style: Theme.of(context).textTheme.headlineMedium,
-        ),
+        // Material 3 themes derived from the single seed color in core/theme.dart.
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: themeMode,
+
+        // go_router handles all routing including the splash → browse transition.
+        routerConfig: appRouter,
+
+        // gen-l10n localization delegates; app_en.arb is the template.
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
       ),
     );
   }
