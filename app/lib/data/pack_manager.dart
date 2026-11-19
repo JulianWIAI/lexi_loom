@@ -20,6 +20,7 @@ library;
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/foundation.dart'
     show debugPrint, kDebugMode, visibleForTesting;
 
@@ -206,11 +207,18 @@ class PackManager {
   // ── Helpers ──────────────────────────────────────────────────────────────────
 
   /// Copies the asset at [assetPath] to [destPath] when the destination is
-  /// absent, when the asset byte count differs from the installed file's size
-  /// (debug builds only), or when the asset's build_date is strictly newer.
+  /// absent, when the SHA-256 of the asset differs from the stored hash of the
+  /// installed pack (debug builds only), or when the asset's build_date is
+  /// strictly newer (release builds).
   ///
-  /// The date comparison uses a temp file so the installed copy is never
-  /// partially overwritten during the check.
+  /// Debug mode uses a sidecar file (`{destPath}.sha256`) that records the
+  /// SHA-256 hex digest of the last-installed asset.  SQLite files grow in
+  /// 4 KB pages, so a small content change (e.g. a one-row text fix) often
+  /// leaves the byte count identical; byte-count comparison was therefore
+  /// unreliable and has been replaced with the content hash.
+  ///
+  /// The date comparison (release mode) uses a temp file so the installed copy
+  /// is never partially overwritten during the check.
   static Future<void> _copyAssetIfNewer({
     required String assetPath,
     required String destPath,
@@ -226,23 +234,33 @@ class PackManager {
 
     final File destFile = File(destPath);
     if (!destFile.existsSync()) {
-      // First launch: simply write the file.
+      // First launch: write the pack and record its hash (debug only).
       await destFile.writeAsBytes(bytes, flush: true);
+      if (kDebugMode) await _writeHashSidecar(destPath, bytes);
       return;
     }
 
-    // In debug builds, replace immediately when byte counts differ.  This
-    // catches fixture edits where only content changed without bumping
-    // build_date — the most common developer-side failure mode (e.g. the
-    // Straße text_unaccented fix that changed content but not the date).
-    if (kDebugMode && bytes.length != destFile.lengthSync()) {
-      await destFile.writeAsBytes(bytes, flush: true);
+    if (kDebugMode) {
+      // Debug: compare SHA-256 of asset bytes against the hash stored when
+      // the pack was last installed.  This catches content changes that do not
+      // change the byte count — a common case because SQLite allocates in
+      // 4 KB pages (e.g. fixing 'straße' → 'strasse' in a fixture).
+      // A missing sidecar (sidecar absent on first run after this change) is
+      // treated as "no match" to force a fresh copy and record the sidecar.
+      final String assetHash = _sha256Hex(bytes);
+      final String? installedHash = _readHashSidecar(destPath);
+      if (shouldReplaceByHash(
+        assetHash: assetHash,
+        installedHash: installedHash,
+      )) {
+        await destFile.writeAsBytes(bytes, flush: true);
+        await _writeHashSidecar(destPath, bytes);
+      }
       return;
     }
 
-    // Release builds (and debug builds with equal sizes): compare build_date.
-    // Write the asset to a temp file so we can read its meta without
-    // permanently replacing the installed copy.
+    // Release: compare build_date using a temp file so the installed copy is
+    // never partially overwritten during the meta read.
     final String tmpPath = '$destPath.tmp';
     final File tmpFile = File(tmpPath);
     try {
@@ -251,14 +269,10 @@ class PackManager {
       final String? assetDate = _readBuildDate(tmpPath);
       final String? installedDate = _readBuildDate(destPath);
 
-      // [shouldReplaceDest] encapsulates the decision so it can be tested
-      // independently of the file system.
+      // [shouldReplaceDest] encapsulates the decision for independent testing.
       if (shouldReplaceDest(
-        assetByteCount: bytes.length,
-        installedByteCount: destFile.lengthSync(),
         assetDate: assetDate,
         installedDate: installedDate,
-        isDebug: kDebugMode,
       )) {
         await tmpFile.copy(destPath);
       }
@@ -267,27 +281,39 @@ class PackManager {
     }
   }
 
-  /// Returns true when the asset bytes should overwrite the installed file.
+  /// Returns true when the asset hash differs from the stored installed hash.
+  ///
+  /// Decision rules:
+  ///   1. No stored hash (sidecar absent) → replace (first run after this
+  ///      change, or sidecar was deleted).
+  ///   2. Hashes differ → replace (content changed, regardless of byte count).
+  ///   3. Hashes match → skip.
+  ///
+  /// Used in debug builds only. Exposed for unit testing.
+  @visibleForTesting
+  static bool shouldReplaceByHash({
+    required String assetHash,
+    required String? installedHash,
+  }) {
+    if (installedHash == null) return true;
+    return assetHash != installedHash;
+  }
+
+  /// Returns true when the asset build_date is strictly newer than installed.
   ///
   /// Decision rules (applied in order):
-  ///   1. Debug mode **and** byte counts differ → replace (catches content
-  ///      changes that did not bump build_date, e.g. fixture SQL edits).
-  ///   2. No asset build_date → skip (asset has no metadata).
-  ///   3. No installed build_date → replace (installed copy is malformed).
-  ///   4. Asset build_date strictly newer (lexicographic ISO-date compare) →
-  ///      replace.
-  ///   5. Otherwise → skip.
+  ///   1. No asset build_date → skip (asset has no metadata).
+  ///   2. No installed build_date → replace (installed copy is malformed).
+  ///   3. Asset build_date strictly newer (lexicographic ISO timestamp compare)
+  ///      → replace.
+  ///   4. Otherwise → skip.
   ///
-  /// Exposed for unit testing; not part of the public API.
+  /// Used in release builds. Exposed for unit testing.
   @visibleForTesting
   static bool shouldReplaceDest({
-    required int assetByteCount,
-    required int installedByteCount,
     required String? assetDate,
     required String? installedDate,
-    bool isDebug = kDebugMode,
   }) {
-    if (isDebug && assetByteCount != installedByteCount) return true;
     if (assetDate == null) return false;
     if (installedDate == null) return true;
     return assetDate.compareTo(installedDate) > 0;
@@ -326,6 +352,29 @@ class PackManager {
     ]);
     return rows.isEmpty ? null : rows.first['value'] as String?;
   }
+
+  // ── Hash-sidecar helpers (debug builds only) ──────────────────────────────
+
+  /// Returns the SHA-256 hex digest of [bytes].
+  static String _sha256Hex(Uint8List bytes) => sha256.convert(bytes).toString();
+
+  /// Reads the hex SHA-256 stored in the sidecar for [dbPath], or null.
+  ///
+  /// Sidecar path: `{dbPath}.sha256`. Written when a pack is installed in
+  /// debug builds. Absent means the hash has never been recorded (treat as
+  /// "no match" to force a fresh copy and create the sidecar).
+  static String? _readHashSidecar(String dbPath) {
+    try {
+      final String content = File('$dbPath.sha256').readAsStringSync().trim();
+      return content.isEmpty ? null : content;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Writes the SHA-256 hex digest of [bytes] to the sidecar for [dbPath].
+  static Future<void> _writeHashSidecar(String dbPath, Uint8List bytes) =>
+      File('$dbPath.sha256').writeAsString(_sha256Hex(bytes), flush: true);
 
   /// Validates that [db]'s schema_version is within the supported range.
   ///

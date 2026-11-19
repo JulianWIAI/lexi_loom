@@ -10,6 +10,9 @@
 /// methods directly since they are static on [PackManager].
 library;
 
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
@@ -264,107 +267,131 @@ void main() {
     });
   });
 
-  // ── PackManager.shouldReplaceDest ──────────────────────────────────────────
+  // ── PackManager.shouldReplaceByHash ───────────────────────────────────────
+
+  group('PackManager.shouldReplaceByHash', () {
+    test('no stored hash (sidecar absent) always replaces', () {
+      expect(
+        PackManager.shouldReplaceByHash(
+          assetHash: 'aabbcc',
+          installedHash: null,
+        ),
+        isTrue,
+      );
+    });
+
+    test('matching hashes → no replace', () {
+      expect(
+        PackManager.shouldReplaceByHash(
+          assetHash: 'aabbcc',
+          installedHash: 'aabbcc',
+        ),
+        isFalse,
+      );
+    });
+
+    test('different hashes → replace', () {
+      expect(
+        PackManager.shouldReplaceByHash(
+          assetHash: 'aabbcc',
+          installedHash: 'ddeeff',
+        ),
+        isTrue,
+      );
+    });
+
+    test('identical-size different-content packs are detected as changed '
+        '(the SQLite 4 KB page scenario)', () {
+      // SQLite grows in 4 KB page increments, so a small content change
+      // (e.g. fixing a text_unaccented value in a fixture row) often leaves
+      // the file size unchanged.  SHA-256 must catch the difference.
+      final Uint8List v1 = Uint8List(4096)..fillRange(0, 4096, 0x42); // 'B'
+      final Uint8List v2 = Uint8List(4096)..fillRange(0, 4096, 0x43); // 'C'
+      expect(v1.length, v2.length); // sanity: same size
+
+      final String h1 = sha256.convert(v1).toString();
+      final String h2 = sha256.convert(v2).toString();
+      expect(h1, isNot(h2)); // different content → different hash
+
+      // Stored hash is from v1; asset is now v2 → must replace.
+      expect(
+        PackManager.shouldReplaceByHash(assetHash: h2, installedHash: h1),
+        isTrue,
+      );
+    });
+
+    test('identical content (same hash) → no replace', () {
+      final Uint8List v = Uint8List(4096)..fillRange(0, 4096, 0x42);
+      final String h = sha256.convert(v).toString();
+      expect(
+        PackManager.shouldReplaceByHash(assetHash: h, installedHash: h),
+        isFalse,
+      );
+    });
+  });
+
+  // ── PackManager.shouldReplaceDest (release-mode timestamp comparison) ──────
 
   group('PackManager.shouldReplaceDest', () {
-    // These tests cover the stale-pack bug: a fixture edit that changes content
-    // without bumping build_date would previously leave the old pack on-device.
-
-    test('first install (no installed file) always replaces', () {
+    test('no installed date (malformed pack) always replaces', () {
       expect(
         PackManager.shouldReplaceDest(
-          assetByteCount: 1000,
-          installedByteCount: 1000,
-          assetDate: '2026-11-18',
+          assetDate: '2026-11-18T10:00:00',
           installedDate: null,
-          isDebug: false,
         ),
         isTrue,
       );
     });
 
-    test('strictly newer build_date replaces in release mode', () {
+    test('strictly newer ISO timestamp replaces', () {
       expect(
         PackManager.shouldReplaceDest(
-          assetByteCount: 1000,
-          installedByteCount: 1000,
-          assetDate: '2026-11-19',
-          installedDate: '2026-11-18',
-          isDebug: false,
+          assetDate: '2026-11-19T08:00:00',
+          installedDate: '2026-11-18T10:00:00',
         ),
         isTrue,
       );
     });
 
-    test('same build_date and same size does not replace in release mode', () {
+    test('identical timestamp does not replace', () {
       expect(
         PackManager.shouldReplaceDest(
-          assetByteCount: 1000,
-          installedByteCount: 1000,
-          assetDate: '2026-11-18',
-          installedDate: '2026-11-18',
-          isDebug: false,
+          assetDate: '2026-11-18T10:00:00',
+          installedDate: '2026-11-18T10:00:00',
         ),
         isFalse,
       );
     });
 
-    test('older build_date does not replace', () {
+    test('older timestamp does not replace', () {
       expect(
         PackManager.shouldReplaceDest(
-          assetByteCount: 1000,
-          installedByteCount: 1000,
-          assetDate: '2026-11-17',
-          installedDate: '2026-11-18',
-          isDebug: false,
+          assetDate: '2026-11-17T10:00:00',
+          installedDate: '2026-11-18T10:00:00',
         ),
         isFalse,
       );
     });
 
-    test('same build_date but different byte count replaces in debug mode '
-        '(the stale-pack bug scenario)', () {
-      // Simulates: pack_de.sql was edited (Straße text_unaccented fixed),
-      // build_fixtures.py re-ran, but build_date stayed '2026-11-18'.
-      // The rebuilt .db is a different size; debug mode must force a copy.
+    test('missing asset date skips copy', () {
       expect(
         PackManager.shouldReplaceDest(
-          assetByteCount: 52000, // pack after fix
-          installedByteCount: 51800, // pack before fix
-          assetDate: '2026-11-18',
-          installedDate: '2026-11-18',
-          isDebug: true,
-        ),
-        isTrue,
-      );
-    });
-
-    test(
-      'same build_date and same byte count does not replace even in debug mode',
-      () {
-        expect(
-          PackManager.shouldReplaceDest(
-            assetByteCount: 51800,
-            installedByteCount: 51800,
-            assetDate: '2026-11-18',
-            installedDate: '2026-11-18',
-            isDebug: true,
-          ),
-          isFalse,
-        );
-      },
-    );
-
-    test('missing asset date skips copy regardless of debug mode', () {
-      expect(
-        PackManager.shouldReplaceDest(
-          assetByteCount: 1000,
-          installedByteCount: 1000,
           assetDate: null,
-          installedDate: '2026-11-18',
-          isDebug: true,
+          installedDate: '2026-11-18T10:00:00',
         ),
         isFalse,
+      );
+    });
+
+    test('two builds same day — later second-precision timestamp replaces', () {
+      // build_fixtures.py stamps HH:MM:SS, so two runs on the same day still
+      // sort correctly and the second run's pack overwrites the first.
+      expect(
+        PackManager.shouldReplaceDest(
+          assetDate: '2026-11-18T10:01:00',
+          installedDate: '2026-11-18T10:00:00',
+        ),
+        isTrue,
       );
     });
   });

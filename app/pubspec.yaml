@@ -44,6 +44,7 @@ dependencies:
 
   # Required by gen-l10n for date/number formatting in translated strings.
   intl: ^0.20.3
+  crypto: ^3.0.8
 
 dev_dependencies:
   flutter_test:
