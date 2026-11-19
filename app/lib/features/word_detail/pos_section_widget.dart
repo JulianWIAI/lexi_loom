@@ -156,7 +156,11 @@ class _PosSectionWidgetState extends ConsumerState<PosSectionWidget> {
           const SizedBox(height: 8),
           for (final String lang in targetLangs)
             if (lang != widget.dictLang && installedCodes.contains(lang))
-              LanguageCard(langCode: lang, senseGroup: selected),
+              LanguageCard(
+                langCode: lang,
+                senseGroup: selected,
+                dictLang: widget.dictLang,
+              ),
         ],
       ),
     );

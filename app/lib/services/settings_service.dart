@@ -104,6 +104,19 @@ class SettingsService {
   Future<void> setFontScale(double scale) =>
       _prefs.setDouble(kPrefFontScale, scale);
 
+  // ── Speech rate ──────────────────────────────────────────────────────────────
+
+  /// Returns the saved TTS speech rate, defaulting to [kSpeechRateDefault].
+  double getSpeechRate() =>
+      _prefs.getDouble(kPrefSpeechRate) ?? kSpeechRateDefault;
+
+  /// Persists [rate] as the TTS speech rate.
+  ///
+  /// [rate] should be clamped to [kSpeechRateMin]..[kSpeechRateMax] by the
+  /// caller before calling this method.
+  Future<void> setSpeechRate(double rate) =>
+      _prefs.setDouble(kPrefSpeechRate, rate);
+
   // ── Theme mode ───────────────────────────────────────────────────────────────
 
   /// Returns the saved theme mode string ('system', 'light', or 'dark').

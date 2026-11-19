@@ -245,8 +245,8 @@ void main() {
 
       expect(tester.takeException(), isNull);
 
-      // The font-size slider must be reachable after the scroll.
-      expect(find.byType(Slider), findsOneWidget);
+      // Both the font-size and speech-rate sliders must be reachable after scroll.
+      expect(find.byType(Slider), findsWidgets);
     });
   });
 
@@ -344,63 +344,67 @@ void main() {
   // ── BrowseScreen keyboard-open layout ─────────────────────────────────────────
 
   group('BrowseScreen at 360×640 with keyboard open', () {
-    testWidgets('search results list renders without overflow when keyboard is visible',
-        (tester) async {
-      // Android uses windowSoftInputMode=adjustResize (see AndroidManifest.xml):
-      // the window shrinks when the keyboard appears. Simulate by reducing the
-      // physical height by a typical keyboard height (300 dp).
-      tester.view.physicalSize = const Size(360, 340); // 640 - 300 keyboard
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+    testWidgets(
+      'search results list renders without overflow when keyboard is visible',
+      (tester) async {
+        // Android uses windowSoftInputMode=adjustResize (see AndroidManifest.xml):
+        // the window shrinks when the keyboard appears. Simulate by reducing the
+        // physical height by a typical keyboard height (300 dp).
+        tester.view.physicalSize = const Size(360, 340); // 640 - 300 keyboard
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
-      // Wrap BrowseScreen in an outer Scaffold as AppShell does in production.
-      // AppShell's narrow layout has a NavigationBar (~80 dp) at the bottom;
-      // that leaves ~260 dp for BrowseScreen to work with.
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
-          ],
-          child: MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            // Apply 1.6x font scale as in the other font-scale tests.
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context)
-                  .copyWith(textScaler: const TextScaler.linear(1.6)),
-              child: child!,
-            ),
-            home: Scaffold(
-              body: const BrowseScreen(),
-              bottomNavigationBar: NavigationBar(
-                selectedIndex: 0,
-                onDestinationSelected: (_) {},
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(Icons.abc),
-                    label: 'Browse',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.settings),
-                    label: 'Settings',
-                  ),
-                ],
+        // Wrap BrowseScreen in an outer Scaffold as AppShell does in production.
+        // AppShell's narrow layout has a NavigationBar (~80 dp) at the bottom;
+        // that leaves ~260 dp for BrowseScreen to work with.
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              packManagerProvider.overrideWith(
+                () => StubPackManagerNotifier(pm),
+              ),
+            ],
+            child: MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              // Apply 1.6x font scale as in the other font-scale tests.
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: const TextScaler.linear(1.6)),
+                child: child!,
+              ),
+              home: Scaffold(
+                body: const BrowseScreen(),
+                bottomNavigationBar: NavigationBar(
+                  selectedIndex: 0,
+                  onDestinationSelected: (_) {},
+                  destinations: const [
+                    NavigationDestination(
+                      icon: Icon(Icons.abc),
+                      label: 'Browse',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.settings),
+                      label: 'Settings',
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      await tester.pumpAndSettle(const Duration(seconds: 5));
+        await tester.pumpAndSettle(const Duration(seconds: 5));
 
-      // Type a query to trigger the search results path.
-      await tester.enterText(find.byType(TextField), 'bank');
-      await tester.pump(const Duration(milliseconds: 200));
-      await tester.pumpAndSettle(const Duration(seconds: 3));
+        // Type a query to trigger the search results path.
+        await tester.enterText(find.byType(TextField), 'bank');
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle(const Duration(seconds: 3));
 
-      // No RenderFlex overflow should be reported.
-      expect(tester.takeException(), isNull);
-    });
+        // No RenderFlex overflow should be reported.
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

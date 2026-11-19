@@ -56,6 +56,8 @@ class SettingsScreen extends ConsumerWidget {
         ref.watch(fontScaleProvider).asData?.value ?? kFontScaleDefault;
     final ThemeMode themeMode =
         ref.watch(themeModeProvider).asData?.value ?? ThemeMode.system;
+    final double speechRate =
+        ref.watch(speechRateProvider).asData?.value ?? kSpeechRateDefault;
 
     // Available languages come from the language table in base.db.
     final AsyncValue<PackManager> pmAsync = ref.watch(packManagerProvider);
@@ -163,6 +165,21 @@ class SettingsScreen extends ConsumerWidget {
             value: fontScale,
             onChanged: (double v) =>
                 ref.read(fontScaleProvider.notifier).set(v),
+          ),
+
+          const Divider(),
+
+          // ── Text-to-speech ───────────────────────────────────────────────────
+          _SectionHeader(label: l10n.settingsSectionTts),
+
+          _SpeechRateTile(
+            title: l10n.settingsSpeechRate,
+            slowLabel: l10n.settingsSpeechRateSlow,
+            fastLabel: l10n.settingsSpeechRateFast,
+            resetLabel: l10n.settingsSpeechRateReset,
+            value: speechRate,
+            onChanged: (double v) =>
+                ref.read(speechRateProvider.notifier).set(v),
           ),
 
           const SizedBox(height: 24),
@@ -530,6 +547,66 @@ class _ThemeModeTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A slider row for adjusting TTS speech rate between [kSpeechRateMin] and [kSpeechRateMax].
+class _SpeechRateTile extends StatelessWidget {
+  const _SpeechRateTile({
+    required this.title,
+    required this.slowLabel,
+    required this.fastLabel,
+    required this.resetLabel,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String slowLabel;
+  final String fastLabel;
+  final String resetLabel;
+  final double value;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 4, 0),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.bodyLarge),
+            IconButton(
+              icon: const Icon(Icons.restart_alt),
+              tooltip: resetLabel,
+              onPressed: () => onChanged(kSpeechRateDefault),
+            ),
+          ],
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Row(
+          children: [
+            Text(slowLabel, style: Theme.of(context).textTheme.bodySmall),
+            Expanded(
+              child: Slider(
+                min: kSpeechRateMin,
+                max: kSpeechRateMax,
+                // 9 steps: 0.1, 0.2 … 1.0
+                divisions: 9,
+                value: value,
+                label: value.toStringAsFixed(1),
+                onChanged: onChanged,
+              ),
+            ),
+            Text(fastLabel, style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
+      ),
+    ],
+  );
 }
 
 /// A slider row for adjusting font scale between [kFontScaleMin] and [kFontScaleMax].

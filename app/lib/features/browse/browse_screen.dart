@@ -232,8 +232,9 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     });
 
     ref.listen<AsyncValue<String>>(vocabModeProvider, (prev, next) {
-      if (repo != null)
+      if (repo != null) {
         _resetAndLoad(repo, next.asData?.value == kVocabModeCore);
+      }
     });
 
     // Initial load: when _pageData is empty and a repo is available.

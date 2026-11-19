@@ -238,5 +238,38 @@
   "errorGoBack": "Go back",
   "@errorGoBack": {
     "description": "Button label on the release-mode error widget that pops the navigator."
+  },
+
+  "settingsSectionTts": "Text-to-speech",
+  "@settingsSectionTts": {
+    "description": "Section header for text-to-speech settings."
+  },
+
+  "settingsSpeechRate": "Speech rate",
+  "@settingsSpeechRate": {
+    "description": "Label for the speech rate slider."
+  },
+
+  "settingsSpeechRateSlow": "Slow",
+  "@settingsSpeechRateSlow": {
+    "description": "Slow end label for the speech rate slider."
+  },
+
+  "settingsSpeechRateFast": "Fast",
+  "@settingsSpeechRateFast": {
+    "description": "Fast end label for the speech rate slider."
+  },
+
+  "settingsSpeechRateReset": "Reset speech rate",
+  "@settingsSpeechRateReset": {
+    "description": "Tooltip for the reset button on the speech rate slider."
+  },
+
+  "ttsVoiceNotAvailable": "No voice installed for {langCode}. Install it in Settings > Accessibility > Text-to-speech.",
+  "@ttsVoiceNotAvailable": {
+    "description": "SnackBar message shown when TTS has no voice for the requested language.",
+    "placeholders": {
+      "langCode": { "type": "String" }
+    }
   }
 }

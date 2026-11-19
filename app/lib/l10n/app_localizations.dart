@@ -373,6 +373,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Go back'**
   String get errorGoBack;
+
+  /// Section header for text-to-speech settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Text-to-speech'**
+  String get settingsSectionTts;
+
+  /// Label for the speech rate slider.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech rate'**
+  String get settingsSpeechRate;
+
+  /// Slow end label for the speech rate slider.
+  ///
+  /// In en, this message translates to:
+  /// **'Slow'**
+  String get settingsSpeechRateSlow;
+
+  /// Fast end label for the speech rate slider.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast'**
+  String get settingsSpeechRateFast;
+
+  /// Tooltip for the reset button on the speech rate slider.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset speech rate'**
+  String get settingsSpeechRateReset;
+
+  /// SnackBar message shown when TTS has no voice for the requested language.
+  ///
+  /// In en, this message translates to:
+  /// **'No voice installed for {langCode}. Install it in Settings > Accessibility > Text-to-speech.'**
+  String ttsVoiceNotAvailable(String langCode);
 }
 
 class _AppLocalizationsDelegate

@@ -158,4 +158,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorGoBack => 'Go back';
+
+  @override
+  String get settingsSectionTts => 'Text-to-speech';
+
+  @override
+  String get settingsSpeechRate => 'Speech rate';
+
+  @override
+  String get settingsSpeechRateSlow => 'Slow';
+
+  @override
+  String get settingsSpeechRateFast => 'Fast';
+
+  @override
+  String get settingsSpeechRateReset => 'Reset speech rate';
+
+  @override
+  String ttsVoiceNotAvailable(String langCode) {
+    return 'No voice installed for $langCode. Install it in Settings > Accessibility > Text-to-speech.';
+  }
 }

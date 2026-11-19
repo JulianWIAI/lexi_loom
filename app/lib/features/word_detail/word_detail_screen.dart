@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/word_detail.dart';
 import 'pos_section_widget.dart';
+import 'speaker_button.dart';
 import 'word_detail_args.dart';
 import 'word_detail_providers.dart';
 
@@ -68,7 +69,17 @@ class _WordDetailScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(detail.text)),
+      appBar: AppBar(
+        title: Text(detail.text),
+        // Speaker button for the headword in its dictionary language.
+        actions: [
+          SpeakerButton(
+            text: detail.text,
+            langCode: detail.dictLang,
+            semanticsLabel: 'Speak headword',
+          ),
+        ],
+      ),
       body: detail.posSections.isEmpty
           ? Center(
               child: Text(

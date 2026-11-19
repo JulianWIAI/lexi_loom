@@ -61,6 +61,11 @@ const String kPrefFontScale = 'font_scale';
 /// SharedPreferences key for the theme mode string ('system', 'light', 'dark').
 const String kPrefThemeMode = 'theme_mode';
 
+/// SharedPreferences key for the TTS speech rate (double, 0.0–1.0).
+///
+/// 0.5 is the flutter_tts default normal rate; lower values speak more slowly.
+const String kPrefSpeechRate = 'speech_rate';
+
 // ── Vocabulary modes ──────────────────────────────────────────────────────────
 
 /// Value stored in SharedPreferences when Core 3 000 mode is selected.
@@ -79,3 +84,14 @@ const double kFontScaleMax = 1.6;
 
 /// Default font scale factor (normal / 1× text size).
 const double kFontScaleDefault = 1.0;
+
+// ── Speech-rate bounds ────────────────────────────────────────────────────────
+
+/// Minimum TTS speech rate exposed in Settings (slow).
+const double kSpeechRateMin = 0.1;
+
+/// Maximum TTS speech rate exposed in Settings (fast).
+const double kSpeechRateMax = 1.0;
+
+/// Default TTS speech rate (flutter_tts normal rate).
+const double kSpeechRateDefault = 0.5;

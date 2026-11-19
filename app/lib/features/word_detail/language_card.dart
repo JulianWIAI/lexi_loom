@@ -4,6 +4,7 @@
 /// screen. It shows the translated word(s) with article/gender and an example
 /// sentence when available. If the [SenseGroup.isNoTranslation] flag is set,
 /// the card shows "No direct translation found" per CLAUDE.md §6 rule 10.
+/// Speaker buttons let the user hear the translation and the example sentence.
 ///
 /// Architecture position: features/word_detail layer — rendered by
 /// [PosSectionWidget] for each target language.
@@ -14,6 +15,7 @@ import 'package:flutter/material.dart';
 import '../../data/models/sense_group.dart';
 import '../../data/models/translation.dart';
 import 'example_tile.dart';
+import 'speaker_button.dart';
 
 /// Displays translations and an example sentence for one target language.
 class LanguageCard extends StatelessWidget {
@@ -21,10 +23,13 @@ class LanguageCard extends StatelessWidget {
   ///
   /// [langCode] is the BCP-47 code of the target language.
   /// [senseGroup] is the currently selected sense group.
+  /// [dictLang] is the BCP-47 code of the dictionary language, used for TTS
+  /// on the example sentence which is in the headword's language.
   const LanguageCard({
     super.key,
     required this.langCode,
     required this.senseGroup,
+    required this.dictLang,
   });
 
   /// BCP-47 code of the target language shown in this card (e.g. 'de').
@@ -32,6 +37,11 @@ class LanguageCard extends StatelessWidget {
 
   /// The sense group whose translations and example are shown.
   final SenseGroup senseGroup;
+
+  /// BCP-47 code of the dictionary language (the headword's language).
+  ///
+  /// The example sentence is in this language; passed to [ExampleTile] for TTS.
+  final String dictLang;
 
   @override
   Widget build(BuildContext context) {
@@ -78,7 +88,11 @@ class LanguageCard extends StatelessWidget {
             // the example itself is absent.
             if (senseGroup.example != null) ...[
               const SizedBox(height: 8),
-              ExampleTile(sentence: senseGroup.example!, langCode: langCode),
+              ExampleTile(
+                sentence: senseGroup.example!,
+                langCode: langCode,
+                dictLang: dictLang,
+              ),
             ],
           ],
         ),
@@ -86,7 +100,7 @@ class LanguageCard extends StatelessWidget {
     );
   }
 
-  /// Builds the row of translation words with article and gender.
+  /// Builds the translation text with a speaker button to hear it.
   Widget _buildTranslations(
     BuildContext context,
     List<Translation> translations,
@@ -100,10 +114,26 @@ class LanguageCard extends StatelessWidget {
         })
         .join(', ');
 
-    return Text(
-      display,
-      style: textTheme.titleMedium,
-      semanticsLabel: 'Translation: $display',
+    // Use the first translation's text as the spoken word (without article,
+    // since TTS engines already know the article for most languages).
+    final String spokenText = translations.first.lemmaText;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Text(
+            display,
+            style: textTheme.titleMedium,
+            semanticsLabel: 'Translation: $display',
+          ),
+        ),
+        SpeakerButton(
+          text: spokenText,
+          langCode: langCode,
+          semanticsLabel: 'Speak translation',
+        ),
+      ],
     );
   }
 }

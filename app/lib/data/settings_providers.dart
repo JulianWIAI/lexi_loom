@@ -191,3 +191,27 @@ class ThemeModeNotifier extends AsyncNotifier<ThemeMode> {
 final themeModeProvider = AsyncNotifierProvider<ThemeModeNotifier, ThemeMode>(
   ThemeModeNotifier.new,
 );
+
+// ── Speech rate ───────────────────────────────────────────────────────────────
+
+/// Notifier for the TTS speech rate (0.0–1.0, default 0.5).
+class SpeechRateNotifier extends AsyncNotifier<double> {
+  @override
+  Future<double> build() async {
+    final SettingsService svc = await ref.watch(settingsServiceProvider.future);
+    return svc.getSpeechRate();
+  }
+
+  /// Persists [rate] clamped to [kSpeechRateMin]..[kSpeechRateMax] and rebuilds.
+  Future<void> set(double rate) async {
+    final double clamped = rate.clamp(kSpeechRateMin, kSpeechRateMax);
+    final SettingsService svc = await ref.read(settingsServiceProvider.future);
+    await svc.setSpeechRate(clamped);
+    state = AsyncData(clamped);
+  }
+}
+
+/// Provider for the TTS speech rate.
+final speechRateProvider = AsyncNotifierProvider<SpeechRateNotifier, double>(
+  SpeechRateNotifier.new,
+);
