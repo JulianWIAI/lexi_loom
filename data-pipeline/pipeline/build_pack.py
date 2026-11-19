@@ -781,6 +781,15 @@ def run_build_pack(
         print(f"  First-sense-primary heuristic: {heuristic_primary_total} entries "
               f"total, {len(heuristic_with_trans)} with secondary-sense translations.")
 
+        # --- Step 9: compact the database -----------------------------------
+        # VACUUM reclaims space from deleted rows (concept-less rows, dropped
+        # duplicates) and rewrites the file into a minimal contiguous layout.
+        # Must run after all commits and before close.
+        print("  Compacting database …")
+        pack_conn.execute("VACUUM")
+        size_mb = pack_path.stat().st_size / 1024 / 1024
+        print(f"  Compacted. Final size: {size_mb:.1f} MB")
+
     finally:
         base_conn.close()
         pack_conn.close()
