@@ -4,12 +4,29 @@
 #     "sort"       = text_sort(input, lang)
 # Lines starting with '#' are comments and are skipped by the test loader.
 input,lang,fn,expected
-# --- ß: NFD does not decompose ß, so text_unaccented preserves it ---
-ß,de,unaccented,ß
-Straße,de,unaccented,straße
-# --- ß in sort key: _DE_SORT_EXPAND maps ß → ss ---
+# --- ß: _NONDECOMPOSABLE maps ß → ss in text_unaccented (P1 fix) ---
+ß,de,unaccented,ss
+ẞ,de,unaccented,ss
+Straße,de,unaccented,strasse
+# --- ß in sort key: _DE_SORT_EXPAND maps ß → ss (unchanged) ---
 ß,de,sort,ss
 Straße,de,sort,strasse
+# --- Nordic/French non-decomposable letters ---
+ø,no,unaccented,o
+Ø,no,unaccented,o
+Øre,no,unaccented,ore
+Øre,no,sort,ore
+æ,no,unaccented,ae
+Æ,no,unaccented,ae
+œ,fr,unaccented,oe
+Œ,fr,unaccented,oe
+cœur,fr,unaccented,coeur
+cœur,fr,sort,coeur
+# --- Polish/Croatian non-decomposable letters ---
+ł,pl,unaccented,l
+Ł,pl,unaccented,l
+đ,hr,unaccented,d
+Đ,hr,unaccented,d
 # --- German umlauts: text_unaccented strips to base letter ---
 ä,de,unaccented,a
 ö,de,unaccented,o
