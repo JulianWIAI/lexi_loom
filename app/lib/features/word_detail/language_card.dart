@@ -73,10 +73,12 @@ class LanguageCard extends StatelessWidget {
             else
               _buildTranslations(context, translations),
 
-            // Example sentence (shown for all groups including no-translation).
+            // Example sentence with its translation in this card's language.
+            // ExampleTile looks up translationsByLang[langCode]; hidden when
+            // the example itself is absent.
             if (senseGroup.example != null) ...[
               const SizedBox(height: 8),
-              ExampleTile(sentence: senseGroup.example!),
+              ExampleTile(sentence: senseGroup.example!, langCode: langCode),
             ],
           ],
         ),

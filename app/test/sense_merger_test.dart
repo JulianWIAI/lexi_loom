@@ -180,7 +180,7 @@ void main() {
       };
       const ExampleSentence ex = ExampleSentence(
         text: 'Hello world.',
-        translationText: 'Hallo Welt.',
+        translationsByLang: {'de': 'Hallo Welt.'},
       );
 
       final result = merger.merge(concepts, transls, {1: ex});
@@ -201,7 +201,6 @@ void main() {
       };
       const ExampleSentence ex = ExampleSentence(
         text: 'Example.',
-        translationText: null,
       );
 
       final result = merger.merge(concepts, transls, {1: ex, 2: null});

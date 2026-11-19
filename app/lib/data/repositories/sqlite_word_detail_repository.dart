@@ -148,13 +148,15 @@ class SqliteWordDetailRepository implements WordDetailRepository {
 
     // ── Step 6: fetch best example per lemma row ───────────────────────────
     // "Best" means: has a translation in the dict language, then by example ID.
+    // After selecting the best example, fetch ALL its example_translation rows
+    // so each LanguageCard can show the translation in its own language.
     // The result is keyed by concept_id (or the row's first concept if unset).
     final Map<int, ExampleSentence?> exampleByConceptId = {};
 
     for (final LemmaRow row in lemmaRows) {
       final ResultSet eRows = dictDb.select(
         '''
-        SELECT e.id, e.concept_id, e.text, et.text AS trans_text, et.source_id
+        SELECT e.id, e.concept_id, e.text, et.source_id
         FROM example e
         LEFT JOIN example_translation et
                ON et.example_id = e.id AND et.lang = ?
@@ -168,9 +170,21 @@ class SqliteWordDetailRepository implements WordDetailRepository {
       if (eRows.isEmpty) continue;
 
       final Row er = eRows.first;
+      final int exampleId = er['id'] as int;
+
+      // Fetch all available translations for this example in a single pass.
+      // The map is small (at most one row per language) so no paging needed.
+      final ResultSet transRows = dictDb.select(
+        'SELECT lang, text FROM example_translation WHERE example_id = ?',
+        [exampleId],
+      );
+      final Map<String, String> translsByLang = {
+        for (final r in transRows) r['lang'] as String: r['text'] as String,
+      };
+
       final ExampleSentence sentence = ExampleSentence(
         text: er['text'] as String,
-        translationText: er['trans_text'] as String?,
+        translationsByLang: translsByLang,
         sourceId: er['source_id'] as String?,
       );
 
