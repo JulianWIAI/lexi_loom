@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/pos_section.dart';
 import '../../data/models/sense_group.dart';
+import '../../data/pack_manager_provider.dart';
 import '../../data/settings_providers.dart';
 import 'language_card.dart';
 
@@ -50,10 +51,15 @@ class _PosSectionWidgetState extends ConsumerState<PosSectionWidget> {
     final SenseGroup selected = section.senseGroups[_selectedGroupIndex];
 
     // Read target languages to know which LanguageCards to render.
-    final AsyncValue<List<String>> targetLangsAsync = ref.watch(
-      targetLanguagesProvider,
-    );
-    final List<String> targetLangs = targetLangsAsync.asData?.value ?? const [];
+    final List<String> targetLangs =
+        ref.watch(targetLanguagesProvider).asData?.value ?? const [];
+
+    // Only render cards for target languages whose pack is actually installed.
+    // An uninstalled pack has no rows to query, so showing "No direct
+    // translation found" would be misleading — the pack simply isn't there.
+    final Set<String> installedCodes =
+        ref.watch(packManagerProvider).asData?.value.openPackCodes.toSet() ??
+        const {};
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -135,7 +141,8 @@ class _PosSectionWidgetState extends ConsumerState<PosSectionWidget> {
           // ── Language cards for the selected sense group ───────────────────
           const SizedBox(height: 8),
           for (final String lang in targetLangs)
-            LanguageCard(langCode: lang, senseGroup: selected),
+            if (installedCodes.contains(lang))
+              LanguageCard(langCode: lang, senseGroup: selected),
         ],
       ),
     );
