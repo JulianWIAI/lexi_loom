@@ -1,35 +1,54 @@
 <#
 .SYNOPSIS
-    Pushes real pipeline packs to the debug folder on an Android device.
+    Pushes every *.db in -SourceDir to the app debug folder on an Android device.
 
 .DESCRIPTION
-    Copies base_app.db and pack_en/de/es.db from the pipeline output folder
-    to the app's lexiloom_debug documents subfolder so PackManager picks them
-    up on the next flutter run (debug build only).
+    Copies all *.db files from the pipeline output folder to the app document
+    directory (app_flutter/lexiloom_debug) so PackManager picks them up on the
+    next flutter run (debug build only).
 
-    PackManager refuses to load pack_*.db files without a matching base_app.db
-    to prevent silent data corruption from concept ID mismatches.
+    Push path:
+      1. adb push <file> /data/local/tmp/lexiloom_push/<file>
+      2. run-as <pkg> cp /data/local/tmp/lexiloom_push/<file> app_flutter/lexiloom_debug/<file>
+      3. adb shell rm /data/local/tmp/lexiloom_push/<file>
+
+    After all files are copied, prints a size-comparison table.  Exits with
+    code 1 when any file is missing on the device or has a size mismatch.
+
+    adb resolution order:
+      1. -AdbPath parameter
+      2. $env:ANDROID_HOME\platform-tools\adb.exe
+      3. $env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe
 
 .PARAMETER SourceDir
-    Folder containing base_app.db, pack_en.db, pack_de.db, pack_es.db.
-    Default: ..\data-pipeline\out\app (relative to this script's location).
+    Folder containing the *.db files to push.
+    Default: ..\..\data-pipeline\out\app (relative to this script's location).
+
+.PARAMETER AdbPath
+    Full path to adb.exe.  Overrides auto-detection.
 
 .PARAMETER DeviceId
-    adb device serial (from 'adb devices'). Required only when multiple
+    adb device serial (from 'adb devices').  Required only when multiple
     devices are connected.
 
 .PARAMETER Clear
-    Removes the debug folder so the app reverts to built-in fixture packs.
+    Removes lexiloom_debug on the device so the app reverts to fixture packs.
+
+.PARAMETER WhatIf
+    Prints what would be done without touching the device.
 
 .EXAMPLE
     .\push_debug_packs.ps1
     .\push_debug_packs.ps1 -SourceDir C:\lexiloom-out
     .\push_debug_packs.ps1 -Clear
+    .\push_debug_packs.ps1 -WhatIf
 #>
 param(
     [string]$SourceDir = "",
+    [string]$AdbPath   = "",
     [string]$DeviceId  = "",
-    [switch]$Clear
+    [switch]$Clear,
+    [switch]$WhatIf
 )
 
 Set-StrictMode -Version Latest
@@ -39,108 +58,181 @@ $ErrorActionPreference = "Stop"
 
 # applicationId from app/android/app/build.gradle.kts
 $PackageId = "com.julianwiai.lexiloom"
-# path_provider returns Context.getFilesDir()/app_flutter on Android;
-# under run-as the working root is /data/data/<pkg>/, so the path is files/app_flutter.
-$AppDocsDir = "files/app_flutter"
-$DebugDir   = "$AppDocsDir/lexiloom_debug"
-$TmpDir     = "/data/local/tmp/lexiloom_debug_push"
 
-$ScriptDir  = Split-Path -Parent $MyInvocation.MyCommand.Definition
+# path_provider returns Context.getFilesDir()/app_flutter on Android.
+# Under run-as the working root is /data/data/<pkg>/files/, so the sub-path
+# is just app_flutter (NOT files/app_flutter which would double the prefix).
+$DebugDir  = "app_flutter/lexiloom_debug"
+$TmpDir    = "/data/local/tmp/lexiloom_push"
+
+$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
 if ($SourceDir -eq "") {
     $SourceDir = Join-Path $ScriptDir "..\..\data-pipeline\out\app"
 }
 
-# -- Find adb ------------------------------------------------------------------
+# -- Resolve adb ---------------------------------------------------------------
 
-$AdbPath = Join-Path $env:LOCALAPPDATA "Android\Sdk\platform-tools\adb.exe"
-if (-not (Test-Path $AdbPath)) {
-    Write-Error "adb not found at '$AdbPath'. Install Android SDK platform-tools."
+if ($AdbPath -eq "") {
+    # Try ANDROID_HOME first, then the standard SDK location.
+    $Candidates = @(
+        if ($env:ANDROID_HOME) { Join-Path $env:ANDROID_HOME "platform-tools\adb.exe" },
+        Join-Path $env:LOCALAPPDATA "Android\Sdk\platform-tools\adb.exe"
+    )
+    foreach ($c in $Candidates) {
+        if ($c -and (Test-Path $c)) { $AdbPath = $c; break }
+    }
+}
+if ($AdbPath -eq "" -or -not (Test-Path $AdbPath)) {
+    Write-Error "adb not found. Install Android SDK platform-tools or pass -AdbPath."
     exit 1
 }
+
+Write-Host "adb: $AdbPath"
 
 # -- Device selection ----------------------------------------------------------
 
 $DeviceArgs = if ($DeviceId) { @("-s", $DeviceId) } else { @() }
 
-$adbOutput = & $AdbPath devices
-$connectedDevices = $adbOutput | Where-Object { $_ -match "^\S+\s+device$" }
-if ($null -eq $connectedDevices -or @($connectedDevices).Count -eq 0) {
+$adbOut = & $AdbPath devices
+$connected = @($adbOut | Where-Object { $_ -match "^\S+\s+device$" })
+if ($connected.Count -eq 0) {
     Write-Error "No Android device connected. Enable USB debugging and try again."
     exit 1
 }
-if (-not $DeviceId -and @($connectedDevices).Count -gt 1) {
-    Write-Error "Multiple devices connected. Specify -DeviceId. Devices:`n$($connectedDevices -join "`n")"
+if (-not $DeviceId -and $connected.Count -gt 1) {
+    Write-Error "Multiple devices connected. Pass -DeviceId. Devices:`n$($connected -join "`n")"
     exit 1
 }
 
-# -- Verify debug build installed ----------------------------------------------
+# -- Verify debug build installed on device ------------------------------------
 
-$runAsTest = & $AdbPath @DeviceArgs shell "run-as $PackageId echo ok 2>&1"
-if ($runAsTest -notmatch "ok") {
-    Write-Error @"
-App '$PackageId' is not installed as a debug build on the connected device.
+if (-not $WhatIf) {
+    $runAsTest = & $AdbPath @DeviceArgs shell "run-as $PackageId echo ok 2>&1"
+    if ($runAsTest -notmatch "ok") {
+        Write-Error @"
+App '$PackageId' not installed as a debug build.
 run-as output: $runAsTest
-Install a debug APK first:  flutter run  (or flutter install --debug).
+Install first:  flutter run  (or flutter install --debug)
 "@
-    exit 1
+        exit 1
+    }
 }
 
 # -- Clear mode ----------------------------------------------------------------
 
 if ($Clear) {
-    Write-Host "Removing debug folder '$DebugDir'..."
+    if ($WhatIf) {
+        Write-Host "[WhatIf] Would remove $DebugDir on device."
+        exit 0
+    }
+    Write-Host "Removing $DebugDir ..."
     & $AdbPath @DeviceArgs shell "run-as $PackageId sh -c 'rm -rf $DebugDir'"
     Write-Host "Done. The app will use fixture packs on next launch."
     exit 0
 }
 
-# -- Validate source files -----------------------------------------------------
+# -- Discover source files -----------------------------------------------------
 
-$Files = @("base_app.db", "pack_en.db", "pack_de.db", "pack_es.db")
 try {
     $SourceDir = (Resolve-Path $SourceDir).Path
 } catch {
     Write-Error "Source folder not found: $SourceDir"
     exit 1
 }
-foreach ($f in $Files) {
-    if (-not (Test-Path (Join-Path $SourceDir $f))) {
-        Write-Error "File not found: $(Join-Path $SourceDir $f)"
-        exit 1
-    }
-}
 
-# -- Push to device ------------------------------------------------------------
+$DbFiles = @(Get-ChildItem -Path $SourceDir -Filter "*.db" -File)
+if ($DbFiles.Count -eq 0) {
+    Write-Error "No *.db files found in $SourceDir"
+    exit 1
+}
 
 Write-Host "Source: $SourceDir"
+Write-Host "Files to push: $($DbFiles.Count)"
 Write-Host ""
-Write-Host "Step 1/3 - copying files to device temp folder..."
+
+if ($WhatIf) {
+    Write-Host "[WhatIf] Would push:"
+    foreach ($f in $DbFiles) {
+        $mb = [math]::Round($f.Length / 1MB, 1)
+        Write-Host "  $($f.Name)  ($mb MB)"
+    }
+    Write-Host "[WhatIf] Target: run-as $PackageId -> $DebugDir"
+    exit 0
+}
+
+# -- Step 1: push to device temp folder ----------------------------------------
+
+Write-Host "Step 1/3 - copying to device /tmp ..."
 & $AdbPath @DeviceArgs shell "mkdir -p $TmpDir"
-foreach ($f in $Files) {
-    $sizeMb = [math]::Round((Get-Item (Join-Path $SourceDir $f)).Length / 1MB, 1)
-    Write-Host "  push  $f  ($sizeMb MB)"
-    & $AdbPath @DeviceArgs push (Join-Path $SourceDir $f) "$TmpDir/$f"
+
+foreach ($f in $DbFiles) {
+    $mb = [math]::Round($f.Length / 1MB, 1)
+    Write-Host "  push  $($f.Name)  ($mb MB)"
+    & $AdbPath @DeviceArgs push $f.FullName "$TmpDir/$($f.Name)"
 }
 
+# -- Step 2: install into app documents folder ---------------------------------
+
 Write-Host ""
-Write-Host "Step 2/3 - installing into app documents folder..."
+Write-Host "Step 2/3 - installing into app documents ..."
 & $AdbPath @DeviceArgs shell "run-as $PackageId sh -c 'mkdir -p $DebugDir'"
-foreach ($f in $Files) {
-    & $AdbPath @DeviceArgs shell "run-as $PackageId sh -c 'cp $TmpDir/$f $DebugDir/$f && chmod 644 $DebugDir/$f'"
+
+foreach ($f in $DbFiles) {
+    $name = $f.Name
+    & $AdbPath @DeviceArgs shell "run-as $PackageId sh -c 'cp $TmpDir/$name $DebugDir/$name && chmod 644 $DebugDir/$name'"
+    & $AdbPath @DeviceArgs shell "rm -f $TmpDir/$name"
 }
-& $AdbPath @DeviceArgs shell "rm -rf $TmpDir"
+
+# Clean up tmp dir if empty.
+& $AdbPath @DeviceArgs shell "rmdir $TmpDir 2>/dev/null; true"
+
+# -- Step 3: verify sizes ------------------------------------------------------
 
 Write-Host ""
-Write-Host "Step 3/3 - verifying (sizes in bytes):"
-& $AdbPath @DeviceArgs shell "run-as $PackageId sh -c 'ls -la $DebugDir'"
+Write-Host "Step 3/3 - verifying sizes ..."
+Write-Host ""
+Write-Host ("{0,-30}  {1,10}  {2,10}  {3}" -f "Name", "Source (B)", "Device (B)", "Status")
+Write-Host ("{0,-30}  {1,10}  {2,10}  {3}" -f "----", "----------", "----------", "------")
+
+$anyMismatch = $false
+foreach ($f in $DbFiles) {
+    $name       = $f.Name
+    $sourceSize = $f.Length
+
+    # ls -la output: 'permissions links owner group size date name'
+    $lsLine = & $AdbPath @DeviceArgs shell "run-as $PackageId sh -c 'ls -la $DebugDir/$name 2>/dev/null'"
+    $deviceSize = 0
+    if ($lsLine -match "\s+(\d+)\s+\w{3}\s+\d+\s+\d+:\d+\s+") {
+        $deviceSize = [long]$Matches[1]
+    } elseif ($lsLine -match "\s+(\d+)\s+\d{4}-\d{2}-\d{2}") {
+        $deviceSize = [long]$Matches[1]
+    }
+
+    $status = if ($deviceSize -eq 0) {
+        $anyMismatch = $true
+        "MISSING"
+    } elseif ($deviceSize -eq $sourceSize) {
+        "OK"
+    } else {
+        $anyMismatch = $true
+        "MISMATCH"
+    }
+
+    Write-Host ("{0,-30}  {1,10}  {2,10}  {3}" -f $name, $sourceSize, $deviceSize, $status)
+}
+
+Write-Host ""
+if ($anyMismatch) {
+    Write-Error "One or more files are missing or have a size mismatch. Check adb output above."
+    exit 1
+}
 
 Write-Host @"
-
-Done. Next steps:
+All files verified OK. Next steps:
   flutter run
 Watch logcat for:
-  [LexiLoom] base_app.db (debug): concepts=N, languages=M, X KB
-  [LexiLoom] pack_en.db  (debug): lemmas=N, X KB
+  [LexiLoom] base_app.db  (debug): concepts=N, languages=M, X KB
+  [LexiLoom] pack_en.db   (debug): lemmas=N, X KB
   [LexiLoom] firstPage: N ms  (50 headwords)
   [LexiLoom] search "ba": N ms  (20 headwords)
 
