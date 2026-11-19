@@ -283,6 +283,39 @@ void main() {
       // The 'nl' pack is not installed — no NL card should appear.
       expect(find.text('NL'), findsNothing);
     });
+
+    testWidgets('no card rendered for the dictionary language itself', (
+      tester,
+    ) async {
+      // Target languages include 'en', which is also the dict language.
+      // A card for 'en' must never appear on the word detail screen: showing
+      // "No direct translation found" for the same language is misleading.
+      SharedPreferences.setMockInitialValues({
+        'target_languages': '["en","de","es"]',
+      });
+
+      const WordDetailArgs args = WordDetailArgs(text: 'bank', dictLang: 'en');
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
+          ],
+          child: _at16x(WordDetailScreen(args: args)),
+        ),
+      );
+
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+
+      expect(tester.takeException(), isNull);
+
+      // The 'en' pack is installed, but it is the dict language — no EN card.
+      expect(find.text('EN'), findsNothing);
+
+      // The other target languages (de, es) should still show their cards.
+      expect(find.text('DE'), findsWidgets);
+      expect(find.text('ES'), findsWidgets);
+    });
   });
 
   // ── BrowseScreen scroll-to-bottom ─────────────────────────────────────────────

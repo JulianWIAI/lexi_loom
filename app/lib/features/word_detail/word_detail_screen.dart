@@ -95,7 +95,7 @@ class _WordDetailBody extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (final section in detail.posSections) ...[
-            PosSectionWidget(section: section),
+            PosSectionWidget(section: section, dictLang: detail.dictLang),
             const Divider(),
           ],
         ],

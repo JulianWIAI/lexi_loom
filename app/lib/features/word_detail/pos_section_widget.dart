@@ -23,10 +23,21 @@ import 'language_card.dart';
 /// locally (no need to persist across navigations).
 class PosSectionWidget extends ConsumerStatefulWidget {
   /// Creates a POS section widget.
-  const PosSectionWidget({super.key, required this.section});
+  const PosSectionWidget({
+    super.key,
+    required this.section,
+    required this.dictLang,
+  });
 
   /// The POS section data to display.
   final PosSection section;
+
+  /// BCP-47 code of the dictionary language for this word detail.
+  ///
+  /// Used to suppress the card for the dictionary language itself:
+  /// the user is already looking at a word in that language, so a card
+  /// showing "No direct translation found" for the same language is misleading.
+  final String dictLang;
 
   @override
   ConsumerState<PosSectionWidget> createState() => _PosSectionWidgetState();
@@ -139,9 +150,12 @@ class _PosSectionWidgetState extends ConsumerState<PosSectionWidget> {
           ],
 
           // ── Language cards for the selected sense group ───────────────────
+          // Skip the dict language: showing a card for the language the user
+          // is already looking up would display "No direct translation found"
+          // for the headword's own language, which is misleading.
           const SizedBox(height: 8),
           for (final String lang in targetLangs)
-            if (installedCodes.contains(lang))
+            if (lang != widget.dictLang && installedCodes.contains(lang))
               LanguageCard(langCode: lang, senseGroup: selected),
         ],
       ),
