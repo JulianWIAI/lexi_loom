@@ -148,6 +148,8 @@ Verify and state in the commit summary that: each new class/module has its own f
 
 SQLite throughout. Words in different languages are linked through shared **concepts** (senses), not pairwise, so there are N links per concept instead of N-squared. A polysemous word ("bank") has several concepts, each with its own translations.
 
+**Current schema version: 2.** The app must read `meta.schema_version` before opening any pack and refuse files it does not understand. Full changelog in `docs/SCHEMA_HISTORY.md`.
+
 ### 5.1 `base.db` (always present, shared concept ID space)
 
 ```sql
