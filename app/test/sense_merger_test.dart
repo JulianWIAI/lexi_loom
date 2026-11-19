@@ -199,9 +199,7 @@ void main() {
         1: [_t('de', 'alpha')],
         2: [_t('de', 'beta')],
       };
-      const ExampleSentence ex = ExampleSentence(
-        text: 'Example.',
-      );
+      const ExampleSentence ex = ExampleSentence(text: 'Example.');
 
       final result = merger.merge(concepts, transls, {1: ex, 2: null});
 

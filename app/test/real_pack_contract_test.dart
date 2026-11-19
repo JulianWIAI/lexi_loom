@@ -66,9 +66,7 @@ void main() {
 
   /// Returns the set of index names in [db].
   Set<String> indexes(Database db) {
-    final rows = db.select(
-      "SELECT name FROM sqlite_master WHERE type='index'",
-    );
+    final rows = db.select("SELECT name FROM sqlite_master WHERE type='index'");
     return {for (final r in rows) r['name'] as String};
   }
 
@@ -81,18 +79,30 @@ void main() {
 
     test('has meta table with schema_version and build_date', () {
       expect(tables(db), containsAll(['meta']));
-      final rows = db.select("SELECT value FROM meta WHERE key='schema_version'");
+      final rows = db.select(
+        "SELECT value FROM meta WHERE key='schema_version'",
+      );
       expect(rows, isNotEmpty, reason: 'meta.schema_version must exist');
       final int version = int.parse(rows.first['value'] as String);
-      expect(version, greaterThanOrEqualTo(2),
-          reason: 'schema_version must be >= 2');
+      expect(
+        version,
+        greaterThanOrEqualTo(2),
+        reason: 'schema_version must be >= 2',
+      );
     });
 
     test('has language table with required columns', () {
       expect(tables(db), contains('language'));
       expect(
         columns(db, 'language'),
-        containsAll(['code', 'name_en', 'name_native', 'script', 'tts_locale', 'sort_mode']),
+        containsAll([
+          'code',
+          'name_en',
+          'name_native',
+          'script',
+          'tts_locale',
+          'sort_mode',
+        ]),
       );
     });
 
@@ -105,11 +115,17 @@ void main() {
     });
 
     test('has category and category_name tables', () {
-      expect(tables(db), containsAll(['category', 'category_name', 'concept_category']));
+      expect(
+        tables(db),
+        containsAll(['category', 'category_name', 'concept_category']),
+      );
     });
 
     test('language table has at least 3 languages (en, de, es)', () {
-      final codes = db.select('SELECT code FROM language').map((r) => r['code'] as String).toSet();
+      final codes = db
+          .select('SELECT code FROM language')
+          .map((r) => r['code'] as String)
+          .toSet();
       expect(codes, containsAll(['en', 'de', 'es']));
     });
   });
@@ -132,8 +148,11 @@ void main() {
         };
         expect(metaMap['lang'], lang);
         final int version = int.parse(metaMap['schema_version']!);
-        expect(version, greaterThanOrEqualTo(2),
-            reason: '$filename schema_version must be >= 2');
+        expect(
+          version,
+          greaterThanOrEqualTo(2),
+          reason: '$filename schema_version must be >= 2',
+        );
         expect(metaMap['mode'], isIn(['core', 'full']));
       });
 
@@ -142,10 +161,18 @@ void main() {
         expect(
           columns(db, 'lemma'),
           containsAll([
-            'id', 'text', 'text_sort', 'text_unaccented',
-            'reading', 'romaji', 'ipa',
-            'pos', 'gender', 'article',
-            'freq_rank', 'is_core',
+            'id',
+            'text',
+            'text_sort',
+            'text_unaccented',
+            'reading',
+            'romaji',
+            'ipa',
+            'pos',
+            'gender',
+            'article',
+            'freq_rank',
+            'is_core',
           ]),
         );
       });
@@ -162,7 +189,15 @@ void main() {
         expect(tables(db), contains('example'));
         expect(
           columns(db, 'example'),
-          containsAll(['id', 'lemma_id', 'concept_id', 'text', 'source', 'source_id', 'author']),
+          containsAll([
+            'id',
+            'lemma_id',
+            'concept_id',
+            'text',
+            'source',
+            'source_id',
+            'author',
+          ]),
         );
       });
 
@@ -182,34 +217,52 @@ void main() {
             )
             .map((r) => r['name'] as String)
             .toList();
-        expect(ftsTables, contains('lemma_fts'),
-            reason: '$filename must have lemma_fts FTS5 table');
+        expect(
+          ftsTables,
+          contains('lemma_fts'),
+          reason: '$filename must have lemma_fts FTS5 table',
+        );
       });
 
       test('has performance-critical indexes', () {
         final idx = indexes(db);
-        expect(idx, containsAll(['idx_lemma_sort', 'idx_lemma_concept_c', 'idx_example_lemma']));
+        expect(
+          idx,
+          containsAll([
+            'idx_lemma_sort',
+            'idx_lemma_concept_c',
+            'idx_example_lemma',
+          ]),
+        );
       });
 
       test('contains rows in lemma table', () {
-        final count = db.select('SELECT COUNT(*) AS n FROM lemma').first['n'] as int;
+        final count =
+            db.select('SELECT COUNT(*) AS n FROM lemma').first['n'] as int;
         expect(count, greaterThan(0), reason: '$filename must have lemma rows');
       });
 
       test('no lemma row is missing concept links', () {
         // Every lemma must have at least one lemma_concept entry (per pipeline rules).
-        final orphans = db.select('''
+        final orphans =
+            db.select('''
           SELECT COUNT(*) AS n FROM lemma l
           WHERE NOT EXISTS (
             SELECT 1 FROM lemma_concept lc WHERE lc.lemma_id = l.id
           )
-        ''').first['n'] as int;
+        ''').first['n']
+                as int;
         // Allow up to 5% orphans — a soft warning, not a hard failure, because
         // real data is not perfectly clean yet.
-        final total = db.select('SELECT COUNT(*) AS n FROM lemma').first['n'] as int;
+        final total =
+            db.select('SELECT COUNT(*) AS n FROM lemma').first['n'] as int;
         final double orphanRate = total > 0 ? orphans / total : 0;
-        expect(orphanRate, lessThan(0.05),
-            reason: '$lang has $orphans/$total lemmas without concept links (>5%)');
+        expect(
+          orphanRate,
+          lessThan(0.05),
+          reason:
+              '$lang has $orphans/$total lemmas without concept links (>5%)',
+        );
       });
 
       test('FTS5 search "ba" returns results', () {
@@ -217,7 +270,11 @@ void main() {
         final rows = db.select(
           "SELECT rowid FROM lemma_fts WHERE lemma_fts MATCH 'ba*' LIMIT 5",
         );
-        expect(rows, isNotEmpty, reason: 'FTS5 search for "ba*" should return results in $lang');
+        expect(
+          rows,
+          isNotEmpty,
+          reason: 'FTS5 search for "ba*" should return results in $lang',
+        );
       });
     });
   }
