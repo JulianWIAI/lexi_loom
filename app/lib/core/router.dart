@@ -20,6 +20,8 @@ import 'package:go_router/go_router.dart';
 
 import '../features/browse/browse_screen.dart';
 import '../features/categories/categories_screen.dart';
+import '../features/categories/category_detail_args.dart';
+import '../features/categories/category_detail_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/splash/splash_screen.dart';
 import '../features/word_detail/word_detail_args.dart';
@@ -43,6 +45,9 @@ const String kRouteSettings = 'settings';
 
 /// Route name for the word detail screen.
 const String kRouteWordDetail = 'word-detail';
+
+/// Route name for the category detail screen (headword list for one category).
+const String kRouteCategoryDetail = 'category-detail';
 
 // ── Router instance ────────────────────────────────────────────────────────────
 
@@ -69,6 +74,16 @@ final GoRouter appRouter = GoRouter(
       builder: (BuildContext context, GoRouterState state) {
         final WordDetailArgs args = state.extra! as WordDetailArgs;
         return WordDetailScreen(args: args);
+      },
+    ),
+
+    // Category detail is outside the shell for the same reason as word detail.
+    GoRoute(
+      path: '/category-detail',
+      name: kRouteCategoryDetail,
+      builder: (BuildContext context, GoRouterState state) {
+        final CategoryDetailArgs args = state.extra! as CategoryDetailArgs;
+        return CategoryDetailScreen(args: args);
       },
     ),
 

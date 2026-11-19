@@ -175,6 +175,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSpeechRateReset => 'Reset speech rate';
 
   @override
+  String get categoriesEmptyCategory => 'No words found in this category.';
+
+  @override
   String ttsVoiceNotAvailable(String langCode) {
     return 'No voice installed for $langCode. Install it in Settings > Accessibility > Text-to-speech.';
   }

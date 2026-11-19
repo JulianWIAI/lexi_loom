@@ -265,6 +265,11 @@
     "description": "Tooltip for the reset button on the speech rate slider."
   },
 
+  "categoriesEmptyCategory": "No words found in this category.",
+  "@categoriesEmptyCategory": {
+    "description": "Shown on the category detail screen when no headwords are linked to the category."
+  },
+
   "ttsVoiceNotAvailable": "No voice installed for {langCode}. Install it in Settings > Accessibility > Text-to-speech.",
   "@ttsVoiceNotAvailable": {
     "description": "SnackBar message shown when TTS has no voice for the requested language.",

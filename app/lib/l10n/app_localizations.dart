@@ -404,6 +404,12 @@ abstract class AppLocalizations {
   /// **'Reset speech rate'**
   String get settingsSpeechRateReset;
 
+  /// Shown on the category detail screen when no headwords are linked to the category.
+  ///
+  /// In en, this message translates to:
+  /// **'No words found in this category.'**
+  String get categoriesEmptyCategory;
+
   /// SnackBar message shown when TTS has no voice for the requested language.
   ///
   /// In en, this message translates to:
