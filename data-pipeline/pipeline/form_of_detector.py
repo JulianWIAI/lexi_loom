@@ -1,8 +1,8 @@
 """Form-of entry detector for Wiktextract JSON entries.
 
-A "form-of" entry is one that is primarily a grammatical inflection or variant
-reference rather than a substantive definition.  Such entries must not become
-lemma rows in the dictionary.
+A "form-of" entry is one whose EVERY sense is a grammatical inflection or
+variant reference rather than a substantive definition.  Such entries must not
+become lemma rows in the dictionary.
 
 Architecture position: imported by entry_filter.py and build_pack.py.
 
@@ -14,13 +14,16 @@ Detection uses two complementary strategies per sense:
   2. Gloss-prefix: ALL glosses in the sense start with a known form-of marker
      phrase such as "past tense of" or "plural of".
 
-First-sense-primary heuristic: if the first sense passes either check, the
-whole entry is treated as form-of.  This handles entries like English "was"
-(first sense: form of BE; second sense: colloquial existential-there usage)
-where the secondary sense would otherwise prevent detection.
+All-senses rule: an entry is treated as form-of ONLY when EVERY one of its
+senses passes either check.  If even one sense is substantive the entry is kept
+as a lemma row.  This prevents incorrectly dropping entries like "people"
+(sense[0] = "plural of person", senses[1-6] = substantive definitions) or
+Spanish pronouns that have both a form-of sense and an independent meaning.
 
-If the first sense is substantive the entry is immediately kept, without
-examining remaining senses.
+is_first_sense_primary() is retained for reporting: it identifies entries where
+the old first-sense heuristic would have dropped an entry that the new rule
+correctly keeps (entries with a form-of first sense but at least one substantive
+subsequent sense).
 """
 
 from __future__ import annotations
@@ -57,6 +60,11 @@ _FORM_OF_PREFIXES: tuple[str, ...] = (
     "archaic form of",
     "misspelling of",
     "eye dialect of",
+    "simple subjunctive of",
+    "past subjunctive of",
+    "imperfect of",
+    "conditional of",
+    "imperative of",
 )
 
 
@@ -118,49 +126,44 @@ def _is_sense_form_of(sense: dict) -> tuple[bool, str | None]:
 
 
 def is_form_of(entry: dict) -> tuple[bool, str | None]:
-    """Return (True, target_lemma) if this entry is primarily a form-of reference.
+    """Return (True, target_lemma) if EVERY sense of this entry is a form-of reference.
 
-    Uses a first-sense-primary heuristic: if the first sense is a form-of
-    reference (structural check or gloss-prefix check), the entry is treated as
-    form-of regardless of any subsequent senses.  This handles entries where a
-    minor secondary sense — such as a colloquial usage note or a rare homograph
-    — would otherwise prevent detection.
+    All-senses rule: if even one sense is substantive (not a form-of reference),
+    the entry is treated as a real lemma and kept.  This prevents incorrectly
+    dropping entries like "people" (sense[0] = "plural of person" but senses
+    1-6 are substantive definitions) or Spanish pronouns with mixed senses.
 
-    If the first sense is substantive the entry is immediately kept, without
-    examining remaining senses.  This keeps the common (non-form-of) path O(1).
-
-    A usable target lemma must be found; if neither the first sense nor any
-    subsequent sense yields one, the entry is kept to avoid silently dropping
-    an entry we cannot roll frequency up for.
+    The returned target lemma is taken from the FIRST sense that provides one.
+    If no target lemma can be extracted from any sense, the entry is kept rather
+    than silently dropped without being able to attribute its frequency.
 
     Args:
         entry: Parsed Wiktextract JSON object for a single dictionary entry.
 
     Returns:
-        (True, target_lemma_lower) if the entry is primarily a form-of reference.
-        (False, None) if the first sense is substantive or no target is found.
+        (True, target_lemma_lower) if every sense is a form-of reference and a
+        target could be found.
+        (False, None) if any sense is substantive, or if no target was found.
     """
     senses = entry.get('senses', [])
     if not senses:
         # No senses — treat as substantive to be safe.
         return False, None
 
-    first_is_fo, first_target = _is_sense_form_of(senses[0])
-    if not first_is_fo:
-        return False, None
+    # Check every sense; bail out as soon as a substantive one is found.
+    first_target: str | None = None
+    for sense in senses:
+        is_fo, target = _is_sense_form_of(sense)
+        if not is_fo:
+            # At least one substantive sense — keep the entry as a lemma.
+            return False, None
+        # Capture the target from the first sense that provides one.
+        if first_target is None and target:
+            first_target = target
 
-    # First sense is form-of.  Accept the entry as form-of and find a target.
-    target = first_target
-    if target is None:
-        # Scan remaining senses for a usable target lemma.
-        for sense in senses[1:]:
-            _, t = _is_sense_form_of(sense)
-            if t:
-                target = t
-                break
-
-    if target:
-        return True, target
+    # Every sense is form-of.  Return with the first available target.
+    if first_target:
+        return True, first_target
 
     # Could not extract a target lemma — keep the entry rather than dropping
     # it without being able to attribute its frequency.
@@ -168,25 +171,33 @@ def is_form_of(entry: dict) -> tuple[bool, str | None]:
 
 
 def is_first_sense_primary(entry: dict) -> bool:
-    """Return True if this entry is form-of solely due to the first-sense heuristic.
+    """Return True when the first sense is form-of but a later sense is substantive.
 
-    An entry is 'first-sense-primary' when is_form_of() returns True AND at
-    least one subsequent sense (index 1+) is not a form-of reference.  Used in
-    build_pack to track potential secondary-sense coverage loss for the report
-    written to pack meta.
+    Under the new all-senses rule, is_form_of() returns False for such entries
+    (they are kept as lemmas).  This function identifies entries that the OLD
+    first-sense-primary heuristic would have incorrectly dropped — now used only
+    for reporting and diagnostics, not for filtering decisions.
+
+    An entry matches when:
+    - sense[0] is a form-of reference (structural or gloss-prefix), AND
+    - at least one of sense[1+] is NOT a form-of reference (is substantive).
 
     Args:
         entry: Parsed Wiktextract JSON object.
 
     Returns:
-        True if the entry would NOT have been caught by a strict all-senses
-        rule but IS caught by the first-sense-primary heuristic.
+        True if the entry has a form-of first sense AND at least one substantive
+        subsequent sense (i.e. the old rule would have dropped it but the new
+        all-senses rule correctly keeps it).
     """
     senses = entry.get('senses', [])
     if len(senses) <= 1:
         return False
-    is_fo, _ = is_form_of(entry)
-    if not is_fo:
+    # Check whether the first sense is form-of directly (not via is_form_of,
+    # which now uses the all-senses rule and would return False for these entries).
+    first_is_fo, _ = _is_sense_form_of(senses[0])
+    if not first_is_fo:
         return False
     # True when any subsequent sense is substantive (not a form-of reference).
+    # These are exactly the entries the old rule would have dropped incorrectly.
     return any(not _is_sense_form_of(s)[0] for s in senses[1:])

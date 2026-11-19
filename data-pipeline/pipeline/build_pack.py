@@ -42,6 +42,13 @@ from pipeline.tatoeba_index import TatoebaIndex
 # Number of distinct headwords marked is_core per language.
 CORE_SIZE: int = 3000
 
+# Minimum share of a form-word's count that a parent must demonstrate via its
+# own unambiguous evidence (own raw count + unambiguous form counts) before it
+# receives rollup credit from an ambiguous form-word (one that also has an
+# independent headword).  Set to 10 % — a parent that "owns" less than 10 % of
+# the disputed form's mass is likely not the dominant sense.
+FREQ_ROLLUP_MIN_OWN_SHARE: float = 0.10
+
 # All languages are extracted from the single English Wiktextract dump.
 # English Wiktionary contains headword entries for many languages
 # (e.g. the page "Bank (German)" gives lang_code='de' with IPA and gender).
@@ -261,6 +268,252 @@ def _compute_restricted_headwords(valid_entries: list[tuple[dict, int]]) -> set[
     return {w for w, has_unr in word_has_unrestricted.items() if not has_unr}
 
 
+# Dot-headword whitelist: common abbreviation/title entries that may appear
+# in core despite containing a period.  Add per-language exceptions here.
+_DOT_HEADWORD_WHITELIST: frozenset[str] = frozenset({
+    # English titles and abbreviations.
+    'mr.', 'mrs.', 'ms.', 'dr.', 'no.',
+    # French.
+    'm.',
+    # Spanish/Italian.
+    'sr.', 'sra.', 'dr.', 'dra.', 'sig.', 'dott.',
+})
+
+
+def _compute_dot_exclusions(valid_entries: list[tuple[dict, int]]) -> set[str]:
+    """Return headwords containing '.' that are not on the dot whitelist (Rule R4).
+
+    Title abbreviations (Mr., Mrs., Dr., etc.) are whitelisted.  All other
+    headwords containing a period are excluded from core because they are
+    typically typographic variants, initialisms or noise entries.
+
+    Args:
+        valid_entries: List of (entry_dict, entry_idx) from Pass 2.
+
+    Returns:
+        Lowercased set of headword strings to exclude from core.
+    """
+    excluded: set[str] = set()
+    for entry, _ in valid_entries:
+        w = entry.get('word', '')
+        wl = w.lower()
+        if '.' in wl and wl not in _DOT_HEADWORD_WHITELIST:
+            excluded.add(wl)
+    return excluded
+
+
+# Single-letter core whitelist per language.  Every single-codepoint headword
+# NOT listed here is excluded from core (Rule R5).
+_SINGLE_LETTER_CORE_WHITELIST: dict[str, frozenset[str]] = {
+    'en': frozenset({'a', 'i'}),
+    'es': frozenset({'a', 'e', 'o', 'u', 'y'}),
+    'fr': frozenset({'a', 'à', 'y'}),
+    'it': frozenset({'a', 'e', 'o'}),
+    'nl': frozenset({'u'}),
+    'de': frozenset(),
+}
+
+
+def _compute_single_letter_exclusions(
+    valid_entries: list[tuple[dict, int]],
+    lang_code: str,
+) -> set[str]:
+    """Return single-character headwords not on the per-language whitelist (Rule R5).
+
+    Abbreviation headwords such as 'e', 's', 'N' have no vocabulary learning
+    value and distort core selection.  Legitimate single-letter words (Spanish
+    'y', French 'à') are explicitly whitelisted per language.
+
+    Args:
+        valid_entries: List of (entry_dict, entry_idx) from Pass 2.
+        lang_code:     BCP-47 code of the pack being built.
+
+    Returns:
+        Lowercased set of headword strings to exclude from core.
+    """
+    whitelist = _SINGLE_LETTER_CORE_WHITELIST.get(lang_code, frozenset())
+    excluded: set[str] = set()
+    for entry, _ in valid_entries:
+        w = entry.get('word', '')
+        wl = w.lower()
+        # len() counts Unicode code points; a single accented letter is length 1.
+        if len(wl) == 1 and wl not in whitelist:
+            excluded.add(wl)
+    return excluded
+
+
+def _load_closed_class_forcelist(
+    curation_dir: Path,
+    lang_code: str,
+) -> list[tuple[str, str, str]]:
+    """Load closed-class forcelist entries for *lang_code*.
+
+    The file lives at curation/closed_class_forcelist.txt.  Each non-comment,
+    non-blank line is tab-separated:
+        word<TAB>lang<TAB>pos<TAB>parent_lemma
+
+    Only rows whose lang column matches *lang_code* are returned.
+
+    Args:
+        curation_dir:  Directory containing closed_class_forcelist.txt.
+        lang_code:     BCP-47 code, e.g. 'fr'.
+
+    Returns:
+        List of (word, pos, parent_lemma_lower) tuples.
+    """
+    path = curation_dir / 'closed_class_forcelist.txt'
+    if not path.exists():
+        return []
+    result: list[tuple[str, str, str]] = []
+    for raw_line in path.read_text(encoding='utf-8').splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith('#'):
+            continue
+        parts = [p.strip() for p in line.split('\t')]
+        if len(parts) >= 4 and parts[1] == lang_code:
+            word, _, pos, parent = parts[0], parts[1], parts[2], parts[3]
+            if word and pos and parent:
+                result.append((word, pos, parent.lower()))
+    return result
+
+
+def _insert_forcelist_entries(
+    pack_conn: sqlite3.Connection,
+    raw_freq: dict[str, tuple[int, int]],
+    lang_code: str,
+    curation_dir: Path,
+) -> int:
+    """Insert closed-class forcelist entries that survive no other route.
+
+    These are purely grammatical forms (articles, contracted prepositions,
+    pronouns) that are excluded by the form-of rules but are nonetheless
+    among the most frequent words in the language and must appear in the pack
+    so learners can look them up.
+
+    Each entry receives concept links copied from its parent lemma's best-ranked
+    row, so it appears with meaningful translations in the app.  Entries that
+    already have at least one lemma row in the pack (added by an earlier step)
+    are skipped.
+
+    Args:
+        pack_conn:   Open connection to the pack database (read-write).
+        raw_freq:    {word_lower: (rank, count)} frequency map.
+        lang_code:   BCP-47 code of the pack.
+        curation_dir: Directory containing closed_class_forcelist.txt.
+
+    Returns:
+        Number of new lemma rows inserted.
+    """
+    forcelist = _load_closed_class_forcelist(curation_dir, lang_code)
+    if not forcelist:
+        return 0
+
+    inserted = 0
+    for word, pos, parent_lower in forcelist:
+        # Skip if any lemma row for this word already exists.
+        existing = pack_conn.execute(
+            "SELECT id FROM lemma WHERE lower(text) = lower(?) LIMIT 1",
+            (word,),
+        ).fetchone()
+        if existing:
+            continue
+
+        # Look up parent's concept links (use best-ranked parent row).
+        parent_concepts = pack_conn.execute(
+            """SELECT lc.concept_id, lc.sense_rank
+               FROM lemma_concept lc
+               JOIN lemma l ON l.id = lc.lemma_id
+               WHERE lower(l.text) = lower(?)
+               ORDER BY l.freq_rank ASC NULLS LAST, lc.sense_rank ASC""",
+            (parent_lower,),
+        ).fetchall()
+        if not parent_concepts:
+            # Parent not in pack — skip; we cannot manufacture a translation.
+            continue
+
+        freq_entry = raw_freq.get(word.lower(), (None, 0))
+        freq_rank = freq_entry[0]  # may be None if word absent from freq file
+
+        t_sort = text_sort(word, lang_code)
+        t_unaccented = text_unaccented(word)
+
+        pack_conn.execute(
+            """INSERT INTO lemma
+               (text, text_sort, text_unaccented, reading, romaji,
+                ipa, pos, gender, article, freq_rank, is_core)
+               VALUES (?, ?, ?, NULL, NULL, NULL, ?, NULL, NULL, ?, 0)""",
+            (word, t_sort, t_unaccented, pos, freq_rank),
+        )
+        lemma_id = pack_conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+        pack_conn.executemany(
+            """INSERT OR IGNORE INTO lemma_concept(lemma_id, concept_id, sense_rank)
+               VALUES (?, ?, ?)""",
+            [(lemma_id, cid, sr) for cid, sr in parent_concepts],
+        )
+        inserted += 1
+
+    if inserted:
+        pack_conn.commit()
+    return inserted
+
+
+def _check_top300_coverage(
+    pack_conn: sqlite3.Connection,
+    raw_freq: dict[str, tuple[int, int]],
+    lang_code: str,
+) -> list[str]:
+    """Check that every top-300 raw-frequency string has a headword in the pack.
+
+    For each of the 300 most frequent strings in the raw frequency file, verify
+    that at least one lemma row exists (case-insensitive match on text).  Returns
+    a list of missing strings so the caller can fail the build or warn.
+
+    Args:
+        pack_conn: Open connection to the finished pack database.
+        raw_freq:  {word_lower: (rank, count)} from load_frequency_file.
+        lang_code: BCP-47 code — used only for logging.
+
+    Returns:
+        List of missing word strings (empty if all covered).
+    """
+    # Sort by rank to get the top 300 strings.
+    top300 = sorted(raw_freq.items(), key=lambda kv: kv[1][0])[:300]
+    missing: list[str] = []
+    for word_lower, (rank, _) in top300:
+        exists = pack_conn.execute(
+            "SELECT 1 FROM lemma WHERE lower(text) = lower(?) LIMIT 1",
+            (word_lower,),
+        ).fetchone()
+        if not exists:
+            missing.append(f"rank={rank} {word_lower!r}")
+    return missing
+
+
+def _read_existing_core(pack_path: Path) -> set[str]:
+    """Read the current core headword set from an existing pack, if it exists.
+
+    Used to compare before/after a rebuild and report which headwords entered
+    or left core.
+
+    Args:
+        pack_path: Path to the pack database (may not exist).
+
+    Returns:
+        Set of lowercased headword strings currently marked is_core = 1,
+        or an empty set if the pack does not exist.
+    """
+    if not pack_path.exists():
+        return set()
+    try:
+        con = sqlite3.connect(f"file:{pack_path}?mode=ro", uri=True)
+        rows = con.execute("SELECT lower(text) FROM lemma WHERE is_core = 1").fetchall()
+        con.close()
+        return {r[0] for r in rows}
+    except sqlite3.Error:
+        return set()
+
+
 def _stream_jsonl_gz(path: Path):
     """Yield parsed JSON objects from a gzip-compressed JSONL file.
 
@@ -322,41 +575,72 @@ def _load_pending_links(
 def _recompute_freq_ranks(
     raw_freq: dict[str, tuple[int, int]],
     form_of_map: dict[str, str],
-    lemma_words: set[str] | None = None,
+    lemma_words: set[str],
 ) -> dict[str, int]:
     """Adjust frequency counts for form-of words and return new rank mapping.
 
     For each form-of word found in the frequency list, its count is added to
-    the target lemma's count.  Ranks are then recomputed from the adjusted
-    counts (rank 1 = highest count).
+    the target lemma's count under two conditions:
+
+    Unambiguous forms (the form word has NO independent headword entry):
+        Always credited to the parent. The form word is removed from the
+        ranking so the parent's adjusted count captures the full usage.
+
+    Ambiguous forms (the form word ALSO has an independent headword entry h):
+        h always keeps its full raw count.  The parent p receives the credit
+        only when p's own evidence satisfies:
+            U(p) >= FREQ_ROLLUP_MIN_OWN_SHARE * count(form_word)
+        where U(p) = p's own raw count + counts from p's unambiguous forms.
+        This prevents a rare lemma from inheriting a huge count from a
+        common homograph (e.g. forzare <- forza, sein <- seine).
+
+    When multiple parents claim the same ambiguous form (last-write-wins in
+    form_of_map), the winning parent is subject to the U(p) check; if it
+    fails, no parent receives the credit.
 
     Args:
-        raw_freq:     {word_lower: (rank, count)} from load_frequency_file.
-        form_of_map:  {form_lower: target_lemma_lower} from is_form_of detection.
-        lemma_words:  Set of word strings that have at least one non-form-of entry.
-                      A word in this set keeps its freq_rank even if it also appears
-                      in form_of_map (via a different POS entry).
+        raw_freq:    {word_lower: (rank, count)} from load_frequency_file.
+        form_of_map: {form_lower: target_lemma_lower}.
+        lemma_words: Set of word strings with at least one non-form-of entry.
 
     Returns:
-        {word_lower: adjusted_rank} with ranks starting at 1 for form-of targets.
-        Words not in raw_freq are absent from the returned dict.
+        {word_lower: adjusted_rank}, ranks starting at 1.
     """
-    # Default to empty set so callers that do not pass lemma_words still work.
-    if lemma_words is None:
-        lemma_words = set()
+    # Phase 1: compute U(p) for each target lemma.
+    # U(p) = p's own raw count + counts from p's UNAMBIGUOUS forms
+    # (forms that map to p and have no independent headword).
+    u_counts: dict[str, int] = {}
+    for form_word, target in form_of_map.items():
+        if form_word not in lemma_words:
+            # Unambiguous: no independent headword for this form.
+            cnt = raw_freq.get(form_word, (0, 0))[1]
+            u_counts[target] = u_counts.get(target, 0) + cnt
+    # Add each target's own raw count.
+    for target in set(form_of_map.values()):
+        own = raw_freq.get(target, (0, 0))[1]
+        u_counts[target] = u_counts.get(target, 0) + own
 
-    # Build adjusted count dict starting from the raw counts.
+    # Phase 2: build adjusted count dict.
     adjusted: dict[str, int] = {w: cnt for w, (_, cnt) in raw_freq.items()}
 
-    # Roll up form-of counts into their target lemmas.
-    for form_word, target_lemma in form_of_map.items():
+    for form_word, target in form_of_map.items():
         form_count = raw_freq.get(form_word, (0, 0))[1]
-        if form_count and target_lemma in adjusted:
-            adjusted[target_lemma] += form_count
-        # Only remove words that have no real lemma entry of their own.
-        # Words like 'banco' (also a noun) must keep their freq_rank.
+        if not form_count:
+            continue
+
         if form_word not in lemma_words:
+            # Unambiguous form: credit parent unconditionally.
+            if target in adjusted:
+                adjusted[target] += form_count
+            # Remove the form from ranking; it has no independent entry.
             adjusted.pop(form_word, None)
+        else:
+            # Ambiguous form: apply the U(p) >= threshold * c check.
+            u_p = u_counts.get(target, 0)
+            if u_p >= FREQ_ROLLUP_MIN_OWN_SHARE * form_count:
+                if target in adjusted:
+                    adjusted[target] += form_count
+            # The independent headword (form_word) always keeps its own count.
 
     # Recompute ranks: sort descending by count, assign 1-based ranks.
     sorted_words = sorted(adjusted.items(), key=lambda kv: kv[1], reverse=True)
@@ -412,6 +696,9 @@ def run_build_pack(
 
     out_dir.mkdir(parents=True, exist_ok=True)
     pack_path = out_dir / f'pack_{lang_code}.db'
+
+    # Capture current core set for before/after comparison at build end.
+    old_core = _read_existing_core(pack_path)
 
     if pack_path.exists():
         pack_path.unlink()
@@ -544,14 +831,23 @@ def run_build_pack(
         # restricted register tag.  Uses structured sense tags only.
         restricted_excl = _compute_restricted_headwords(valid_entries)
 
+        # Rule R4: headwords containing '.' not on the title/abbreviation whitelist.
+        dot_excl = _compute_dot_exclusions(valid_entries)
+
+        # Rule R5: single-character headwords not on the per-language whitelist.
+        single_letter_excl = _compute_single_letter_exclusions(valid_entries, lang_code)
+
         # Manual exclusions from curation/core_exclusions.txt.
         curation_dir = raw_dir.parent / 'curation'
         manual_excl = _load_core_exclusions(curation_dir, lang_code)
 
-        core_excluded: set[str] = apostrophe_excl | restricted_excl | manual_excl
+        core_excluded: set[str] = (apostrophe_excl | restricted_excl | manual_excl
+                                   | dot_excl | single_letter_excl)
 
-        print(f"  Core exclusions: {len(apostrophe_excl)} apostrophe (Rule A1), "
-              f"{len(restricted_excl)} restricted-register (Rule A2), "
+        print(f"  Core exclusions: {len(apostrophe_excl)} apostrophe (R-A1), "
+              f"{len(restricted_excl)} restricted (R-A2), "
+              f"{len(dot_excl)} dot (R-R4), "
+              f"{len(single_letter_excl)} single-letter (R-R5), "
               f"{len(manual_excl)} manual — {len(core_excluded)} total.")
 
         # Persist the exclusion set in a temporary table so the core CTE can
@@ -640,6 +936,16 @@ def run_build_pack(
         remaining_lemmas = pack_conn.execute("SELECT COUNT(*) FROM lemma").fetchone()[0]
         print(f"  Dropped {no_concept_count:,} concept-less rows; {remaining_lemmas:,} remain.")
 
+        # --- Step 4c: insert closed-class forcelist entries (Rule R3) --------
+        # These are purely form-of words (articles, contracted preps, pronouns)
+        # that would otherwise be absent from the pack.  Each is given the
+        # concept links of its parent lemma so the app can show translations.
+        print("  Inserting closed-class forcelist entries …")
+        forcelist_count = _insert_forcelist_entries(
+            pack_conn, raw_freq, lang_code, curation_dir,
+        )
+        print(f"  {forcelist_count} forcelist entries inserted.")
+
         # --- Step 5: mark is_core per headword -------------------------------
 
         print(f"  Marking top {CORE_SIZE:,} headwords as core …")
@@ -700,6 +1006,37 @@ def run_build_pack(
         print(f"  Marked {core_hw_count:,} distinct headwords as core ({core_rows:,} total rows).")
         print(f"  Max freq_rank of core headwords: {max_core_rank}.")
         print(f"  bank is_core: {bank_core}.")
+
+        # Report entries entering/leaving core vs. the previous build.
+        if old_core:
+            new_core_rows = pack_conn.execute(
+                "SELECT lower(text) FROM lemma WHERE is_core = 1"
+            ).fetchall()
+            new_core: set[str] = {r[0] for r in new_core_rows}
+            entered = sorted(new_core - old_core)
+            left = sorted(old_core - new_core)
+            print(f"  Core changes vs. previous build: "
+                  f"+{len(entered)} entered, -{len(left)} left.")
+            if entered:
+                sample = ', '.join(entered[:20])
+                print(f"    Entered: {sample}"
+                      + (" ..." if len(entered) > 20 else ""))
+            if left:
+                sample = ', '.join(left[:20])
+                print(f"    Left:    {sample}"
+                      + (" ..." if len(left) > 20 else ""))
+            # Write full diff to out/<lang>_core_diff.txt for the report.
+            diff_path = out_dir / f'{lang_code}_core_diff.txt'
+            with diff_path.open('w', encoding='utf-8') as fh:
+                fh.write(f"# Core diff for {lang_code.upper()} — R5 rebuild\n")
+                fh.write(f"# +{len(entered)} entered, -{len(left)} left\n\n")
+                fh.write("ENTERED CORE:\n")
+                for w in entered:
+                    fh.write(f"  + {w}\n")
+                fh.write("\nLEFT CORE:\n")
+                for w in left:
+                    fh.write(f"  - {w}\n")
+            print(f"  Full diff written to {diff_path.name}")
 
         # --- Step 5 measurement: potential form-lookup table size -------------------
         # Count raw form rows from forms lists of core lemma entries.  This gives the
@@ -799,6 +1136,16 @@ def run_build_pack(
         pack_conn.execute("VACUUM")
         size_mb = pack_path.stat().st_size / 1024 / 1024
         print(f"  Compacted. Final size: {size_mb:.1f} MB")
+
+        # --- Step 10: R3 top-300 safeguard ------------------------------------
+        print("  Checking top-300 raw-frequency coverage …")
+        missing = _check_top300_coverage(pack_conn, raw_freq, lang_code)
+        if missing:
+            print(f"  WARNING: {len(missing)} top-300 string(s) have no headword in pack:")
+            for m in missing[:20]:
+                print(f"    {m}")
+        else:
+            print("  Top-300 coverage: all present.")
 
     finally:
         base_conn.close()
