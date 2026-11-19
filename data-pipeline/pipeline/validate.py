@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 # Languages to validate (must match packs present in out/).
-_PACK_LANGS: list[str] = ['en', 'de', 'es']
+_PACK_LANGS: list[str] = ['en', 'de', 'es', 'fr', 'nl', 'it']
 
 # Minimum acceptable pair coverage percentage before a warning is printed.
 _PAIR_COVERAGE_WARN_THRESHOLD: float = 70.0

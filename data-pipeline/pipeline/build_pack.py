@@ -50,6 +50,9 @@ _DUMP_FILE: dict[str, str] = {
     'en': 'kaikki_en.jsonl.gz',
     'de': 'kaikki_en.jsonl.gz',
     'es': 'kaikki_en.jsonl.gz',
+    'fr': 'kaikki_en.jsonl.gz',
+    'nl': 'kaikki_en.jsonl.gz',
+    'it': 'kaikki_en.jsonl.gz',
 }
 
 # Frequency file for each language (hermitdave/FrequencyWords).
@@ -57,6 +60,9 @@ _FREQ_FILE: dict[str, str] = {
     'en': 'freq_en.txt',
     'de': 'freq_de.txt',
     'es': 'freq_es.txt',
+    'fr': 'freq_fr.txt',
+    'nl': 'freq_nl.txt',
+    'it': 'freq_it.txt',
 }
 
 # Map language code to the article derived from each gender tag.
@@ -67,7 +73,10 @@ _GENDER_TO_ARTICLE: dict[str, dict[str, str]] = {
     'en': {},  # English has no grammatical articles stored per noun
     'fr': {'masculine': 'le', 'feminine': 'la'},
     'nl': {'masculine': 'de', 'feminine': 'de', 'neuter': 'het', 'common': 'de'},
-    'it': {'masculine': 'il', 'feminine': 'la'},
+    # Italian: article choice (il/lo/l'/la/i/gli/le) depends on phonological
+    # context, not gender alone — not derivable from Wiktextract tags.
+    # Store gender only; leave article NULL.  See DECISIONS.md.
+    'it': {},
 }
 
 # Map long gender tag names to single-letter codes stored in lemma.gender.
@@ -714,7 +723,8 @@ def run_build_pack(
             sentences_path = raw_dir / 'tatoeba_sentences.csv'
             links_path = raw_dir / 'tatoeba_links.csv'
             if sentences_path.exists() and links_path.exists():
-                tatoeba.load(sentences_path, links_path, [lang_code, 'en', 'de', 'es'])
+                tatoeba.load(sentences_path, links_path,
+                             [lang_code, 'en', 'de', 'es', 'fr', 'nl', 'it'])
             else:
                 print("  Tatoeba files not found — skipping example sentences.")
                 tatoeba = None

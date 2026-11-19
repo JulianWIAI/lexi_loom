@@ -28,6 +28,9 @@ _NONDECOMPOSABLE: dict[str, str] = {
     # Polish/South-Slavic letters absent from NFD output
     'ł': 'l',  'Ł': 'l',
     'đ': 'd',  'Đ': 'd',
+    # Dutch IJ ligature (U+0132/U+0133): NFD does not split these into I+J.
+    # Rare in Wiktextract but present in some ISO 8859-1 era data.
+    'Ĳ': 'ij', 'ĳ': 'ij',
 }
 
 # Pre-build a translation table (ordinal → str) so it is computed once at
@@ -53,7 +56,8 @@ def text_unaccented(text: str) -> str:
 
     Algorithm:
     0. Substitute characters that NFD cannot decompose (ß→ss, ø→o, æ→ae,
-       œ→oe, ł→l, đ→d, and their uppercase variants) via _NONDECOMPOSABLE_TABLE.
+       œ→oe, ł→l, đ→d, Ĳ/ĳ→ij, and their uppercase variants) via
+       _NONDECOMPOSABLE_TABLE.
     1. NFD-decompose the result so that é becomes e + combining-acute.
     2. Drop every code point whose Unicode category is 'Mn' (Non-spacing Mark),
        which covers all combining diacritics produced by step 1.

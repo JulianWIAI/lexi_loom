@@ -15,6 +15,9 @@ Attribution text in the last column must appear in the app's About/Licenses scre
 | hermitdave/FrequencyWords (EN) | `raw/freq_en.txt` | https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt | 2018 release | CC BY-SA 4.0 | "Word frequency data from hermitdave/FrequencyWords (OpenSubtitles), licensed under CC BY-SA 4.0." |
 | hermitdave/FrequencyWords (DE) | `raw/freq_de.txt` | https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2016/de/de_50k.txt | 2016 release | CC BY-SA 4.0 | (covered by FrequencyWords attribution above) |
 | hermitdave/FrequencyWords (ES) | `raw/freq_es.txt` | https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/es/es_50k.txt | 2018 release | CC BY-SA 4.0 | (covered by FrequencyWords attribution above) |
+| hermitdave/FrequencyWords (FR) | `raw/freq_fr.txt` | https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/fr/fr_50k.txt | 2018 release | CC BY-SA 4.0 | (covered by FrequencyWords attribution above) |
+| hermitdave/FrequencyWords (NL) | `raw/freq_nl.txt` | https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/nl/nl_50k.txt | 2018 release | CC BY-SA 4.0 | (covered by FrequencyWords attribution above) |
+| hermitdave/FrequencyWords (IT) | `raw/freq_it.txt` | https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/it/it_50k.txt | 2018 release | CC BY-SA 4.0 | (covered by FrequencyWords attribution above) |
 
 ---
 
