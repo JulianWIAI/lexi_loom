@@ -500,21 +500,24 @@ class _ThemeModeTile extends StatelessWidget {
                   value: ThemeMode.system,
                   icon: Tooltip(
                     message: systemLabel,
-                    child: const Icon(Icons.brightness_auto),
+                    child: Icon(
+                      Icons.brightness_auto,
+                      semanticLabel: systemLabel,
+                    ),
                   ),
                 ),
                 ButtonSegment<ThemeMode>(
                   value: ThemeMode.light,
                   icon: Tooltip(
                     message: lightLabel,
-                    child: const Icon(Icons.light_mode),
+                    child: Icon(Icons.light_mode, semanticLabel: lightLabel),
                   ),
                 ),
                 ButtonSegment<ThemeMode>(
                   value: ThemeMode.dark,
                   icon: Tooltip(
                     message: darkLabel,
-                    child: const Icon(Icons.dark_mode),
+                    child: Icon(Icons.dark_mode, semanticLabel: darkLabel),
                   ),
                 ),
               ],

@@ -8,7 +8,7 @@
 /// test to fail without any explicit assertion.
 ///
 /// Provider overrides:
-///   - [packManagerProvider] is replaced by [_StubPackManagerNotifier], which
+///   - [packManagerProvider] is replaced by [StubPackManagerNotifier], which
 ///     returns a [PackManager.forTest] backed by in-memory fixture databases.
 ///   - [settingsServiceProvider] is satisfied by the standard
 ///     [SettingsService.create] path using a mock [SharedPreferences] store.
@@ -31,22 +31,7 @@ import 'package:lexi_loom/features/word_detail/word_detail_screen.dart';
 import 'package:lexi_loom/l10n/app_localizations.dart';
 
 import 'fixtures/db_builder.dart';
-
-// ── Test-only stub ────────────────────────────────────────────────────────────
-
-/// Async notifier that returns a pre-built [PackManager] without touching the
-/// file system or asset bundle.  Used as an override for [packManagerProvider].
-///
-/// Must extend [PackManagerNotifier] (not the base [AsyncNotifier]) because
-/// [packManagerProvider.overrideWith] requires the exact declared notifier type.
-class _StubPackManagerNotifier extends PackManagerNotifier {
-  _StubPackManagerNotifier(this._pm);
-
-  final PackManager _pm;
-
-  @override
-  Future<PackManager> build() async => _pm;
-}
+import 'fixtures/stub_pack_manager.dart';
 
 // ── Helper ────────────────────────────────────────────────────────────────────
 
@@ -115,9 +100,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            packManagerProvider.overrideWith(
-              () => _StubPackManagerNotifier(pm),
-            ),
+            packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
           ],
           child: _at16x(const BrowseScreen()),
         ),
@@ -142,9 +125,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            packManagerProvider.overrideWith(
-              () => _StubPackManagerNotifier(pm),
-            ),
+            packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
           ],
           child: _at16x(const BrowseScreen()),
         ),
@@ -172,9 +153,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            packManagerProvider.overrideWith(
-              () => _StubPackManagerNotifier(pm),
-            ),
+            packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
           ],
           child: _at16x(WordDetailScreen(args: args)),
         ),
@@ -201,9 +180,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            packManagerProvider.overrideWith(
-              () => _StubPackManagerNotifier(pm),
-            ),
+            packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
           ],
           child: _at16x(WordDetailScreen(args: args)),
         ),
@@ -221,9 +198,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            packManagerProvider.overrideWith(
-              () => _StubPackManagerNotifier(pm),
-            ),
+            packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
           ],
           child: _at16x(WordDetailScreen(args: args)),
         ),
@@ -256,9 +231,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            packManagerProvider.overrideWith(
-              () => _StubPackManagerNotifier(pm),
-            ),
+            packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
           ],
           child: _at16x(const SettingsScreen()),
         ),
@@ -293,9 +266,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            packManagerProvider.overrideWith(
-              () => _StubPackManagerNotifier(pm),
-            ),
+            packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
           ],
           child: _at16x(WordDetailScreen(args: args)),
         ),
@@ -321,9 +292,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            packManagerProvider.overrideWith(
-              () => _StubPackManagerNotifier(pm),
-            ),
+            packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
           ],
           child: _at16x(const BrowseScreen()),
         ),
