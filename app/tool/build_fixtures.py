@@ -8,11 +8,12 @@ The generated .db files are gitignored (see app/.gitignore); only the .sql
 sources are committed. Run this script once after cloning, and again
 whenever a fixture .sql file changes.
 
-Each output database has its meta.build_date overwritten with today's ISO
-date (YYYY-MM-DD).  PackManager._copyAssetIfNewer compares build_date to
-decide whether the installed copy on-device needs updating; using today's
-date ensures a fresh build_fixtures.py run always produces a file that is
-treated as "newer" than a previous day's install.
+Each output database has its meta.build_date overwritten with the current
+ISO timestamp (YYYY-MM-DDTHH:MM:SS).  PackManager._copyAssetIfNewer compares
+build_date lexicographically to decide whether the installed copy on-device
+needs updating; using a full timestamp ensures that two back-to-back
+build_fixtures.py runs on the same day also sort correctly, and that any
+fresh run produces a file treated as "newer" than a previous install.
 
 Usage (from the repo root):
     python app/tool/build_fixtures.py
@@ -64,12 +65,15 @@ def build_db(sql_path: Path, db_path: Path) -> None:
         # executescript runs the entire file as a series of statements.
         # It implicitly commits any open transaction before executing.
         conn.executescript(sql)
-        # Overwrite build_date with today so PackManager always treats a
-        # freshly built fixture as newer than any previously installed copy.
-        today = datetime.date.today().isoformat()
+        # Overwrite build_date with the current ISO timestamp so PackManager
+        # always treats a freshly built fixture as newer than any previously
+        # installed copy.  Using datetime (not date) gives second-level
+        # precision, so two back-to-back builds on the same day also sort
+        # correctly when compared lexicographically.
+        now = datetime.datetime.now().isoformat(timespec='seconds')
         conn.execute(
             "UPDATE meta SET value = ? WHERE key = 'build_date'",
-            (today,),
+            (now,),
         )
         conn.commit()
     finally:
