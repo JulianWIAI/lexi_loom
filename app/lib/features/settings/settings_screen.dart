@@ -11,6 +11,10 @@
 /// hardcoded in this file. The UI-language selector is restricted to the
 /// locales listed in [_kAvailableUiLocales] (those that have an ARB file).
 ///
+/// Layout rules: every control uses a full-width column layout (title on one
+/// row, control below) so that large font scales and narrow screens never
+/// cause a trailing-widget overflow.
+///
 /// Architecture position: features/settings layer — routed to by core/router.dart.
 library;
 
@@ -54,15 +58,21 @@ class SettingsScreen extends ConsumerWidget {
         ref.watch(themeModeProvider).asData?.value ?? ThemeMode.system;
 
     // Available languages come from the language table in base.db.
+    final AsyncValue<PackManager> pmAsync = ref.watch(packManagerProvider);
     final List<LanguageRow> availableLangs =
-        ref.watch(packManagerProvider).asData?.value.availableLanguages ?? [];
+        pmAsync.asData?.value.availableLanguages ?? [];
+
+    // Codes of language packs that are currently installed (open).
+    // Used to label and restrict the dict-lang picker and target-lang list.
+    final Set<String> installedCodes =
+        pmAsync.asData?.value.openPackCodes.toSet() ?? const {};
 
     // Determine whether anything is still loading.
     final bool loading =
         ref.watch(uiLanguageProvider).isLoading ||
         ref.watch(dictLanguageProvider).isLoading ||
         ref.watch(targetLanguagesProvider).isLoading ||
-        ref.watch(packManagerProvider).isLoading;
+        pmAsync.isLoading;
 
     if (loading) {
       return Scaffold(
@@ -89,7 +99,7 @@ class SettingsScreen extends ConsumerWidget {
                 ref.read(uiLanguageProvider.notifier).set(code),
           ),
 
-          // Dictionary language — from base.db language table.
+          // Dictionary language — only installed packs can be selected.
           _LanguagePickerTile(
             title: l10n.settingsDictionaryLanguage,
             subtitle: l10n.settingsDictionaryLanguageHint,
@@ -97,9 +107,13 @@ class SettingsScreen extends ConsumerWidget {
             options: availableLangs,
             onChanged: (String code) =>
                 ref.read(dictLanguageProvider.notifier).set(code),
+            installedCodes: installedCodes,
+            notInstalledLabel: l10n.settingsPackNotInstalled,
+            disableNotInstalled: true,
           ),
 
           // Target languages — multi-select, at least one required.
+          // Uninstalled packs are still selectable but labelled.
           _TargetLanguagesTile(
             title: l10n.settingsTargetLanguages,
             subtitle: l10n.settingsTargetLanguagesHint,
@@ -108,6 +122,8 @@ class SettingsScreen extends ConsumerWidget {
             options: availableLangs,
             onChanged: (List<String> codes) =>
                 ref.read(targetLanguagesProvider.notifier).set(codes),
+            installedCodes: installedCodes,
+            packNotInstalledLabel: l10n.settingsPackNotInstalledLabel,
           ),
 
           const Divider(),
@@ -143,6 +159,7 @@ class SettingsScreen extends ConsumerWidget {
             title: l10n.settingsFontSize,
             smallLabel: l10n.settingsFontSizeSmall,
             largeLabel: l10n.settingsFontSizeLarge,
+            resetLabel: l10n.settingsFontSizeReset,
             value: fontScale,
             onChanged: (double v) =>
                 ref.read(fontScaleProvider.notifier).set(v),
@@ -174,7 +191,15 @@ class _SectionHeader extends StatelessWidget {
   );
 }
 
-/// A [ListTile] with a trailing dropdown for single-language selection.
+/// A full-width column layout: title (+ optional subtitle) above a dropdown.
+///
+/// Using a column instead of [ListTile.trailing] prevents trailing-widget
+/// overflow at large font scales on narrow screens (e.g. 360 dp wide at 1.6×).
+///
+/// When [installedCodes] is provided, options not in the set display
+/// [notInstalledLabel] as a suffix hint. When [disableNotInstalled] is true,
+/// those options are additionally greyed out and cannot be selected (used for
+/// the dictionary-language picker where browsing requires an installed pack).
 class _LanguagePickerTile extends StatelessWidget {
   const _LanguagePickerTile({
     required this.title,
@@ -182,6 +207,9 @@ class _LanguagePickerTile extends StatelessWidget {
     required this.options,
     required this.onChanged,
     this.subtitle,
+    this.installedCodes,
+    this.notInstalledLabel,
+    this.disableNotInstalled = false,
   });
 
   final String title;
@@ -190,42 +218,102 @@ class _LanguagePickerTile extends StatelessWidget {
   final List<LanguageRow> options;
   final ValueChanged<String> onChanged;
 
+  /// When set, options absent from this set are labelled with [notInstalledLabel].
+  final Set<String>? installedCodes;
+  final String? notInstalledLabel;
+
+  /// When true, options not in [installedCodes] are disabled (not selectable).
+  final bool disableNotInstalled;
+
   @override
   Widget build(BuildContext context) {
     if (options.isEmpty) {
       return ListTile(title: Text(title), enabled: false);
     }
 
-    // Guard against a stored code that is no longer in the available list.
-    final String safeCode =
-        options.any((LanguageRow r) => r.code == selectedCode)
-        ? selectedCode
-        : options.first.code;
+    // Guard: if stored code is restricted (not installed + disableNotInstalled),
+    // fall back to the first installed option so the dropdown has a valid value.
+    final String safeCode = _resolveCode();
 
-    return ListTile(
-      title: Text(title),
-      subtitle: subtitle != null ? Text(subtitle!) : null,
-      trailing: DropdownButton<String>(
-        value: safeCode,
-        underline: const SizedBox.shrink(),
-        items: [
-          for (final LanguageRow lang in options)
-            DropdownMenuItem<String>(
-              value: lang.code,
-              child: Text('${lang.nameNative} (${lang.code})'),
-            ),
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final ColorScheme colors = Theme.of(context).colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: textTheme.bodyLarge),
+          if (subtitle != null) ...[
+            const SizedBox(height: 2),
+            Text(subtitle!, style: textTheme.bodySmall),
+          ],
+          const SizedBox(height: 4),
+          DropdownButton<String>(
+            value: safeCode,
+            isExpanded: true,
+            underline: const SizedBox.shrink(),
+            items: [
+              for (final LanguageRow lang in options)
+                DropdownMenuItem<String>(
+                  value: lang.code,
+                  enabled: _isEnabled(lang.code),
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          '${lang.nameNative} (${lang.code})',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (installedCodes != null &&
+                          !installedCodes!.contains(lang.code)) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          notInstalledLabel ?? '',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+            ],
+            onChanged: (String? code) {
+              if (code != null) onChanged(code);
+            },
+          ),
         ],
-        onChanged: (String? code) {
-          if (code != null) onChanged(code);
-        },
       ),
     );
+  }
+
+  /// Returns true when [code] is selectable (either no restriction, or installed).
+  bool _isEnabled(String code) =>
+      !disableNotInstalled || (installedCodes?.contains(code) ?? true);
+
+  /// Resolves the value shown in the dropdown button.
+  ///
+  /// Falls back to the first enabled option when the stored code is disabled.
+  String _resolveCode() {
+    if (options.any((r) => r.code == selectedCode && _isEnabled(r.code))) {
+      return selectedCode;
+    }
+    // Stored code is disabled (uninstalled) — use first enabled option.
+    return options
+            .where((r) => _isEnabled(r.code))
+            .map((r) => r.code)
+            .firstOrNull ??
+        options.first.code;
   }
 }
 
 /// A column of checkboxes for multi-selecting target languages.
 ///
 /// Deselecting the last language is refused with a [SnackBar].
+/// When [installedCodes] is provided, options absent from the set show
+/// [packNotInstalledLabel] as a subtitle hint but remain selectable.
 class _TargetLanguagesTile extends StatelessWidget {
   const _TargetLanguagesTile({
     required this.title,
@@ -234,6 +322,8 @@ class _TargetLanguagesTile extends StatelessWidget {
     required this.selectedCodes,
     required this.options,
     required this.onChanged,
+    this.installedCodes,
+    this.packNotInstalledLabel,
   });
 
   final String title;
@@ -242,6 +332,10 @@ class _TargetLanguagesTile extends StatelessWidget {
   final List<String> selectedCodes;
   final List<LanguageRow> options;
   final ValueChanged<List<String>> onChanged;
+
+  /// When set, options absent from this set display [packNotInstalledLabel].
+  final Set<String>? installedCodes;
+  final String? packNotInstalledLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -263,6 +357,10 @@ class _TargetLanguagesTile extends StatelessWidget {
         for (final LanguageRow lang in options)
           CheckboxListTile(
             title: Text('${lang.nameNative} (${lang.code})'),
+            subtitle:
+                (installedCodes != null && !installedCodes!.contains(lang.code))
+                ? Text(packNotInstalledLabel ?? '')
+                : null,
             value: selectedCodes.contains(lang.code),
             onChanged: (bool? checked) {
               final List<String> next = List<String>.from(selectedCodes);
@@ -284,7 +382,11 @@ class _TargetLanguagesTile extends StatelessWidget {
   }
 }
 
-/// A segmented button for switching between Core 3 000 and Full vocabulary.
+/// A full-width column: title above a [SegmentedButton] for Core/Full mode.
+///
+/// [SizedBox.expand] is used (rather than [CrossAxisAlignment.stretch]) to give
+/// the [SegmentedButton] a tight horizontal constraint so the segments are
+/// distributed across the full available width instead of their natural size.
 class _VocabModeTile extends StatelessWidget {
   const _VocabModeTile({
     required this.title,
@@ -301,21 +403,49 @@ class _VocabModeTile extends StatelessWidget {
   final ValueChanged<String> onChanged;
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    title: Text(title),
-    trailing: SegmentedButton<String>(
-      segments: [
-        ButtonSegment<String>(value: kVocabModeCore, label: Text(coreLabel)),
-        ButtonSegment<String>(value: kVocabModeFull, label: Text(fullLabel)),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: Theme.of(context).textTheme.bodyLarge),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<String>(
+            segments: [
+              ButtonSegment<String>(
+                value: kVocabModeCore,
+                label: Text(coreLabel),
+              ),
+              ButtonSegment<String>(
+                value: kVocabModeFull,
+                label: Text(fullLabel),
+              ),
+            ],
+            selected: {current},
+            onSelectionChanged: (Set<String> sel) => onChanged(sel.first),
+            showSelectedIcon: false,
+          ),
+        ),
       ],
-      selected: {current},
-      onSelectionChanged: (Set<String> sel) => onChanged(sel.first),
-      showSelectedIcon: false,
     ),
   );
 }
 
-/// A segmented button for switching between System, Light and Dark themes.
+/// A full-width column: title + current-selection label, then icon-only
+/// [SegmentedButton] for theme selection.
+///
+/// Three segments with icons only (no text labels) are used because at 1.6×
+/// font scale on a 360 dp screen, three labelled segments would overflow even
+/// when the button is given the full available width.  The active theme name
+/// is shown as a subtitle next to the section title so the selection remains
+/// readable without the per-segment labels.
+///
+/// [SizedBox.expand] is used (rather than [CrossAxisAlignment.stretch]) to give
+/// the [SegmentedButton] a tight horizontal constraint.  With a loose Column
+/// parent, [CrossAxisAlignment.stretch] adopts the segments' unconstrained
+/// natural width instead of clamping to the viewport.
 class _ThemeModeTile extends StatelessWidget {
   const _ThemeModeTile({
     required this.title,
@@ -333,40 +463,82 @@ class _ThemeModeTile extends StatelessWidget {
   final ThemeMode current;
   final ValueChanged<ThemeMode> onChanged;
 
+  String _currentLabel() => switch (current) {
+    ThemeMode.system => systemLabel,
+    ThemeMode.light => lightLabel,
+    ThemeMode.dark => darkLabel,
+  };
+
   @override
-  Widget build(BuildContext context) => ListTile(
-    title: Text(title),
-    trailing: SegmentedButton<ThemeMode>(
-      segments: [
-        ButtonSegment<ThemeMode>(
-          value: ThemeMode.system,
-          label: Text(systemLabel),
-          icon: const Icon(Icons.brightness_auto),
-        ),
-        ButtonSegment<ThemeMode>(
-          value: ThemeMode.light,
-          label: Text(lightLabel),
-          icon: const Icon(Icons.light_mode),
-        ),
-        ButtonSegment<ThemeMode>(
-          value: ThemeMode.dark,
-          label: Text(darkLabel),
-          icon: const Icon(Icons.dark_mode),
-        ),
-      ],
-      selected: {current},
-      onSelectionChanged: (Set<ThemeMode> sel) => onChanged(sel.first),
-      showSelectedIcon: false,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(title, style: textTheme.bodyLarge),
+              const SizedBox(width: 8),
+              Text(
+                _currentLabel(),
+                style: textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          // SizedBox forces a tight 100%-width constraint so SegmentedButton
+          // lays out within the available space instead of its natural width.
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<ThemeMode>(
+              segments: [
+                ButtonSegment<ThemeMode>(
+                  value: ThemeMode.system,
+                  icon: Tooltip(
+                    message: systemLabel,
+                    child: const Icon(Icons.brightness_auto),
+                  ),
+                ),
+                ButtonSegment<ThemeMode>(
+                  value: ThemeMode.light,
+                  icon: Tooltip(
+                    message: lightLabel,
+                    child: const Icon(Icons.light_mode),
+                  ),
+                ),
+                ButtonSegment<ThemeMode>(
+                  value: ThemeMode.dark,
+                  icon: Tooltip(
+                    message: darkLabel,
+                    child: const Icon(Icons.dark_mode),
+                  ),
+                ),
+              ],
+              selected: {current},
+              onSelectionChanged: (Set<ThemeMode> sel) => onChanged(sel.first),
+              showSelectedIcon: false,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// A slider row for adjusting font scale between [kFontScaleMin] and [kFontScaleMax].
+///
+/// A "Reset to default" button is always visible at the top right so the user
+/// can recover from an over-large scale even if other settings tiles looked odd.
 class _FontScaleTile extends StatelessWidget {
   const _FontScaleTile({
     required this.title,
     required this.smallLabel,
     required this.largeLabel,
+    required this.resetLabel,
     required this.value,
     required this.onChanged,
   });
@@ -374,6 +546,7 @@ class _FontScaleTile extends StatelessWidget {
   final String title;
   final String smallLabel;
   final String largeLabel;
+  final String resetLabel;
   final double value;
   final ValueChanged<double> onChanged;
 
@@ -382,8 +555,21 @@ class _FontScaleTile extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-        child: Text(title, style: Theme.of(context).textTheme.bodyLarge),
+        padding: const EdgeInsets.fromLTRB(16, 8, 4, 0),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.bodyLarge),
+            // IconButton is 48 dp wide — safe at any font scale on a narrow screen.
+            // TextButton with long label would overflow on 360 dp screens at 1.6×.
+            // Always visible so the user can recover from a too-large scale.
+            IconButton(
+              icon: const Icon(Icons.restart_alt),
+              tooltip: resetLabel,
+              onPressed: () => onChanged(kFontScaleDefault),
+            ),
+          ],
+        ),
       ),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8),

@@ -63,7 +63,11 @@ void main() {
         print('[perf] first page: $ms ms  (${result.length} headwords)');
 
         expect(result, hasLength(50));
-        expect(ms, lessThan(100), reason: 'first page took $ms ms, target < 100 ms');
+        expect(
+          ms,
+          lessThan(100),
+          reason: 'first page took $ms ms, target < 100 ms',
+        );
       },
     );
 
@@ -88,7 +92,11 @@ void main() {
         print('[perf] letter jump (→ m): $ms ms  (${result.length} headwords)');
 
         expect(result, isNotEmpty);
-        expect(ms, lessThan(100), reason: 'letter jump took $ms ms, target < 100 ms');
+        expect(
+          ms,
+          lessThan(100),
+          reason: 'letter jump took $ms ms, target < 100 ms',
+        );
       },
     );
 
@@ -109,7 +117,11 @@ void main() {
         print('[perf] search "ba": $ms ms  (${result.length} headwords)');
 
         expect(result, isNotEmpty);
-        expect(ms, lessThan(100), reason: 'search "ba" took $ms ms, target < 100 ms');
+        expect(
+          ms,
+          lessThan(100),
+          reason: 'search "ba" took $ms ms, target < 100 ms',
+        );
       },
     );
   });

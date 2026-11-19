@@ -337,6 +337,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dictionary language'**
   String get browseSelectDictLang;
+
+  /// Suffix shown in the dictionary-language dropdown next to a language whose pack is not installed.
+  ///
+  /// In en, this message translates to:
+  /// **'(not installed)'**
+  String get settingsPackNotInstalled;
+
+  /// Subtitle hint shown next to a target language whose pack is not installed.
+  ///
+  /// In en, this message translates to:
+  /// **'(pack not installed)'**
+  String get settingsPackNotInstalledLabel;
+
+  /// Button label that resets the font size to the default value.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to default'**
+  String get settingsFontSizeReset;
+
+  /// Button label on the release-mode error widget that pops the navigator.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back'**
+  String get errorGoBack;
 }
 
 class _AppLocalizationsDelegate

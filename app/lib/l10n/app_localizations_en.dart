@@ -138,4 +138,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get browseSelectDictLang => 'Dictionary language';
+
+  @override
+  String get settingsPackNotInstalled => '(not installed)';
+
+  @override
+  String get settingsPackNotInstalledLabel => '(pack not installed)';
+
+  @override
+  String get settingsFontSizeReset => 'Reset to default';
+
+  @override
+  String get errorGoBack => 'Go back';
 }

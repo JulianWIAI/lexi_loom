@@ -169,10 +169,6 @@ class PackManager {
     final Database baseDb = sqlite3.open(basePath, mode: OpenMode.readOnly);
     _validateSchema(baseDb, kBaseDbFile);
 
-    // Temporary FTS5 availability check — prints to `flutter run` console so
-    // the result can be verified on Android.  Remove when confirmed on device.
-    _logFts5Availability(baseDb);
-
     final List<LanguageRow> langs = _readLanguages(baseDb);
 
     // Open each pack whose file exists in the documents directory.
@@ -301,21 +297,6 @@ class PackManager {
     }
   }
 
-  /// Logs FTS5 availability to the console for device verification.
-  ///
-  /// Temporary helper called once during [open]. Prints sqlite3 version and
-  /// whether ENABLE_FTS5 appears in PRAGMA compile_options.
-  /// Remove after FTS5 is confirmed on the Android target device.
-  static void _logFts5Availability(Database db) {
-    final String ver = sqlite3.version.libVersion;
-    final ResultSet opts = db.select('PRAGMA compile_options');
-    final bool hasFts5 = opts.any(
-      (r) => (r['compile_options'] as String).contains('ENABLE_FTS5'),
-    );
-    // ignore: avoid_print
-    print('[LexiLoom] sqlite3 $ver — FTS5 available: $hasFts5');
-  }
-
   /// Scans [debugDir] for `pack_<lang>.db` files and opens them into [packs].
   ///
   /// A file found here overrides the asset pack for the same language code (the
@@ -324,10 +305,7 @@ class PackManager {
   /// skipped with a console message.
   ///
   /// Only called when [kDebugMode] is true — never runs in release builds.
-  static void _loadDebugPacks(
-    String debugDir,
-    Map<String, Database> packs,
-  ) {
+  static void _loadDebugPacks(String debugDir, Map<String, Database> packs) {
     // Print the path so developers know where to push packs via adb.
     debugPrint('[LexiLoom] debug pack dir: $debugDir');
 
@@ -351,10 +329,7 @@ class PackManager {
 
       final String langCode = match.group(1)!;
       try {
-        final Database db = sqlite3.open(
-          entity.path,
-          mode: OpenMode.readOnly,
-        );
+        final Database db = sqlite3.open(entity.path, mode: OpenMode.readOnly);
         _validateSchema(db, name);
         // Close the asset pack for this language if already open.
         packs[langCode]?.close();

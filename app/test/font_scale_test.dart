@@ -25,6 +25,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:lexi_loom/data/pack_manager.dart';
 import 'package:lexi_loom/data/pack_manager_provider.dart';
 import 'package:lexi_loom/features/browse/browse_screen.dart';
+import 'package:lexi_loom/features/settings/settings_screen.dart';
 import 'package:lexi_loom/features/word_detail/word_detail_args.dart';
 import 'package:lexi_loom/features/word_detail/word_detail_screen.dart';
 import 'package:lexi_loom/l10n/app_localizations.dart';
@@ -51,15 +52,21 @@ class _StubPackManagerNotifier extends PackManagerNotifier {
 
 /// Wraps [child] in a [MaterialApp] with English localizations and a 1.6×
 /// [TextScaler] applied via [MediaQuery].
+///
+/// Uses [Builder] so the [MediaQuery] override starts from the real view size
+/// provided by [MaterialApp], rather than [const MediaQueryData()] which has
+/// [Size.zero].  Widgets that read [MediaQuery.sizeOf] therefore see the
+/// correct logical-pixel dimensions of the test view.
 Widget _at16x(Widget child) {
   return MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
-    home: MediaQuery(
-      data: const MediaQueryData().copyWith(
-        textScaler: TextScaler.linear(1.6),
+    home: Builder(
+      builder: (context) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(1.6)),
+        child: child,
       ),
-      child: child,
     ),
   );
 }
@@ -206,6 +213,129 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('quaint'), findsWidgets);
+    });
+
+    testWidgets('scrolls to bottom without overflow', (tester) async {
+      const WordDetailArgs args = WordDetailArgs(text: 'bank', dictLang: 'en');
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            packManagerProvider.overrideWith(
+              () => _StubPackManagerNotifier(pm),
+            ),
+          ],
+          child: _at16x(WordDetailScreen(args: args)),
+        ),
+      );
+
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+
+      // The first SingleChildScrollView is the main body scroll; the second is
+      // the sense-chip bar which only scrolls horizontally.
+      await tester.drag(
+        find.byType(SingleChildScrollView).first,
+        const Offset(0, -5000),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  // ── SettingsScreen ────────────────────────────────────────────────────────────
+
+  group('SettingsScreen at 1.6× font scale on 360×640 screen', () {
+    testWidgets('scrolls to bottom without overflow', (tester) async {
+      // Simulate a narrow phone (360 dp logical pixels wide).
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            packManagerProvider.overrideWith(
+              () => _StubPackManagerNotifier(pm),
+            ),
+          ],
+          child: _at16x(const SettingsScreen()),
+        ),
+      );
+
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+
+      // Drag the settings list all the way to the bottom so every tile is laid out.
+      await tester.drag(find.byType(ListView).first, const Offset(0, -5000));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+
+      // The font-size slider must be reachable after the scroll.
+      expect(find.byType(Slider), findsOneWidget);
+    });
+  });
+
+  // ── WordDetailScreen uninstalled pack filter ──────────────────────────────────
+
+  group('WordDetailScreen uninstalled pack filter', () {
+    testWidgets('no card rendered for uninstalled nl pack', (tester) async {
+      // Override prefs so target languages include 'nl', which has no open pack.
+      // SharedPreferences.setMockInitialValues replaces the in-memory store and
+      // must be called before the ProviderScope is pumped.
+      SharedPreferences.setMockInitialValues({
+        'target_languages': '["de","es","nl"]',
+      });
+
+      const WordDetailArgs args = WordDetailArgs(text: 'bank', dictLang: 'en');
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            packManagerProvider.overrideWith(
+              () => _StubPackManagerNotifier(pm),
+            ),
+          ],
+          child: _at16x(WordDetailScreen(args: args)),
+        ),
+      );
+
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+
+      expect(tester.takeException(), isNull);
+
+      // Installed packs (de, es) must each show their language label card.
+      expect(find.text('DE'), findsWidgets);
+      expect(find.text('ES'), findsWidgets);
+
+      // The 'nl' pack is not installed — no NL card should appear.
+      expect(find.text('NL'), findsNothing);
+    });
+  });
+
+  // ── BrowseScreen scroll-to-bottom ─────────────────────────────────────────────
+
+  group('BrowseScreen scroll-to-bottom at 1.6× font scale', () {
+    testWidgets('scrolls to bottom without overflow', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            packManagerProvider.overrideWith(
+              () => _StubPackManagerNotifier(pm),
+            ),
+          ],
+          child: _at16x(const BrowseScreen()),
+        ),
+      );
+
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+
+      // Drag the headword list to the bottom.
+      await tester.drag(find.byType(ListView).first, const Offset(0, -5000));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
     });
   });
 }

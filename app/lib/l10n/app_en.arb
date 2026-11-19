@@ -205,5 +205,25 @@
   "browseSelectDictLang": "Dictionary language",
   "@browseSelectDictLang": {
     "description": "Label on the dict-lang selector button in the Browse app bar."
+  },
+
+  "settingsPackNotInstalled": "(not installed)",
+  "@settingsPackNotInstalled": {
+    "description": "Suffix shown in the dictionary-language dropdown next to a language whose pack is not installed."
+  },
+
+  "settingsPackNotInstalledLabel": "(pack not installed)",
+  "@settingsPackNotInstalledLabel": {
+    "description": "Subtitle hint shown next to a target language whose pack is not installed."
+  },
+
+  "settingsFontSizeReset": "Reset to default",
+  "@settingsFontSizeReset": {
+    "description": "Button label that resets the font size to the default value."
+  },
+
+  "errorGoBack": "Go back",
+  "@errorGoBack": {
+    "description": "Button label on the release-mode error widget that pops the navigator."
   }
 }
