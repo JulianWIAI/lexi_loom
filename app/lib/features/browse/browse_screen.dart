@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/constants.dart';
 import '../../core/router.dart';
 import '../../data/lemma_repository_provider.dart';
 import '../../data/models/headword.dart';
@@ -200,12 +201,39 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
 
     final LemmaRepository? repo = ref.watch(lemmaRepositoryProvider(dictLang));
 
-    // Reload data when the repo (lang/pack) or coreOnly changes.
-    ref.listen(lemmaRepositoryProvider(dictLang), (prev, next) {
-      if (next != null) _resetAndLoad(next, coreOnly);
+    // Reload when the dictionary language changes.
+    // dictLanguageProvider fires immediately on change, so we can read the new
+    // repo synchronously (it is already cached when the user taps a language).
+    // The lemmaRepository listener below is a fallback for the first-load case
+    // and for the rare case where the new lang's pack loads asynchronously.
+    ref.listen<AsyncValue<String>>(dictLanguageProvider, (prev, next) {
+      final String newLang = next.asData?.value ?? 'en';
+      if (prev?.asData?.value == newLang) return; // unchanged
+      final LemmaRepository? newRepo = ref.read(
+        lemmaRepositoryProvider(newLang),
+      );
+      if (newRepo != null) {
+        _resetAndLoad(
+          newRepo,
+          ref.read(vocabModeProvider).asData?.value == kVocabModeCore,
+        );
+      }
+      // If newRepo is null the pack is still loading; the listener below fires
+      // once it becomes available.
     });
-    ref.listen(vocabModeProvider, (prev, next) {
-      if (repo != null) _resetAndLoad(repo, next.asData?.value == 'core');
+
+    // Fallback: fires when the current lang's pack finishes loading (prev==null
+    // means first availability).  Also covers the initial empty-page load.
+    ref.listen<LemmaRepository?>(lemmaRepositoryProvider(dictLang), (
+      prev,
+      next,
+    ) {
+      if (next != null && prev == null) _resetAndLoad(next, coreOnly);
+    });
+
+    ref.listen<AsyncValue<String>>(vocabModeProvider, (prev, next) {
+      if (repo != null)
+        _resetAndLoad(repo, next.asData?.value == kVocabModeCore);
     });
 
     // Initial load: when _pageData is empty and a repo is available.
@@ -363,7 +391,9 @@ class _PagedList extends StatelessWidget {
         final Headword hw = pageData[index];
         return HeadwordTile(
           headword: hw,
-          onTap: () => context.goNamed(
+          // push (not go) so the browse screen stays in the navigator stack,
+          // the AppBar back arrow appears, and state (scroll, search) is kept.
+          onTap: () => context.pushNamed(
             kRouteWordDetail,
             extra: WordDetailArgs(text: hw.text, dictLang: dictLang),
           ),
@@ -421,7 +451,7 @@ class _SearchResultsList extends StatelessWidget {
             final Headword hw = results[i];
             return HeadwordTile(
               headword: hw,
-              onTap: () => context.goNamed(
+              onTap: () => context.pushNamed(
                 kRouteWordDetail,
                 extra: WordDetailArgs(text: hw.text, dictLang: dictLang),
               ),
