@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Pushes real pipeline packs to the debug folder on an Android device.
 
