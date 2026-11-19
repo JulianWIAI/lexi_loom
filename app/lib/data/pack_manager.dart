@@ -204,8 +204,9 @@ class PackManager {
     final String basePath = p.join(docsDir, kBaseDbFile);
     final Database baseDb = sqlite3.open(basePath, mode: OpenMode.readOnly);
     _validateSchema(baseDb, kBaseDbFile);
-    if (kDebugMode)
+    if (kDebugMode) {
       _logPackInfo(baseDb, kBaseDbFile, source: 'asset', filePath: basePath);
+    }
 
     final List<LanguageRow> langs = _readLanguages(baseDb);
 
@@ -221,8 +222,9 @@ class PackManager {
         // PackSchemaException propagates to the caller (splash screen).
         _validateSchema(db, packFile);
         packs[lang.code] = db;
-        if (kDebugMode)
+        if (kDebugMode) {
           _logPackInfo(db, packFile, source: 'asset', filePath: packPath);
+        }
       } on SqliteException {
         // Pack file corrupt or unreadable — skip; the app shows
         // "no direct translation found" for missing packs (CLAUDE.md §6 rule 10).
