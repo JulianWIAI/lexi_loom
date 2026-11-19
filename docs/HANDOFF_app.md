@@ -57,7 +57,72 @@
   instead of expanding (ä→ae); `text_sort` unchanged (still expands for German)
 - `PackManager.forTest` constructor added for unit tests
 
-### Session 2026-11-19 — schema migration, bug fixes, example translations (Tasks A–D)
+### Session 2 (2026-11-19, continued) — navigation bugs, push script, TTS, Categories
+
+**Real-pack status (Round 4 data, schema 2):**
+Confirmed working on Android. Push the packs with the fixed script:
+```powershell
+.\app\tool\push_debug_packs.ps1          # pushes ALL *.db, any lang
+.\app\tool\push_debug_packs.ps1 -WhatIf  # dry-run, no device touch
+.\app\tool\push_debug_packs.ps1 -Clear   # revert to fixture packs
+```
+Expected console output after `flutter run`:
+```
+[LexiLoom] base_app.db  (debug): concepts=N, languages=M, X KB
+[LexiLoom] pack_en.db   (debug): lemmas=N, X KB
+...
+[LexiLoom] firstPage: N ms  (50 headwords)
+[LexiLoom] search "ba": N ms  (20 headwords)
+```
+
+**A1 — back button (fixed, committed):**
+Root cause: `context.goNamed()` replaced the navigation stack; the word detail
+screen had an AppBar but `Navigator.canPop()` was false → no back arrow.
+Fix: `context.pushNamed()` in both `_PagedList` and `_SearchResultsList`.
+Scroll position and search text are preserved on return (widget state stays alive).
+
+**A2 — dict-lang reactivity (fixed, committed):**
+Root cause: `ref.listen(lemmaRepositoryProvider(dictLang), ...)` only fires on
+VALUE CHANGE.  When the user switches back to a previously visited language, the
+new repo is already cached as non-null → listener does not fire → list stale.
+Fix: added `ref.listen(dictLanguageProvider, ...)` as the primary trigger;
+the lemmaRepository listener is kept as fallback for async pack loading.
+
+**B — push script (fixed, committed):**
+- Pushes ALL `*.db` in -SourceDir (fr/it/nl now included)
+- Path corrected: `app_flutter/lexiloom_debug` (run-as CWD is `files/`, not `data/`)
+- adb resolved via -AdbPath, ANDROID_HOME, or LOCALAPPDATA fallback
+- Size-comparison table printed; exits 1 on MISSING or MISMATCH
+- `-WhatIf` dry-run mode added
+
+**Category data (from real base_app.db — Round 4):**
+15 categories, 24 485 of 209 100 concepts linked (~12 %).
+English headword counts (core / full):
+
+| Category | Core | Full |
+|---|---|---|
+| Food & Drink | 70 | 353 |
+| Family | 0 | 0 |
+| Body | 43 | 1273 |
+| Travel & Transport | 369 | 1770 |
+| Time & Calendar | 6 | 16 |
+| Numbers & Math | 660 | 4248 |
+| Colors | 1 | 2 |
+| Animals | 43 | 669 |
+| Home & Furniture | 54 | 471 |
+| Work & Business | 689 | 3888 |
+| Health & Medicine | 270 | 5123 |
+| Nature & Weather | 129 | 2084 |
+| Clothing & Fashion | 32 | 111 |
+| Emotions & Mind | 23 | 419 |
+| Language & Grammar | 168 | 1664 |
+
+Family (0 concepts) will show an empty word list — not hidden, just empty.
+Colors and Time are sparse but valid.  Categories screen hides the count.
+
+---
+
+### Session 2026-11-19 (earlier) — schema migration, bug fixes, example translations (Tasks A–D)
 
 All 175 tests pass, `flutter analyze` clean.
 
