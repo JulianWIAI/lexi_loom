@@ -57,6 +57,19 @@
     "description": "Button label that retries pack initialisation after an error."
   },
 
+  "splashErrorDebugMixedPacksTitle": "Debug pack mismatch",
+  "@splashErrorDebugMixedPacksTitle": {
+    "description": "Splash error title when debug folder has packs but no base_app.db."
+  },
+
+  "splashErrorDebugMixedPacksBody": "{details}",
+  "@splashErrorDebugMixedPacksBody": {
+    "description": "Detail body for the debug pack mismatch error. Shows the technical reason from DebugMixedPacksException.",
+    "placeholders": {
+      "details": { "type": "String" }
+    }
+  },
+
   "settingsTitle": "Settings",
   "@settingsTitle": {
     "description": "AppBar title for the Settings screen."

@@ -47,6 +47,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get splashRetry => 'Retry';
 
   @override
+  String get splashErrorDebugMixedPacksTitle => 'Debug pack mismatch';
+
+  @override
+  String splashErrorDebugMixedPacksBody(String details) {
+    return '$details';
+  }
+
+  @override
   String get settingsTitle => 'Settings';
 
   @override

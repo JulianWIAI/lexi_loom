@@ -14,15 +14,49 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'pack_manager.dart';
 
+/// Notifier that holds the current loading-step message emitted by
+/// [PackManager.open].
+///
+/// Written by [PackManagerNotifier] via the [onProgress] callback and read by
+/// [SplashScreen] to show a human-readable status line during potentially slow
+/// first-launch asset-copy operations (e.g. 60–70 MB packs).
+class _LoadProgressNotifier extends Notifier<String> {
+  @override
+  String build() => '';
+
+  /// Updates the displayed step message.
+  void setStep(String step) => state = step;
+
+  /// Resets the step message to empty when a reload starts.
+  void reset() => state = '';
+}
+
+/// Provider for the current pack-load progress step.
+///
+/// Watched by [SplashScreen] to display a live status line while packs are
+/// being copied or opened.  Resets to an empty string at the start of each
+/// [PackManagerNotifier.reload].
+final packLoadProgressProvider =
+    NotifierProvider<_LoadProgressNotifier, String>(_LoadProgressNotifier.new);
+
 /// Notifier that opens the [PackManager] once and holds it alive.
 class PackManagerNotifier extends AsyncNotifier<PackManager> {
   @override
-  Future<PackManager> build() => PackManager.open();
+  Future<PackManager> build() => PackManager.open(
+    onProgress: (step) =>
+        ref.read(packLoadProgressProvider.notifier).setStep(step),
+  );
 
   /// Re-runs [PackManager.open] — called by the splash retry button.
   Future<void> reload() async {
+    ref.read(packLoadProgressProvider.notifier).reset();
     state = const AsyncLoading();
-    state = await AsyncValue.guard(PackManager.open);
+    state = await AsyncValue.guard(
+      () => PackManager.open(
+        onProgress: (step) =>
+            ref.read(packLoadProgressProvider.notifier).setStep(step),
+      ),
+    );
   }
 }
 

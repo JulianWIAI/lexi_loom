@@ -158,6 +158,18 @@ abstract class AppLocalizations {
   /// **'Retry'**
   String get splashRetry;
 
+  /// Splash error title when debug folder has packs but no base_app.db.
+  ///
+  /// In en, this message translates to:
+  /// **'Debug pack mismatch'**
+  String get splashErrorDebugMixedPacksTitle;
+
+  /// Detail body for the debug pack mismatch error. Shows the technical reason from DebugMixedPacksException.
+  ///
+  /// In en, this message translates to:
+  /// **'{details}'**
+  String splashErrorDebugMixedPacksBody(String details);
+
   /// AppBar title for the Settings screen.
   ///
   /// In en, this message translates to:

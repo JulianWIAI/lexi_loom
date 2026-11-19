@@ -41,6 +41,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
     final AsyncValue<PackManager> packState = ref.watch(packManagerProvider);
+    // Watch the live progress step emitted by PackManager.open so the splash
+    // shows a human-readable status line during asset copies.
+    final String step = ref.watch(packLoadProgressProvider);
 
     // Navigate to Browse as soon as packs are ready, but only once.
     packState.whenData((_) {
@@ -57,8 +60,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
       body: SafeArea(
         child: Center(
           child: packState.when(
-            loading: () => _LoadingView(l10n: l10n),
-            data: (_) => _LoadingView(l10n: l10n),
+            loading: () => _LoadingView(l10n: l10n, step: step),
+            data: (_) => _LoadingView(l10n: l10n, step: step),
             error: (Object err, _) => _ErrorView(
               l10n: l10n,
               error: err,
@@ -78,9 +81,15 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
 
 /// View shown while the packs are loading.
 class _LoadingView extends StatelessWidget {
-  const _LoadingView({required this.l10n});
+  const _LoadingView({required this.l10n, required this.step});
 
   final AppLocalizations l10n;
+
+  /// Current loading step emitted by [PackManager.open], or empty string.
+  ///
+  /// When non-empty, displayed instead of the generic [AppLocalizations.splashLoading]
+  /// string so the user sees which file is being copied or opened.
+  final String step;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -98,7 +107,8 @@ class _LoadingView extends StatelessWidget {
       const SizedBox(height: 32),
       const CircularProgressIndicator(),
       const SizedBox(height: 16),
-      Text(l10n.splashLoading),
+      // Show the specific step when available, otherwise the generic message.
+      Text(step.isNotEmpty ? step : l10n.splashLoading),
     ],
   );
 }
@@ -121,7 +131,11 @@ class _ErrorView extends StatelessWidget {
     final String title;
     final String body;
 
-    if (error is PackSchemaException) {
+    if (error is DebugMixedPacksException) {
+      final DebugMixedPacksException e = error as DebugMixedPacksException;
+      title = l10n.splashErrorDebugMixedPacksTitle;
+      body = l10n.splashErrorDebugMixedPacksBody(e.message);
+    } else if (error is PackSchemaException) {
       final PackSchemaException e = error as PackSchemaException;
       title = l10n.splashErrorSchemaTitle;
       // gen-l10n generates positional parameters for ARB placeholders.

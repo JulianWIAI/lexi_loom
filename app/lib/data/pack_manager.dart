@@ -74,6 +74,24 @@ class LanguageRow {
   final String sortMode;
 }
 
+/// Exception thrown when the debug folder has pack_*.db files but no
+/// base_app.db, or when a debug pack references concept IDs absent from the
+/// debug base.
+///
+/// Real pipeline packs use concept IDs from the pipeline's base.db; silently
+/// mixing them with the fixture base.db produces wrong cross-language results.
+/// Only thrown in debug builds — never in release.
+class DebugMixedPacksException implements Exception {
+  /// Creates the exception with a human-readable developer [message].
+  const DebugMixedPacksException({required this.message});
+
+  /// Technical explanation of the mismatch, shown on the splash error screen.
+  final String message;
+
+  @override
+  String toString() => 'DebugMixedPacksException: $message';
+}
+
 /// Exception thrown when a pack's schema_version is outside the supported range.
 class PackSchemaException implements Exception {
   /// Creates a schema version exception for the given [packName].
@@ -143,10 +161,24 @@ class PackManager {
 
   /// Copies asset packs to the documents directory if needed, then opens them.
   ///
+  /// [onProgress] is called with a short human-readable step description before
+  /// each asset copy and before opening databases.  The callback flows through
+  /// to [SplashScreen] via [packLoadProgressProvider], keeping the splash alive
+  /// during asset copies that can take several seconds for large packs
+  /// (60–70 MB total).
+  ///
   /// Throws [PackSchemaException] if any pack's schema_version is outside
   /// [kSchemaVersionMin]..[kSchemaVersionMax].
-  static Future<PackManager> open() async {
+  ///
+  /// Throws [DebugMixedPacksException] (debug builds only) when the debug folder
+  /// contains pack_*.db files but no base_app.db, or when a debug pack
+  /// references concept IDs not present in the debug base.
+  static Future<PackManager> open({void Function(String)? onProgress}) async {
     final String docsDir = (await getApplicationDocumentsDirectory()).path;
+
+    // onProgress callbacks flow through to SplashScreen via packLoadProgressProvider,
+    // keeping the splash alive during asset copies that can take several seconds for
+    // large packs (60–70 MB total).  Each await yields to the Flutter rendering loop.
 
     // Known asset pack filenames.  Future phases add new packs to assets/db/;
     // packs not in this list are not copied automatically (they are delivered
@@ -159,16 +191,21 @@ class PackManager {
     ];
 
     for (final String name in assetDbNames) {
+      onProgress?.call('Copying $name…');
       await _copyAssetIfNewer(
         assetPath: '$kDbAssetDir/$name',
         destPath: p.join(docsDir, name),
       );
     }
 
+    onProgress?.call('Opening databases…');
+
     // Open base.db and validate its schema version.
     final String basePath = p.join(docsDir, kBaseDbFile);
     final Database baseDb = sqlite3.open(basePath, mode: OpenMode.readOnly);
     _validateSchema(baseDb, kBaseDbFile);
+    if (kDebugMode)
+      _logPackInfo(baseDb, kBaseDbFile, source: 'asset', filePath: basePath);
 
     final List<LanguageRow> langs = _readLanguages(baseDb);
 
@@ -184,6 +221,8 @@ class PackManager {
         // PackSchemaException propagates to the caller (splash screen).
         _validateSchema(db, packFile);
         packs[lang.code] = db;
+        if (kDebugMode)
+          _logPackInfo(db, packFile, source: 'asset', filePath: packPath);
       } on SqliteException {
         // Pack file corrupt or unreadable — skip; the app shows
         // "no direct translation found" for missing packs (CLAUDE.md §6 rule 10).
@@ -194,7 +233,35 @@ class PackManager {
     // pack files that override the asset packs.  Useful for testing real pipeline
     // packs on device without rebuilding the app (see docs/HANDOFF_app.md).
     if (kDebugMode) {
-      _loadDebugPacks(p.join(docsDir, kDebugPackDir), packs);
+      final _DebugLoadResult debugResult = _loadDebugPacks(
+        p.join(docsDir, kDebugPackDir),
+        packs,
+      );
+
+      if (debugResult.packCount > 0 && debugResult.debugBase == null) {
+        throw DebugMixedPacksException(
+          message:
+              'Debug folder has ${debugResult.packCount} pack file(s) but no '
+              'base_app.db. Real pipeline packs use concept IDs from the '
+              'pipeline base — mixing them with the fixture base.db silently '
+              'breaks all cross-language lookups. Add base_app.db to the debug '
+              'folder or remove the packs. See docs/HANDOFF_app.md.',
+        );
+      }
+
+      if (debugResult.debugBase != null) {
+        _validateSchema(debugResult.debugBase!, 'base_app.db');
+        _validateDebugConceptCoverage(debugResult.debugBase!, packs);
+        baseDb.close(); // release fixture base
+        final List<LanguageRow> debugLangs = _readLanguages(
+          debugResult.debugBase!,
+        );
+        return PackManager._(
+          baseDb: debugResult.debugBase!,
+          packDbs: packs,
+          availableLanguages: debugLangs,
+        );
+      }
     }
 
     return PackManager._(
@@ -388,15 +455,21 @@ class PackManager {
     }
   }
 
-  /// Scans [debugDir] for `pack_<lang>.db` files and opens them into [packs].
+  /// Scans [debugDir] for `base_app.db` and `pack_<lang>.db` files.
   ///
-  /// A file found here overrides the asset pack for the same language code (the
-  /// existing entry is closed first).  New language codes not in the asset list
-  /// are added.  Schema validation is applied; corrupt or mismatched files are
-  /// skipped with a console message.
+  /// A `pack_*.db` file found here overrides the asset pack for the same
+  /// language code (the existing entry is closed first).  New language codes
+  /// not in the asset list are added.  Schema validation is applied; corrupt or
+  /// mismatched files are skipped with a console message.
+  ///
+  /// Returns a [_DebugLoadResult] carrying the open debug base database (if
+  /// `base_app.db` was found) and the number of `pack_*.db` files opened.
   ///
   /// Only called when [kDebugMode] is true — never runs in release builds.
-  static void _loadDebugPacks(String debugDir, Map<String, Database> packs) {
+  static _DebugLoadResult _loadDebugPacks(
+    String debugDir,
+    Map<String, Database> packs,
+  ) {
     // Print the path so developers know where to push packs via adb.
     debugPrint('[LexiLoom] debug pack dir: $debugDir');
 
@@ -406,11 +479,31 @@ class PackManager {
         '[LexiLoom] debug pack dir not found — '
         'create it and push pack_*.db files to load them',
       );
-      return;
+      return const _DebugLoadResult(packCount: 0);
+    }
+
+    // Check for base_app.db first so we can validate concept coverage later.
+    Database? debugBase;
+    final String basePath = p.join(debugDir, 'base_app.db');
+    if (File(basePath).existsSync()) {
+      try {
+        debugBase = sqlite3.open(basePath, mode: OpenMode.readOnly);
+        _logPackInfo(
+          debugBase,
+          'base_app.db',
+          source: 'debug',
+          filePath: basePath,
+        );
+        debugPrint('[LexiLoom] loaded debug base: base_app.db');
+      } on SqliteException catch (e) {
+        debugPrint('[LexiLoom] could not open debug base_app.db: $e');
+        debugBase = null;
+      }
     }
 
     // Match filenames like 'pack_de.db', 'pack_en.db', etc.
     final RegExp namePattern = RegExp(r'^pack_([a-z]+)\.db$');
+    int packCount = 0;
 
     for (final FileSystemEntity entity in dir.listSync()) {
       if (entity is! File) continue;
@@ -425,12 +518,93 @@ class PackManager {
         // Close the asset pack for this language if already open.
         packs[langCode]?.close();
         packs[langCode] = db;
+        _logPackInfo(db, name, source: 'debug', filePath: entity.path);
         debugPrint('[LexiLoom] loaded debug pack: $name (lang=$langCode)');
+        packCount++;
       } on PackSchemaException catch (e) {
         debugPrint('[LexiLoom] schema error in debug pack $name: $e');
       } on SqliteException catch (e) {
         debugPrint('[LexiLoom] could not open debug pack $name: $e');
       }
+    }
+
+    return _DebugLoadResult(debugBase: debugBase, packCount: packCount);
+  }
+
+  /// Checks that all concept_ids in every debug pack exist in [debugBase].
+  ///
+  /// Loads all concept IDs from [debugBase] into a Dart Set then scans each
+  /// pack. O(n) in concept count — fast enough for a one-time debug startup.
+  /// Throws [DebugMixedPacksException] if any orphaned ID is found.
+  static void _validateDebugConceptCoverage(
+    Database debugBase,
+    Map<String, Database> packs,
+  ) {
+    // Build the full set of valid concept IDs from the debug base database.
+    final Set<int> baseConcepts = {
+      for (final Row r in debugBase.select('SELECT id FROM concept'))
+        r['id'] as int,
+    };
+
+    for (final MapEntry<String, Database> entry in packs.entries) {
+      final List<int> orphaned = [
+        for (final Row r in entry.value.select(
+          'SELECT DISTINCT concept_id FROM lemma_concept',
+        ))
+          if (!baseConcepts.contains(r['concept_id'] as int))
+            r['concept_id'] as int,
+      ];
+      if (orphaned.isNotEmpty) {
+        throw DebugMixedPacksException(
+          message:
+              'pack_${entry.key}.db references ${orphaned.length} concept IDs '
+              'not in base_app.db '
+              '(first few: ${orphaned.take(5).join(', ')}). '
+              'Use base and packs from the same pipeline run.',
+        );
+      }
+    }
+  }
+
+  /// Prints a one-line summary of [db] to the debug console.
+  ///
+  /// For base databases: logs concept count, language count and file size.
+  /// For pack databases: logs lemma count and file size.
+  /// No-op in release builds.
+  static void _logPackInfo(
+    Database db,
+    String name, {
+    required String source,
+    String? filePath,
+  }) {
+    if (!kDebugMode) return;
+    try {
+      final int sizeKb = (filePath != null && File(filePath).existsSync())
+          ? File(filePath).lengthSync() ~/ 1024
+          : -1;
+      final String sizeStr = sizeKb >= 0 ? '$sizeKb KB' : '?';
+      // Base databases hold concepts and languages; pack databases hold lemmas.
+      final bool isBase = !name.startsWith('pack_');
+      if (isBase) {
+        final int concepts =
+            (db.select('SELECT COUNT(*) AS n FROM concept').first['n']
+                as int?) ??
+            0;
+        final int langs =
+            (db.select('SELECT COUNT(*) AS n FROM language').first['n']
+                as int?) ??
+            0;
+        debugPrint(
+          '[LexiLoom] $name ($source): concepts=$concepts, languages=$langs, $sizeStr',
+        );
+      } else {
+        final int lemmas =
+            (db.select('SELECT COUNT(*) AS n FROM lemma').first['n'] as int?) ??
+            0;
+        debugPrint('[LexiLoom] $name ($source): lemmas=$lemmas, $sizeStr');
+      }
+    } catch (_) {
+      debugPrint('[LexiLoom] $name ($source): could not read stats');
     }
   }
 
@@ -452,4 +626,24 @@ class PackManager {
         ),
     ];
   }
+}
+
+// ── File-private helpers ──────────────────────────────────────────────────────
+
+/// Return value of [PackManager._loadDebugPacks].
+///
+/// Carries the open debug base database (if `base_app.db` was found in the
+/// debug folder) and the count of `pack_*.db` files successfully opened.
+class _DebugLoadResult {
+  /// Creates the result.
+  ///
+  /// [debugBase] is null when no `base_app.db` was present.
+  /// [packCount] is the number of `pack_*.db` files successfully opened.
+  const _DebugLoadResult({this.debugBase, required this.packCount});
+
+  /// Open debug base database if `base_app.db` was found, otherwise null.
+  final Database? debugBase;
+
+  /// Number of `pack_*.db` files successfully opened from the debug folder.
+  final int packCount;
 }
