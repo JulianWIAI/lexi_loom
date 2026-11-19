@@ -14,19 +14,33 @@ library;
 
 /// Pure static text utilities; not instantiable.
 abstract final class TextUtils {
-  // Map from precomposed Latin Supplement code points (U+00C0–U+00FF) that
-  // have canonical NFD decompositions to their ASCII base letter.
+  // Map from precomposed code points to their ASCII base string.
   //
-  // This replicates Python's:
-  //   unicodedata.normalize('NFD', text)   →  decompose
-  //   drop category-Mn characters          →  remove combining marks
+  // Two categories are handled together:
+  //   1. Characters WITH canonical NFD decompositions (U+00C0–U+00FF range):
+  //      equivalent to NFD-normalise + drop combining marks (category Mn).
+  //   2. Characters WITHOUT an NFD decomposition that require explicit
+  //      multi-letter substitution (P1 fix, mirroring Python's
+  //      _NONDECOMPOSABLE_TABLE in normalizer.py):
+  //        ß/ẞ → ss,  ø/Ø → o,  æ/Æ → ae,  œ/Œ → oe,  ł/Ł → l,  đ/Đ → d
   //
-  // Characters WITHOUT an NFD decomposition — ß (U+00DF), æ (U+00E6),
-  // ø (U+00F8), œ (U+0153) — are intentionally absent from this map so they
-  // pass through unchanged, matching the Python behaviour.  Most notably:
-  //   text_unaccented("Straße") = "straße"  (ß is preserved, not "ss")
-  // See the ß note in [stripAccents] and docs/decisions-app.md.
+  // The final .toLowerCase() call in [stripAccents] makes case of the
+  // replacement strings irrelevant; lowercase is used throughout for clarity.
   static const Map<int, String> _kNfdStrip = <int, String>{
+    // ── Non-decomposable substitutions (P1 fix) ──────────────────────────────
+    0x00DF: 'ss', // ß  → ss
+    0x1E9E: 'ss', // ẞ  → ss  (capital sharp s, U+1E9E)
+    0x00D8: 'o', // Ø  → o
+    0x00F8: 'o', // ø  → o
+    0x00C6: 'ae', // Æ  → ae
+    0x00E6: 'ae', // æ  → ae
+    0x0152: 'oe', // Œ  → oe
+    0x0153: 'oe', // œ  → oe
+    0x0141: 'l', // Ł  → l
+    0x0142: 'l', // ł  → l
+    0x0110: 'd', // Đ  → d
+    0x0111: 'd', // đ  → d
+    // ── NFD-decomposable Latin Supplement (U+00C0–U+00FF) ────────────────────
     // Uppercase A variants (U+00C0–U+00C5)
     0x00C0: 'A',
     0x00C1: 'A',
@@ -42,13 +56,12 @@ abstract final class TextUtils {
     0x00CC: 'I', 0x00CD: 'I', 0x00CE: 'I', 0x00CF: 'I',
     // N with tilde
     0x00D1: 'N',
-    // O variants (U+00D2–U+00D6; U+00D8 Ø has no NFD decomp, omitted)
+    // O variants (U+00D2–U+00D6; Ø U+00D8 handled above)
     0x00D2: 'O', 0x00D3: 'O', 0x00D4: 'O', 0x00D5: 'O', 0x00D6: 'O',
     // U variants (U+00D9–U+00DC)
     0x00D9: 'U', 0x00DA: 'U', 0x00DB: 'U', 0x00DC: 'U',
     // Y with acute
     0x00DD: 'Y',
-    // ß (U+00DF) intentionally omitted — no NFD decomposition.
     // Lowercase a variants (U+00E0–U+00E5)
     0x00E0: 'a',
     0x00E1: 'a',
@@ -56,7 +69,7 @@ abstract final class TextUtils {
     0x00E3: 'a',
     0x00E4: 'a',
     0x00E5: 'a',
-    // æ (U+00E6) intentionally omitted — no NFD decomposition.
+    // æ U+00E6 handled above in non-decomposable section
     // c with cedilla
     0x00E7: 'c',
     // e variants (U+00E8–U+00EB)
@@ -65,7 +78,7 @@ abstract final class TextUtils {
     0x00EC: 'i', 0x00ED: 'i', 0x00EE: 'i', 0x00EF: 'i',
     // n with tilde
     0x00F1: 'n',
-    // o variants (U+00F2–U+00F6; U+00F8 ø omitted — no NFD decomp)
+    // o variants (U+00F2–U+00F6; ø U+00F8 handled above)
     0x00F2: 'o', 0x00F3: 'o', 0x00F4: 'o', 0x00F5: 'o', 0x00F6: 'o',
     // u variants (U+00F9–U+00FC)
     0x00F9: 'u', 0x00FA: 'u', 0x00FB: 'u', 0x00FC: 'u',
@@ -86,16 +99,14 @@ abstract final class TextUtils {
 
   /// Returns the lowercased, diacritic-stripped form of [text].
   ///
-  /// Replicates Python [normalizer.text_unaccented]:
-  ///   1. Replace precomposed Latin letters+combining-marks with their ASCII
-  ///      base letter using [_kNfdStrip] (equivalent to NFD + drop-Mn).
+  /// Replicates Python [normalizer.text_unaccented] after the P1 fix:
+  ///   1. Apply [_kNfdStrip]: NFD-decomposable characters map to their ASCII
+  ///      base letter; non-decomposable characters (ß, æ, ø, œ, ł, đ …) map
+  ///      to their conventional ASCII equivalents (ss, ae, o, oe, l, d …).
   ///   2. Call [String.toLowerCase] on the result.
   ///
-  /// **ß note:** ß (U+00DF) has no canonical NFD decomposition, so it passes
-  /// through unchanged.  A query for "strasse" will NOT find a lemma whose
-  /// stored [text_unaccented] is "straße" via FTS5 prefix search; "stra" will.
-  /// This is a known gap in the Python normaliser (uses lower(), not casefold()).
-  /// Documented in docs/decisions-app.md and normalization_cases.csv.
+  /// A search for "strasse" now finds "Straße" via FTS5 prefix matching
+  /// because both sides normalise to "strasse".
   static String stripAccents(String text) {
     final StringBuffer buf = StringBuffer();
     for (final int cp in text.runes) {

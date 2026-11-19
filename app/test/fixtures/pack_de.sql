@@ -71,9 +71,10 @@ INSERT INTO meta VALUES('sources',        'fixture');
 
 -- ── Lemmas ───────────────────────────────────────────────────────────────────
 -- text_sort:        lowercase, umlauts expanded (ä→ae, ö→oe, ü→ue, ß→ss) for A-Z ordering.
--- text_unaccented:  diacritics stripped to base letter (ä→a, ö→o, ü→u); ß has no NFD
---                   decomposition and passes through as-is (Python normalizer behaviour).
---                   NOT the same as text_sort for German umlaut words.
+-- text_unaccented:  diacritics stripped to base letter (ä→a, ö→o, ü→u);
+--                   non-decomposable chars also substituted (ß→ss, æ→ae, ø→o, œ→oe…)
+--                   per the P1 normalizer fix.  NOT the same as text_sort for umlaut words
+--                   (ü→u vs ü→ue), but identical for ß words (both →ss).
 
 -- A range
 INSERT INTO lemma VALUES(101, 'Auge',       'auge',      'auge',      NULL,NULL,'ˈaʊɡə',   'noun','n','das',  190, 1);
@@ -140,7 +141,7 @@ INSERT INTO lemma VALUES(133, 'reden',      'reden',     'reden',     NULL,NULL,
 INSERT INTO lemma VALUES(134, 'sagen',      'sagen',     'sagen',     NULL,NULL,'ˈzaːɡən', 'verb',NULL,NULL,  8,   1);
 INSERT INTO lemma VALUES(135, 'sehen',      'sehen',     'sehen',     NULL,NULL,'ˈzeːən',  'verb',NULL,NULL,  10,  1);
 INSERT INTO lemma VALUES(136, 'Schule',     'schule',    'schule',    NULL,NULL,'ˈʃuːlə',  'noun','f','die',  215, 1);
-INSERT INTO lemma VALUES(137, 'Straße',     'strasse',   'straße',    NULL,NULL,'ˈʃtʁaːsə','noun','f','die',  255, 1);
+INSERT INTO lemma VALUES(137, 'Straße',     'strasse',   'strasse',   NULL,NULL,'ˈʃtʁaːsə','noun','f','die',  255, 1);
 INSERT INTO lemma VALUES(138, 'Schüler',    'schueler',  'schuler',   NULL,NULL,'ˈʃyːlɐ',  'noun','m','der',  420, 1);
 
 -- T range

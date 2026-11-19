@@ -21,6 +21,9 @@ void main() {
 
   group('TextUtils normalisation cases (from normalization_cases.csv)', () {
     // Parse the fixture CSV once and generate one test per data row.
+    // Schema: input,lang,fn,expected
+    //   fn = "unaccented" → TextUtils.stripAccents(input)
+    //   fn = "sort"       → TextUtils.sortKey(input, lang)
     final String csvPath = p.join(
       'test',
       'fixtures',
@@ -31,28 +34,26 @@ void main() {
     // Skip comment lines (starting with #) and the header row.
     final List<List<String>> dataRows = lines
         .where((l) => l.isNotEmpty && !l.startsWith('#'))
-        .skip(1) // skip header: input,text_unaccented,text_sort_de,text_sort_es
+        .skip(1) // skip header: input,lang,fn,expected
         .map((l) => l.split(','))
         .where((parts) => parts.length >= 4)
         .toList();
 
     for (final List<String> parts in dataRows) {
       final String input = parts[0];
-      final String expectedUnaccented = parts[1];
-      final String expectedSortDe = parts[2];
-      final String expectedSortEs = parts[3];
+      final String lang = parts[1];
+      final String fn = parts[2];
+      final String expected = parts[3];
 
-      test('stripAccents("$input") == "$expectedUnaccented"', () {
-        expect(TextUtils.stripAccents(input), expectedUnaccented);
-      });
-
-      test('sortKey("$input", "de") == "$expectedSortDe"', () {
-        expect(TextUtils.sortKey(input, 'de'), expectedSortDe);
-      });
-
-      test('sortKey("$input", "es") == "$expectedSortEs"', () {
-        expect(TextUtils.sortKey(input, 'es'), expectedSortEs);
-      });
+      if (fn == 'unaccented') {
+        test('stripAccents("$input") == "$expected"', () {
+          expect(TextUtils.stripAccents(input), expected);
+        });
+      } else if (fn == 'sort') {
+        test('sortKey("$input", "$lang") == "$expected"', () {
+          expect(TextUtils.sortKey(input, lang), expected);
+        });
+      }
     }
   });
 
