@@ -207,12 +207,33 @@ app/lib/
    - Font-size reset `IconButton`: already had `tooltip:` — no change needed.
    - New test file `test/settings_a11y_test.dart` (3 tests: tooltips, reset tooltip, semantics labels).
 
-8. **Stale-pack fix** ✓ — Two-part fix for packs with changed content but same `build_date`:
-   - `PackManager._copyAssetIfNewer`: in debug mode, replaces immediately when byte count differs.
-   - `PackManager.shouldReplaceDest`: extracted as `@visibleForTesting` pure function (7 new tests in `pack_manager_test.dart`).
-   - `app/tool/build_fixtures.py`: now stamps `meta.build_date = today's ISO date` after `executescript`, so every `build_fixtures.py` run produces a "newer" pack.
-   - **To refresh packs on a device that has the old ones**: run `python app/tool/build_fixtures.py`, then `flutter run`. The new packs have today's date and are automatically re-copied.
-   - `StubPackManagerNotifier` extracted to `test/fixtures/stub_pack_manager.dart` (shared by `font_scale_test.dart` and `settings_a11y_test.dart`).
+8. **Stale-pack fix (v2 — SHA-256 sidecar)** ✓ — Replaces the byte-count check.
+   SQLite files grow in 4 KB pages, so small content changes often leave the file size
+   identical. Debug mode now compares SHA-256:
+   - `PackManager._copyAssetIfNewer` (debug path): computes `sha256(assetBytes)` and
+     compares it to `{name}.sha256` written when the pack was last installed (sidecar
+     file alongside the `.db`). Mismatch or missing sidecar → replace + write new sidecar.
+   - `PackManager.shouldReplaceByHash` — new `@visibleForTesting` pure function (5 tests,
+     including the identical-size different-content SQLite 4 KB page scenario).
+   - `PackManager.shouldReplaceDest` — simplified to date-only (no byte count params),
+     used in release mode; 6 tests with ISO timestamps.
+   - `app/tool/build_fixtures.py`: now stamps `meta.build_date` with
+     `datetime.datetime.now().isoformat(timespec='seconds')` (full `YYYY-MM-DDTHH:MM:SS`),
+     so two back-to-back builds on the same day also sort correctly.
+   - Adds `package:crypto 3.0.8`.
+   - **To refresh a device with old packs**: run `python app/tool/build_fixtures.py`,
+     then `flutter run`. The new packs have a newer timestamp and are re-copied on launch.
+   - `StubPackManagerNotifier` extracted to `test/fixtures/stub_pack_manager.dart`.
+
+9. **Debug timing log** ✓ — `SqliteLemmaRepository` prints to console in debug builds:
+   ```
+   [LexiLoom] firstPage: 25 ms  (45 headwords)
+   [LexiLoom] keysetPage: 16 ms  (50 headwords)
+   [LexiLoom] search "ba": 5 ms  (20 headwords)
+   ```
+   Compiled away in release builds (`kDebugMode` guard). If `firstPage` exceeds ~50 ms
+   on the phone, move the `_packDb.select(...)` call in `listHeadwords` to a
+   `compute()`/`Isolate.run()` isolate (CLAUDE.md §12).
 
 ### Phase 1 remaining scope (not started — pending Phase 1 acceptance)
 
