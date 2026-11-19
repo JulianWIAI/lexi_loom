@@ -25,6 +25,7 @@ void main() {
         rows.map((r) => r['compile_options'] as String).toList()..sort();
     // ignore: avoid_print
     for (final String o in opts) {
+      // ignore: avoid_print
       print('  compile_option: $o');
     }
 

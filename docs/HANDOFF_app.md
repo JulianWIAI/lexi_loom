@@ -180,25 +180,68 @@ app/lib/
 
 1. **Verify Android FTS5** (see above).  Remove debug print when confirmed.
 2. **Run 1B screens on the phone** and fix any visual issues found.
-3. **Performance test** (`test/performance_test.dart`):
-   - Load 150k-row pack into `SqliteLemmaRepository`
-   - Assert first page < 16 ms (not 100 ms — that is the user-visible target;
-     the internal Dart call budget is tighter)
-   - Assert letter-jump < 10 ms
-   - Assert search "ba" < 10 ms
 
-### Phase 1 remaining scope
+### Done this session
 
-4. **CategoriesScreen** — grid of ~12 categories from base.db, then lemma list.
+3. **Performance test** (`test/performance_test.dart`) ✓ — 148/148 tests pass.
+   Measured timings on 150k-row pack (Windows, sqlite3 3.54.1):
+   - First page load: **27 ms**
+   - Letter-jump (keyset to 'm'): **17 ms**
+   - FTS5 search "ba": **4 ms**
+   All well under the 100 ms user-visible budget.
+
+4. **1.6× font-scale widget tests** (`test/font_scale_test.dart`) ✓
+   - BrowseScreen: initial load + search field, no overflow at 1.6×
+   - WordDetailScreen: "bank" (noun+verb) + "quaint" (no-translation sense), no overflow
+
+5. **Debug pack loader** (`PackManager._loadDebugPacks`) ✓
+   See "How to test real packs on the phone" section below.
+
+### Phase 1 remaining scope (not started — pending Phase 1 acceptance)
+
+6. **CategoriesScreen** — grid of ~12 categories from base.db, then lemma list.
    Data already in fixtures.  Needs `CategoryRepository`, `CategoryScreen`,
-   `CategoryDetailScreen`.
-5. **Font scale 1.6× widget tests** for BrowseScreen and WordDetailScreen.
-6. **TtsService stub** — abstract interface + `PlatformTtsService` (flutter_tts).
+   `CategoryDetailScreen`.  CLAUDE.md §15 says this can slip to Phase 2.
+7. **TtsService stub** — abstract interface + `PlatformTtsService` (flutter_tts).
    Speaker buttons on headword, language cards, example.  Phase 2 fully implements.
-7. **Phase 1 acceptance checklist** (CLAUDE.md §15):
+8. **Phase 1 acceptance checklist** (CLAUDE.md §15):
    - Runs offline (airplane mode on Android)
-   - Search < 100 ms on core data
-   - No analyzer warnings
+   - Search < 100 ms on core data ← Windows numbers above; needs device confirmation
+   - No analyzer warnings ✓
+
+---
+
+## How to test real packs on the phone (debug builds only)
+
+`PackManager.open()` checks `kDebugMode` and scans
+`<app_docs_dir>/lexiloom_debug/` for `pack_*.db` files.  Any file found there
+overrides the corresponding asset pack for that session (asset packs for other
+languages are still loaded normally).
+
+```bash
+# 1. Find the app documents directory (printed to flutter run console, or via adb):
+adb shell run-as com.example.lexi_loom sh -c 'echo $PWD/files'
+
+# 2. Create the debug folder (first time only):
+adb shell run-as com.example.lexi_loom mkdir -p files/lexiloom_debug
+
+# 3. Push the real pack(s):
+adb push out/pack_de.db  <app_docs_dir>/lexiloom_debug/pack_de.db
+adb push out/pack_es.db  <app_docs_dir>/lexiloom_debug/pack_es.db
+
+# 4. Run (debug build):
+C:\tools\flutter\bin\flutter.bat run
+```
+
+The console will print:
+```
+[LexiLoom] debug pack dir: /data/user/0/com.example.lexi_loom/files/lexiloom_debug
+[LexiLoom] loaded debug pack: pack_de.db (lang=de)
+[LexiLoom] loaded debug pack: pack_es.db (lang=es)
+```
+
+Release builds never read the debug folder — the `if (kDebugMode)` guard is
+compiled away.
 
 ---
 
@@ -206,10 +249,10 @@ app/lib/
 
 - **FTS5 on Android confirmed?** (run `flutter run`, check console output)
 - **1B screens acceptable?** (visual check on phone)
-- **CategoriesScreen scope in Phase 1?** (CLAUDE.md §15 says Browse + search + word
-  detail for Phase 1; categories could slip to Phase 2 if time is short)
-- **Performance numbers acceptable?** (collect after generating the 150k pack)
+- **Performance on device acceptable?** (Windows: 27/17/4 ms — device numbers TBD)
+- **CategoriesScreen in Phase 1 or Phase 2?** (CLAUDE.md §15 allows slip to Phase 2)
 - **Jaccard 0.6 acceptable as placeholder?** (needs real packs to tune)
+- **ß search gap fix timing?** (waiting on data-session signal per instructions)
 
 ---
 

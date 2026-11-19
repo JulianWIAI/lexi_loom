@@ -20,7 +20,8 @@ library;
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show debugPrint, kDebugMode, visibleForTesting;
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path/path.dart' as p;
@@ -28,6 +29,16 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../core/constants.dart';
+
+// ── Debug-only constants ──────────────────────────────────────────────────────
+
+/// Subfolder of the app documents directory scanned for developer-provided
+/// pack files in **debug builds only**.
+///
+/// Place pipeline-generated `pack_*.db` files in this folder (e.g. via
+/// `adb push`) to override the shipped asset packs at runtime.  The folder is
+/// never read in release builds.  See docs/HANDOFF_app.md for push instructions.
+const String kDebugPackDir = 'lexiloom_debug';
 
 // ── Value types ───────────────────────────────────────────────────────────────
 
@@ -182,6 +193,13 @@ class PackManager {
       }
     }
 
+    // In debug builds, scan the 'lexiloom_debug' subfolder for developer-provided
+    // pack files that override the asset packs.  Useful for testing real pipeline
+    // packs on device without rebuilding the app (see docs/HANDOFF_app.md).
+    if (kDebugMode) {
+      _loadDebugPacks(p.join(docsDir, kDebugPackDir), packs);
+    }
+
     return PackManager._(
       baseDb: baseDb,
       packDbs: packs,
@@ -296,6 +314,58 @@ class PackManager {
     );
     // ignore: avoid_print
     print('[LexiLoom] sqlite3 $ver — FTS5 available: $hasFts5');
+  }
+
+  /// Scans [debugDir] for `pack_<lang>.db` files and opens them into [packs].
+  ///
+  /// A file found here overrides the asset pack for the same language code (the
+  /// existing entry is closed first).  New language codes not in the asset list
+  /// are added.  Schema validation is applied; corrupt or mismatched files are
+  /// skipped with a console message.
+  ///
+  /// Only called when [kDebugMode] is true — never runs in release builds.
+  static void _loadDebugPacks(
+    String debugDir,
+    Map<String, Database> packs,
+  ) {
+    // Print the path so developers know where to push packs via adb.
+    debugPrint('[LexiLoom] debug pack dir: $debugDir');
+
+    final Directory dir = Directory(debugDir);
+    if (!dir.existsSync()) {
+      debugPrint(
+        '[LexiLoom] debug pack dir not found — '
+        'create it and push pack_*.db files to load them',
+      );
+      return;
+    }
+
+    // Match filenames like 'pack_de.db', 'pack_en.db', etc.
+    final RegExp namePattern = RegExp(r'^pack_([a-z]+)\.db$');
+
+    for (final FileSystemEntity entity in dir.listSync()) {
+      if (entity is! File) continue;
+      final String name = p.basename(entity.path);
+      final RegExpMatch? match = namePattern.firstMatch(name);
+      if (match == null) continue;
+
+      final String langCode = match.group(1)!;
+      try {
+        final Database db = sqlite3.open(
+          entity.path,
+          mode: OpenMode.readOnly,
+        );
+        _validateSchema(db, name);
+        // Close the asset pack for this language if already open.
+        packs[langCode]?.close();
+        packs[langCode] = db;
+        debugPrint('[LexiLoom] loaded debug pack: $name (lang=$langCode)');
+      } on PackSchemaException catch (e) {
+        debugPrint('[LexiLoom] schema error in debug pack $name: $e');
+      } on SqliteException catch (e) {
+        debugPrint('[LexiLoom] could not open debug pack $name: $e');
+      }
+    }
   }
 
   /// Reads all rows from the [language] table and returns them as [LanguageRow]s.
