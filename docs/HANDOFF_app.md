@@ -57,6 +57,44 @@
   instead of expanding (ä→ae); `text_sort` unchanged (still expands for German)
 - `PackManager.forTest` constructor added for unit tests
 
+### Session 2026-11-19 — schema migration, bug fixes, example translations (Tasks A–D)
+
+All 175 tests pass, `flutter analyze` clean.
+
+**A. Schema version bump (Task A)**
+- `kSchemaVersionMin/Max` in `core/constants.dart`: 1 → 2 (real pipeline packs are v2)
+- All four fixture SQL files updated (`schema_version` meta row: '1' → '2')
+- `pack_manager_test.dart` test name + expectation updated to match
+- New `app/test/real_pack_contract_test.dart`: 35 assertions against real DBs from env var
+  `LEXILOOM_REAL_PACKS_DIR`; skips automatically when the var is unset
+- `docs/decisions-app.md` entry: schema v2 is a metadata-only change; DDL unchanged
+- `app/tool/push_debug_packs.ps1` rewritten as pure ASCII (PowerShell 5.1 broke on
+  U+2500 box-drawing chars and U+2014 em dashes)
+
+**B. Layout overflow regression test (Task B)**
+- `test/font_scale_test.dart` — new group "BrowseScreen at 360×640 with keyboard open":
+  sets `physicalSize = Size(360, 340)` (adjustResize = shrunk window), types 'bank',
+  asserts no overflow. Test passes; no code change needed in BrowseScreen.
+
+**C. Dict-language card suppression (Task C)**
+- `PosSectionWidget` now takes required `dictLang` parameter and skips rendering a card
+  for the dictionary language (which previously showed "No direct translation found")
+- `word_detail_screen.dart` passes `dictLang: detail.dictLang`
+- Widget test in `test/font_scale_test.dart`: target_languages includes 'en','de','es'
+  with dictLang='en'; asserts `find.text('EN')` findsNothing, DE/ES present
+
+**D. Per-language example translations (Task D)**
+- `ExampleSentence` model: `translationText: String?` → `translationsByLang: Map<String,String>`
+  (default `const {}`), populated from `example_translation` table rows
+- `SqliteWordDetailRepository`: after selecting best example, fetches all
+  `example_translation` rows in one SQL pass; builds the map for `ExampleSentence`
+- `ExampleTile`: added `required String langCode`; shows `translationsByLang[langCode]`
+  when present, hides translation row otherwise
+- `LanguageCard`: passes `langCode: langCode` to `ExampleTile`
+- `sense_merger_test.dart`: two `ExampleSentence` usages updated to new API
+- Fixture coverage: pack_en has 4 `example_translation` rows (bank→de/es, walk→de,
+  water→de); pack_de and pack_es have 3 each. Real-pack coverage TBD on device.
+
 ---
 
 ## What is NOT yet verified / still pending
@@ -355,7 +393,7 @@ Both checks are `kDebugMode`-guarded and compiled away in release builds.
 |---|---|
 | Flutter | `C:\tools\flutter\bin\flutter.bat` |
 | App dir | `c:\Users\julia\source\repos\lexiloom-app\app` |
-| Schema version range | 1–1 (`kSchemaVersionMin/Max` in `core/constants.dart`) |
+| Schema version range | 2–2 (`kSchemaVersionMin/Max` in `core/constants.dart`) |
 | Seed colour | `0xFF007A7A` |
 | FTS5 Jaccard threshold | `kJaccardThreshold = 0.6` in `sense_merger.dart` |
 | Perf pack default rows | 150 000 (`--rows N` to override) |
