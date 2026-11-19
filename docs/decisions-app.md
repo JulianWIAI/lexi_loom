@@ -173,6 +173,23 @@ headroom for Dart-side deduplication before returning `limit` headwords.
 
 ---
 
+## 2026-11-19 — schema_version 1 → 2 (metadata-only change)
+
+**Decision:** App now accepts `schema_version = 2` only (`kSchemaVersionMin = kSchemaVersionMax = 2`).
+
+**What changed:** The data-pipeline bumped `schema_version` from `'1'` to `'2'` in the `meta`
+table of all four databases (`base_app.db`, `pack_en.db`, `pack_de.db`, `pack_es.db`).
+This is a **metadata-only increment** — every table structure, column name, index, and FTS5
+definition is identical between v1 and v2. No app query code required changes.
+
+**CLAUDE.md §5 status:** Accurate and up to date. The schema DDL documented there matches
+the real pipeline output exactly, as verified by `real_pack_contract_test.dart`.
+
+**Why drop v1 support:** No real v1 packs exist outside the fixture files, which were
+updated to v2 in the same commit. Keeping a v1 lower bound would add dead code.
+
+---
+
 ## 2026-11-18 — ß in text_unaccented: Python normaliser gap
 
 **Decision:** `TextUtils.stripAccents` preserves ß (U+00DF) unchanged, matching

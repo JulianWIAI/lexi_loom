@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Pushes real pipeline packs to the debug folder on an Android device.
 
@@ -35,11 +35,12 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-# ── Constants ────────────────────────────────────────────────────────────────
+# -- Constants -----------------------------------------------------------------
 
 # applicationId from app/android/app/build.gradle.kts
 $PackageId = "com.julianwiai.lexiloom"
-# path_provider returns Context.getFilesDir()/app_flutter on Android
+# path_provider returns Context.getFilesDir()/app_flutter on Android;
+# under run-as the working root is /data/data/<pkg>/, so the path is files/app_flutter.
 $AppDocsDir = "files/app_flutter"
 $DebugDir   = "$AppDocsDir/lexiloom_debug"
 $TmpDir     = "/data/local/tmp/lexiloom_debug_push"
@@ -49,7 +50,7 @@ if ($SourceDir -eq "") {
     $SourceDir = Join-Path $ScriptDir "..\..\data-pipeline\out\app"
 }
 
-# ── Find adb ─────────────────────────────────────────────────────────────────
+# -- Find adb ------------------------------------------------------------------
 
 $AdbPath = Join-Path $env:LOCALAPPDATA "Android\Sdk\platform-tools\adb.exe"
 if (-not (Test-Path $AdbPath)) {
@@ -57,7 +58,7 @@ if (-not (Test-Path $AdbPath)) {
     exit 1
 }
 
-# ── Device selection ─────────────────────────────────────────────────────────
+# -- Device selection ----------------------------------------------------------
 
 $DeviceArgs = if ($DeviceId) { @("-s", $DeviceId) } else { @() }
 
@@ -72,7 +73,7 @@ if (-not $DeviceId -and @($connectedDevices).Count -gt 1) {
     exit 1
 }
 
-# ── Verify debug build installed ─────────────────────────────────────────────
+# -- Verify debug build installed ----------------------------------------------
 
 $runAsTest = & $AdbPath @DeviceArgs shell "run-as $PackageId echo ok 2>&1"
 if ($runAsTest -notmatch "ok") {
@@ -84,7 +85,7 @@ Install a debug APK first:  flutter run  (or flutter install --debug).
     exit 1
 }
 
-# ── Clear mode ───────────────────────────────────────────────────────────────
+# -- Clear mode ----------------------------------------------------------------
 
 if ($Clear) {
     Write-Host "Removing debug folder '$DebugDir'..."
@@ -93,7 +94,7 @@ if ($Clear) {
     exit 0
 }
 
-# ── Validate source files ─────────────────────────────────────────────────────
+# -- Validate source files -----------------------------------------------------
 
 $Files = @("base_app.db", "pack_en.db", "pack_de.db", "pack_es.db")
 try {
@@ -109,11 +110,11 @@ foreach ($f in $Files) {
     }
 }
 
-# ── Push to device ────────────────────────────────────────────────────────────
+# -- Push to device ------------------------------------------------------------
 
 Write-Host "Source: $SourceDir"
 Write-Host ""
-Write-Host "Step 1/3 — copying files to device temp folder..."
+Write-Host "Step 1/3 - copying files to device temp folder..."
 & $AdbPath @DeviceArgs shell "mkdir -p $TmpDir"
 foreach ($f in $Files) {
     $sizeMb = [math]::Round((Get-Item (Join-Path $SourceDir $f)).Length / 1MB, 1)
@@ -122,7 +123,7 @@ foreach ($f in $Files) {
 }
 
 Write-Host ""
-Write-Host "Step 2/3 — installing into app documents folder..."
+Write-Host "Step 2/3 - installing into app documents folder..."
 & $AdbPath @DeviceArgs shell "run-as $PackageId sh -c 'mkdir -p $DebugDir'"
 foreach ($f in $Files) {
     & $AdbPath @DeviceArgs shell "run-as $PackageId sh -c 'cp $TmpDir/$f $DebugDir/$f && chmod 644 $DebugDir/$f'"
@@ -130,7 +131,7 @@ foreach ($f in $Files) {
 & $AdbPath @DeviceArgs shell "rm -rf $TmpDir"
 
 Write-Host ""
-Write-Host "Step 3/3 — verifying (sizes in bytes):"
+Write-Host "Step 3/3 - verifying (sizes in bytes):"
 & $AdbPath @DeviceArgs shell "run-as $PackageId sh -c 'ls -la $DebugDir'"
 
 Write-Host @"
