@@ -249,37 +249,92 @@ app/lib/
 
 ---
 
-## How to test real packs on the phone (debug builds only)
+## Real-pack test preparation (debug builds only)
 
-`PackManager.open()` checks `kDebugMode` and scans
-`<app_docs_dir>/lexiloom_debug/` for `pack_*.db` files.  Any file found there
-overrides the corresponding asset pack for that session (asset packs for other
-languages are still loaded normally).
+Use `app/tool/push_debug_packs.ps1` to push real pipeline packs to the device
+in one step.  The script copies `base_app.db` + `pack_en/de/es.db` from the
+pipeline output folder to the app's `lexiloom_debug` documents subfolder.
 
-```bash
-# 1. Find the app documents directory (printed to flutter run console, or via adb):
-adb shell run-as com.example.lexi_loom sh -c 'echo $PWD/files'
+### Prerequisites
 
-# 2. Create the debug folder (first time only):
-adb shell run-as com.example.lexi_loom mkdir -p files/lexiloom_debug
+- Android device connected with USB debugging enabled
+- Debug APK installed (`flutter run` at least once)
+- Pipeline output files ready: `data-pipeline/out/app/base_app.db`,
+  `pack_en.db`, `pack_de.db`, `pack_es.db`
 
-# 3. Push the real pack(s):
-adb push out/pack_de.db  <app_docs_dir>/lexiloom_debug/pack_de.db
-adb push out/pack_es.db  <app_docs_dir>/lexiloom_debug/pack_es.db
+### Steps
 
-# 4. Run (debug build):
+**(a) Run the pipeline** to produce the four database files:
+
+```powershell
+# From repo root:
+python data-pipeline/main.py fetch
+python data-pipeline/main.py build-base
+python data-pipeline/main.py build-pack en
+python data-pipeline/main.py build-pack de
+python data-pipeline/main.py build-pack es
+# Output lands in data-pipeline/out/app/
+```
+
+**(b) Push the packs to the device:**
+
+```powershell
+# Default source: data-pipeline/out/app (relative to the script)
+.\app\tool\push_debug_packs.ps1
+
+# Or specify a custom source folder:
+.\app\tool\push_debug_packs.ps1 -SourceDir C:\lexiloom-out
+
+# If multiple devices are connected, specify the serial from 'adb devices':
+.\app\tool\push_debug_packs.ps1 -DeviceId R3CT90LXXXX
+```
+
+**(c) Run the app:**
+
+```powershell
+cd app
 C:\tools\flutter\bin\flutter.bat run
 ```
 
-The console will print:
+**(d) What to look for in logcat / flutter run console:**
+
 ```
-[LexiLoom] debug pack dir: /data/user/0/com.example.lexi_loom/files/lexiloom_debug
-[LexiLoom] loaded debug pack: pack_de.db (lang=de)
-[LexiLoom] loaded debug pack: pack_es.db (lang=es)
+[LexiLoom] base_app.db (debug): concepts=N, languages=M, X KB
+[LexiLoom] pack_en.db  (debug): lemmas=N, X KB
+[LexiLoom] pack_de.db  (debug): lemmas=N, X KB
+[LexiLoom] pack_es.db  (debug): lemmas=N, X KB
+[LexiLoom] firstPage: N ms  (50 headwords)
+[LexiLoom] search "ba": N ms  (20 headwords)
 ```
 
-Release builds never read the debug folder — the `if (kDebugMode)` guard is
-compiled away.
+If `base_app.db` is missing but packs are present, `PackManager.open()` throws
+`DebugMixedPacksException` and the splash screen shows a clear developer error
+explaining the mismatch.  Add `base_app.db` or run `-Clear` to fix it.
+
+**(e) Return to fixture packs:**
+
+```powershell
+.\app\tool\push_debug_packs.ps1 -Clear
+```
+
+This removes the `lexiloom_debug` folder.  The next `flutter run` uses the
+built-in fixture packs from `assets/db/`.
+
+### How the safety check works
+
+`PackManager._loadDebugPacks` now returns a `_DebugLoadResult` carrying the
+open debug base and the pack count.  `PackManager.open()` enforces two rules:
+
+1. **No base, some packs** → `DebugMixedPacksException` (shown on splash).
+   Real pipeline packs use concept IDs from the pipeline's `base.db`; silently
+   mixing them with the fixture `base.db` breaks all cross-language lookups.
+2. **Base found** → `_validateDebugConceptCoverage` checks every
+   `lemma_concept.concept_id` in every open pack against the concept IDs in the
+   debug base.  Any orphan ID also throws `DebugMixedPacksException` with the
+   first few offending IDs listed, so the developer knows exactly what went
+   wrong.
+
+Both checks are `kDebugMode`-guarded and compiled away in release builds.
 
 ---
 
