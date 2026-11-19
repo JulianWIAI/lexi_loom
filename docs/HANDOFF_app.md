@@ -181,21 +181,38 @@ app/lib/
 1. **Verify Android FTS5** (see above).  Remove debug print when confirmed.
 2. **Run 1B screens on the phone** and fix any visual issues found.
 
-### Done this session
+### Done this session (follow-up fixes and additions)
 
-3. **Performance test** (`test/performance_test.dart`) ✓ — 148/148 tests pass.
+3. **Performance test** (`test/performance_test.dart`) ✓ — 169/169 tests pass.
    Measured timings on 150k-row pack (Windows, sqlite3 3.54.1):
-   - First page load: **27 ms**
-   - Letter-jump (keyset to 'm'): **17 ms**
-   - FTS5 search "ba": **4 ms**
+   - First page load: **25 ms**
+   - Letter-jump (keyset to 'm'): **16 ms**
+   - FTS5 search "ba": **5 ms**
    All well under the 100 ms user-visible budget.
 
 4. **1.6× font-scale widget tests** (`test/font_scale_test.dart`) ✓
-   - BrowseScreen: initial load + search field, no overflow at 1.6×
-   - WordDetailScreen: "bank" (noun+verb) + "quaint" (no-translation sense), no overflow
+   - BrowseScreen: initial load + search field + scroll-to-bottom, no overflow at 1.6×
+   - WordDetailScreen: "bank" (noun+verb) + "quaint" (no-translation sense) + scroll-to-bottom, no overflow
+   - SettingsScreen: scroll-to-bottom at 1.6× on 360×640, no overflow
 
 5. **Debug pack loader** (`PackManager._loadDebugPacks`) ✓
    See "How to test real packs on the phone" section below.
+
+6. **Settings white-screen root cause** ✓ — `RenderFlex overflowed by 274 pixels` in
+   `_FontScaleTile`'s Row on 360 dp at 1.6×. Fixed by replacing `TextButton("Reset to default")`
+   with a compact `IconButton`. Pattern checked on other screens; no other trailing overflow.
+
+7. **Tooltips and semantics for icon-only controls** ✓
+   - Theme `SegmentedButton` segments: each Icon now has `Tooltip(message: label, child: Icon(..., semanticLabel: label))`.
+   - Font-size reset `IconButton`: already had `tooltip:` — no change needed.
+   - New test file `test/settings_a11y_test.dart` (3 tests: tooltips, reset tooltip, semantics labels).
+
+8. **Stale-pack fix** ✓ — Two-part fix for packs with changed content but same `build_date`:
+   - `PackManager._copyAssetIfNewer`: in debug mode, replaces immediately when byte count differs.
+   - `PackManager.shouldReplaceDest`: extracted as `@visibleForTesting` pure function (7 new tests in `pack_manager_test.dart`).
+   - `app/tool/build_fixtures.py`: now stamps `meta.build_date = today's ISO date` after `executescript`, so every `build_fixtures.py` run produces a "newer" pack.
+   - **To refresh packs on a device that has the old ones**: run `python app/tool/build_fixtures.py`, then `flutter run`. The new packs have today's date and are automatically re-copied.
+   - `StubPackManagerNotifier` extracted to `test/fixtures/stub_pack_manager.dart` (shared by `font_scale_test.dart` and `settings_a11y_test.dart`).
 
 ### Phase 1 remaining scope (not started — pending Phase 1 acceptance)
 
