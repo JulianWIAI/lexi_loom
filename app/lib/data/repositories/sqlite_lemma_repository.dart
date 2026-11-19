@@ -8,6 +8,7 @@
 /// [lemmaRepositoryProvider] and never touched directly by UI code.
 library;
 
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../core/text_utils.dart';
@@ -37,6 +38,8 @@ class SqliteLemmaRepository implements LemmaRepository {
     // Keyset paging on text_sort avoids full scans on deep pages (see
     // docs/decisions-app.md §2026-11-18 — Keyset paging on text_sort).
     final int batchSize = limit * 3;
+    final Stopwatch? sw = kDebugMode ? (Stopwatch()..start()) : null;
+
     final ResultSet rows = _packDb.select(
       '''
       SELECT text, text_sort, pos, freq_rank, is_core
@@ -51,7 +54,20 @@ class SqliteLemmaRepository implements LemmaRepository {
       [coreOnly ? 1 : 0, afterKey, batchSize],
     );
 
-    return _deduplicateHeadwords(rows, limit);
+    final List<Headword> result = _deduplicateHeadwords(rows, limit);
+
+    if (kDebugMode) {
+      sw!.stop();
+      // 'firstPage' on first call (afterKey == null); 'keysetPage' on letter-jumps.
+      // If this exceeds ~50 ms on the phone, move the SQL call to a background
+      // isolate (see CLAUDE.md §12 and docs/HANDOFF_app.md perf section).
+      final String label = afterKey == null ? 'firstPage' : 'keysetPage';
+      debugPrint(
+        '[LexiLoom] $label: ${sw.elapsedMilliseconds} ms  (${result.length} headwords)',
+      );
+    }
+
+    return result;
   }
 
   @override
@@ -108,6 +124,7 @@ class SqliteLemmaRepository implements LemmaRepository {
     if (ftsQuery.isEmpty) return const [];
 
     final int batchSize = limit * 3;
+    final Stopwatch? sw = kDebugMode ? (Stopwatch()..start()) : null;
 
     // FTS5 column filter syntax: 'text_unaccented : "term"*' restricts the
     // prefix match to the text_unaccented column so accented input (e.g. 'bän')
@@ -127,7 +144,16 @@ class SqliteLemmaRepository implements LemmaRepository {
       [coreOnly ? 1 : 0, ftsQuery, batchSize],
     );
 
-    return _deduplicateHeadwords(rows, limit);
+    final List<Headword> result = _deduplicateHeadwords(rows, limit);
+
+    if (kDebugMode) {
+      sw!.stop();
+      debugPrint(
+        '[LexiLoom] search "$query": ${sw.elapsedMilliseconds} ms  (${result.length} headwords)',
+      );
+    }
+
+    return result;
   }
 
   // ── Private helpers ───────────────────────────────────────────────────────
