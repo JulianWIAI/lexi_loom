@@ -156,12 +156,15 @@ def test_structural_check_requires_both_tag_and_form_of_list() -> None:
 # First-sense-primary heuristic
 # ---------------------------------------------------------------------------
 
-def test_was_first_sense_primary() -> None:
-    """'was' is detected as form-of via first-sense-primary.
+def test_was_kept_as_lemma_under_all_senses_rule() -> None:
+    """'was' is kept as a lemma because it has a substantive secondary sense.
 
     Real structure: sense 0 has structural form-of fields (form_of=[{be}],
     tags=['form-of']); sense 1 is a real colloquial usage note with no form_of.
-    Old all-senses rule would return False; first-sense-primary returns True.
+    All-senses rule: entry is form-of ONLY when every sense is form-of.
+    'was' has a substantive sense 1, so is_form_of returns (False, None).
+    is_first_sense_primary() correctly identifies it as a first-sense-primary
+    pattern (for reporting), but that does not affect filter decisions.
     """
     entry = {
         'word': 'was',
@@ -180,15 +183,15 @@ def test_was_first_sense_primary() -> None:
         ],
     }
     is_fo, target = is_form_of(entry)
-    assert is_fo is True, "first-sense-primary must catch 'was'"
-    assert target == 'be'
+    assert is_fo is False, "all-senses rule keeps 'was' because sense 1 is substantive"
+    assert target is None
 
 
-def test_first_sense_primary_uses_gloss_prefix_too() -> None:
-    """First-sense-primary also applies when only the gloss prefix matches.
+def test_left_verb_kept_as_lemma_under_all_senses_rule() -> None:
+    """'left [verb]' is kept as a lemma because it has a substantive secondary sense.
 
-    If the first sense matches a gloss prefix (no structural tags), it still
-    triggers first-sense-primary regardless of subsequent senses.
+    Sense 0 matches a gloss-prefix form-of marker; sense 1 is a real adjective
+    definition.  Under the all-senses rule the entry is NOT form-of.
     """
     entry = {
         'word': 'left',
@@ -206,9 +209,9 @@ def test_first_sense_primary_uses_gloss_prefix_too() -> None:
         ],
     }
     is_fo, target = is_form_of(entry)
-    # First sense is form-of → entry is treated as form-of
-    assert is_fo is True
-    assert target == 'leave'
+    # Substantive sense 1 → entry is kept as a lemma
+    assert is_fo is False
+    assert target is None
 
 
 def test_first_sense_substantive_keeps_entry() -> None:
@@ -401,8 +404,9 @@ def test_is_first_sense_primary_true_when_secondary_substantive() -> None:
     """is_first_sense_primary returns True for 'was'-like entries.
 
     The entry has a form-of first sense and a substantive second sense.
-    is_form_of() returns True (first-sense-primary), and is_first_sense_primary
-    also returns True because at least one subsequent sense is substantive.
+    is_form_of() returns False (all-senses rule keeps the entry as a lemma),
+    but is_first_sense_primary returns True because the FIRST sense IS form-of
+    while at least one subsequent sense is substantive.  Used for reporting only.
     """
     entry = {
         'word': 'was',

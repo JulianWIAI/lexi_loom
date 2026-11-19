@@ -1,0 +1,58 @@
+# Closed-class forcelist for all languages.
+# These purely grammatical words are excluded by form-of rules but must
+# appear in the pack so learners can look them up.
+# Each entry inherits concept links from its parent_lemma.
+#
+# Format: word<TAB>lang<TAB>pos<TAB>parent_lemma
+# - word: the surface form to insert (capitalization matters for display)
+# - lang: BCP-47 language code
+# - pos: part-of-speech string (must match a POS the app expects, e.g. article/pron/prep)
+# - parent_lemma: lowercased headword whose concept links are copied
+
+# French — contracted articles and plural forms
+les	fr	article	le
+des	fr	article	un
+du	fr	prep	de
+au	fr	prep	à
+aux	fr	prep	à
+
+# Dutch — common pronouns missing from pack
+je	nl	pron	jij
+we	nl	pron	wij
+ze	nl	pron	zij
+dit	nl	pron	deze
+
+# Italian — contracted prepositions and core verb forms
+del	it	prep	di
+della	it	prep	di
+nel	it	prep	in
+nei	it	prep	in
+nella	it	prep	in
+nelle	it	prep	in
+dei	it	prep	di
+sono	it	verb	essere
+è	it	verb	essere
+ti	it	pron	tu
+i	it	article	il
+
+# Spanish — contracted preposition and pure pronoun forms
+del	es	prep	de
+me	es	pron	yo
+los	es	article	el
+unos	es	article	un
+
+# German — article inflections
+die	de	article	der
+dem	de	article	der
+des	de	article	der
+das	de	article	der
+mich	de	pron	ich
+mir	de	pron	ich
+ihn	de	pron	er
+ihm	de	pron	er
+
+# English — be-verb forms as lookup entries
+are	en	verb	be
+is	en	verb	be
+were	en	verb	be
+been	en	verb	be

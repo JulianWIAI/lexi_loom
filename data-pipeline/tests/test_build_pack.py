@@ -271,7 +271,14 @@ class TestFreqRegressionFix:
     """
 
     def test_banco_keeps_freq_when_also_noun(self):
-        """A word that is both a form-of (verb) and a real noun keeps its rank."""
+        """A word that is both a form-of (verb) and a real noun keeps its rank.
+
+        Under R1 modified: banco is in lemma_words (independent noun entry exists).
+        U(bancar) = raw_count(bancar) = 100 (no unambiguous forms credit it).
+        Threshold = FREQ_ROLLUP_MIN_OWN_SHARE * banco_count = 0.10 * 32,880 = 3,288.
+        100 < 3,288 → bancar does NOT receive banco's frequency credit.
+        Result: banco rank 1 (retains own 32,880), bancar rank 2 (retains own 100).
+        """
         from pipeline.build_pack import _recompute_freq_ranks
         # 'banco' appears as a form-of 'bancar' (verb) but also as a noun.
         raw_freq = {'banco': (1103, 32880), 'bancar': (5000, 100)}
@@ -279,10 +286,9 @@ class TestFreqRegressionFix:
         lemma_words = {'banco'}              # noun entry survived the form-of check
         result = _recompute_freq_ranks(raw_freq, form_of_map, lemma_words)
         assert 'banco' in result, "'banco' must keep its freq_rank when it is also a noun"
-        # bancar absorbs banco's count (32880 + 100 = 32980) so bancar is rank 1;
-        # banco retains its own count (32880) and falls to rank 2.
-        assert result['bancar'] == 1, "bancar absorbs banco's count so bancar is rank 1"
-        assert result['banco'] == 2, "banco keeps its own count and is ranked 2"
+        # U(bancar) = 100 < 10% of banco's 32,880 = 3,288 → no credit transfer.
+        assert result['banco'] == 1, "banco keeps its full count and is ranked 1"
+        assert result['bancar'] == 2, "bancar's U(100) < 10% of banco(32880), so no credit"
 
     def test_english_zero_affected_explained(self):
         """An English ambiguous word (adj + verb-form-of) keeps its rank.
