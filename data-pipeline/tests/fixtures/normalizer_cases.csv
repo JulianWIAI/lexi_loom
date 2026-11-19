@@ -1,0 +1,69 @@
+# Normalizer test cases for text_unaccented() and text_sort().
+# Columns: input,lang,fn,expected
+# fn: "unaccented" = text_unaccented(input)
+#     "sort"       = text_sort(input, lang)
+# Lines starting with '#' are comments and are skipped by the test loader.
+input,lang,fn,expected
+# --- ß: _NONDECOMPOSABLE maps ß → ss in text_unaccented (P1 fix) ---
+ß,de,unaccented,ss
+ẞ,de,unaccented,ss
+Straße,de,unaccented,strasse
+# --- ß in sort key: _DE_SORT_EXPAND maps ß → ss (unchanged) ---
+ß,de,sort,ss
+Straße,de,sort,strasse
+# --- Nordic/French non-decomposable letters ---
+ø,no,unaccented,o
+Ø,no,unaccented,o
+Øre,no,unaccented,ore
+Øre,no,sort,ore
+æ,no,unaccented,ae
+Æ,no,unaccented,ae
+œ,fr,unaccented,oe
+Œ,fr,unaccented,oe
+cœur,fr,unaccented,coeur
+cœur,fr,sort,coeur
+# --- Polish/Croatian non-decomposable letters ---
+ł,pl,unaccented,l
+Ł,pl,unaccented,l
+đ,hr,unaccented,d
+Đ,hr,unaccented,d
+# --- German umlauts: text_unaccented strips to base letter ---
+ä,de,unaccented,a
+ö,de,unaccented,o
+ü,de,unaccented,u
+Ä,de,unaccented,a
+Ö,de,unaccented,o
+Ü,de,unaccented,u
+# --- German umlauts in sort key: _DE_SORT_EXPAND expands to two-letter sequence ---
+ä,de,sort,ae
+ö,de,sort,oe
+ü,de,sort,ue
+Ä,de,sort,ae
+Ö,de,sort,oe
+Ü,de,sort,ue
+# --- Spanish ñ ---
+ñ,es,unaccented,n
+niño,es,unaccented,nino
+ñ,es,sort,n
+niño,es,sort,nino
+# --- French/Spanish accented vowels ---
+é,en,unaccented,e
+café,en,unaccented,cafe
+é,es,sort,e
+café,es,sort,cafe
+# --- Uppercase: lowercased in both functions ---
+HELLO,en,unaccented,hello
+ÜBER,de,unaccented,uber
+ÜBER,de,sort,ueber
+Bank,en,unaccented,bank
+Bank,en,sort,bank
+# --- German combined: multi-character words with umlauts ---
+über,de,unaccented,uber
+über,de,sort,ueber
+Überzeugung,de,unaccented,uberzeugung
+Überzeugung,de,sort,ueberzeugung
+# --- Plain ASCII unchanged ---
+bank,en,unaccented,bank
+bank,en,sort,bank
+árbol,es,unaccented,arbol
+árbol,es,sort,arbol

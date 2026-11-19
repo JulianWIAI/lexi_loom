@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 # Languages to validate (must match packs present in out/).
-_PACK_LANGS: list[str] = ['en', 'de', 'es']
+_PACK_LANGS: list[str] = ['en', 'de', 'es', 'fr', 'nl', 'it']
 
 # Minimum acceptable pair coverage percentage before a warning is printed.
 _PAIR_COVERAGE_WARN_THRESHOLD: float = 70.0
@@ -295,6 +295,77 @@ def _pair_coverage_matrix(
         print(f"  {w}")
 
     return warnings
+
+
+def _write_core_top300(
+    lang: str,
+    pack_conn: sqlite3.Connection,
+    out_dir: Path,
+) -> None:
+    """Write out/core_top300_<lang>.txt with the top-300 core headwords.
+
+    Each line shows the best freq_rank for the headword, the headword string,
+    all POS values (comma-separated), and the total concept count across rows.
+    Sorted by best freq_rank ascending so rank-1 appears first.
+
+    Args:
+        lang:      BCP-47 language code.
+        pack_conn: Open read-only connection to this language's pack.
+        out_dir:   Directory where core_top300_<lang>.txt will be written.
+    """
+    rows = pack_conn.execute(
+        """SELECT lower(l.text),
+                  MIN(l.freq_rank),
+                  GROUP_CONCAT(DISTINCT l.pos),
+                  COUNT(DISTINCT lc.concept_id)
+           FROM lemma l
+           JOIN lemma_concept lc ON lc.lemma_id = l.id
+           WHERE l.is_core = 1
+           GROUP BY lower(l.text)
+           ORDER BY MIN(l.freq_rank) ASC
+           LIMIT 300"""
+    ).fetchall()
+
+    path = out_dir / f'core_top300_{lang}.txt'
+    with path.open('w', encoding='utf-8') as fh:
+        fh.write(f"Core top 300 headwords: pack_{lang}.db\n")
+        fh.write("=" * 70 + "\n\n")
+        for hw, rank, pos_str, concept_cnt in rows:
+            fh.write(f"  rank {rank:5}  {hw:<25s}  [{pos_str}]  concepts: {concept_cnt}\n")
+
+    print(f"  Top-300 file written: {path}")
+
+
+def _report_first_sense_heuristic(
+    lang: str,
+    pack_conn: sqlite3.Connection,
+) -> None:
+    """Print first-sense-primary heuristic stats stored in pack meta.
+
+    build_pack writes three meta keys during the build:
+      first_sense_heuristic_primary_total   — all first-sense-primary skips
+      first_sense_heuristic_with_translations — those with secondary-sense
+                                               translations
+      first_sense_heuristic_samples          — comma-separated sample words
+
+    These indicate how many entries were skipped where later senses could
+    have contributed cross-language translations.
+
+    Args:
+        lang:      BCP-47 language code (for display only).
+        pack_conn: Open read-only connection to the pack.
+    """
+    meta = dict(pack_conn.execute("SELECT key, value FROM meta").fetchall())
+    total = meta.get('first_sense_heuristic_primary_total', 'n/a')
+    with_trans = meta.get('first_sense_heuristic_with_translations', 'n/a')
+    samples_raw = meta.get('first_sense_heuristic_samples', '')
+    samples = samples_raw[:200] if samples_raw else '(none)'
+
+    print(f"\nFirst-sense-primary heuristic (pack_{lang}.db):")
+    print(f"  Entries caught by first-sense rule (not strict all-senses):  {total}")
+    print(f"  Of those, with secondary senses that have translations:       {with_trans}")
+    if samples_raw:
+        print(f"  Samples (up to 30): {samples}")
 
 
 def _write_review_file(
@@ -593,12 +664,22 @@ def run_validate(out_dir: Path) -> None:
         print("  [SKIP] pack_en.db not loaded, cannot check orphans")
     print()
 
-    # --- Write review files -----------------------------------------------
+    # --- First-sense-primary heuristic report --------------------------------
 
     print("=" * 60)
-    print("Writing review files …")
+    print("First-sense-primary heuristic report")
+    print("=" * 60)
+    for lang, conn in pack_conns.items():
+        _report_first_sense_heuristic(lang, conn)
+    print()
+
+    # --- Write review files and top-300 lists --------------------------------
+
+    print("=" * 60)
+    print("Writing review files and core top-300 lists …")
     for lang, conn in pack_conns.items():
         _write_review_file(lang, conn, pack_conns, base_conn, out_dir)
+        _write_core_top300(lang, conn, out_dir)
     print()
 
     for conn in pack_conns.values():

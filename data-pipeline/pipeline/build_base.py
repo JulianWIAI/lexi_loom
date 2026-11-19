@@ -24,9 +24,10 @@ from pipeline.category_mapper import get_all_categories, map_topics
 from pipeline.db_schema import SCHEMA_VERSION, create_base_db
 from pipeline.entry_filter import EntryFilter
 
-# Languages we build packs for in Phase 0.
-# Only translation targets in this set are written to pending_link.
-_TARGET_LANGS: set[str] = {'en', 'de', 'es'}
+# Languages we build packs for.  Only translation targets in this set get
+# pending_link rows, so adding a language here and rebuilding base.db is the
+# only change needed before running build-pack for that language.
+_TARGET_LANGS: set[str] = {'en', 'de', 'es', 'fr', 'nl', 'it'}
 
 # Language metadata rows inserted into base.db.
 _LANGUAGE_ROWS: list[dict] = [
@@ -321,13 +322,13 @@ def run_build_base(raw_dir: Path, out_dir: Path) -> None:
                     cc_buffer.clear()
                     link_buffer.clear()
                     conn.commit()
-                    print(f"  {concept_count:,} concepts, {link_count:,} DE/ES links …",
+                    print(f"  {concept_count:,} concepts, {link_count:,} pending links …",
                           end='\r', flush=True)
 
         # Final flush.
         _flush_buffers(cur, cc_buffer, link_buffer)
         conn.commit()
-        print(f"\nDone: {concept_count:,} concepts, {link_count:,} DE/ES pending links, "
+        print(f"\nDone: {concept_count:,} concepts, {link_count:,} pending links, "
               f"{skipped:,} non-EN entries skipped.")
 
     finally:

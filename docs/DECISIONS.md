@@ -63,3 +63,15 @@ here with its date, rationale, and alternatives considered.
 **Finding 5 (extended validate):** validate now reports concept distribution, inflected-form count in core, identical-concept-set headwords, example_translation coverage, pair coverage matrix, and writes out/review_<lang>.txt for manual review.
 
 ---
+
+## 2026-11-19 — Italian articles stored as NULL
+
+**Decision:** `lemma.article` is NULL for all Italian entries. `_GENDER_TO_ARTICLE['it']` is set to `{}` in `build_pack.py`. Gender (m/f) is stored normally.
+
+**Rationale:** Italian article selection (il/lo/l'/la/i/gli/le) depends on the phonological context of the following word (masculine noun starting with s+consonant or z gets "lo", a vowel gets "l'", otherwise "il"), not on grammatical gender alone. The Wiktextract dump provides gender tags but not the phonological environment, so the article cannot be reliably derived. Shipping a guessed "il"/"la" would be wrong for a substantial fraction of entries (lo/gli/l') and mislead language learners.
+
+**Alternatives considered:** Hardcoding "il"/"la" as the most common masculine/feminine forms — rejected because it produces incorrect forms for a large minority (e.g. "lo studio", "l'uomo") with no way to flag them in the UI.
+
+**How the app should show Italian gender:** Display gender badge (m/f/n) only, omit the article slot. The word detail card shows e.g. "m" rather than "il m". This matches the approach used for English, which also has no stored article.
+
+**Follow-up:** If Wiktextract ever exposes a canonical article per headword (some entries include it in the head template expansion), revisit and populate the column in a rebuild.

@@ -6,9 +6,9 @@ re-runs are skipped when the local file already matches the server's
 Content-Length.
 
 Sources fetched:
-  - Kaikki.org Wiktextract dumps: English (EN), German (DE), Spanish (ES)
+  - Kaikki.org Wiktextract dumps: single all-languages EN dump (covers EN/DE/ES/FR/NL/IT)
   - Tatoeba: sentences.csv, links.csv
-  - hermitdave/FrequencyWords: en_50k.txt, de_50k.txt, es_50k.txt
+  - hermitdave/FrequencyWords: en, de, es, fr, nl, it 50k frequency lists
 
 Architecture position: cli.py → fetch.py → data-pipeline/raw/
 """
@@ -70,6 +70,21 @@ _DOWNLOADS: list[tuple[str, str, str]] = [
         "freq_es.txt",
         "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/es/es_50k.txt",
         "ES frequency list (hermitdave)",
+    ),
+    (
+        "freq_fr.txt",
+        "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/fr/fr_50k.txt",
+        "FR frequency list (hermitdave)",
+    ),
+    (
+        "freq_nl.txt",
+        "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/nl/nl_50k.txt",
+        "NL frequency list (hermitdave)",
+    ),
+    (
+        "freq_it.txt",
+        "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/it/it_50k.txt",
+        "IT frequency list (hermitdave)",
     ),
 ]
 

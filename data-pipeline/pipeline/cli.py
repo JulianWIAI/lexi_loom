@@ -4,7 +4,7 @@ Parses the top-level command name from sys.argv and dispatches to the
 appropriate pipeline module.  All heavy logic lives in the modules; this file
 only handles argument parsing and directory resolution.
 
-Architecture position: main.py → cli.py → fetch / build_base / build_pack / validate
+Architecture position: main.py → cli.py → fetch / build_base / build_pack / validate / export_app
 """
 
 from __future__ import annotations
@@ -80,6 +80,25 @@ def _cmd_validate(args: argparse.Namespace) -> None:
     run_validate(_OUT_DIR)
 
 
+def _cmd_export_app(args: argparse.Namespace) -> None:
+    """Dispatch the 'export-app' command to pipeline.export_app.run_export_app.
+
+    Writes app-ready trimmed databases to data-pipeline/out/app/:
+      - base_app.db: base.db with pending_link removed and concepts filtered
+        to those referenced by the exported packs.
+      - pack_<lang>.db for each exported language: non-core rows without any
+        cross-language concept are removed; FTS is rebuilt; file is VACUUMed.
+
+    If no languages are given, all pack_<lang>.db files in out/ are included.
+
+    Args:
+        args: Parsed command-line arguments.  Expected attribute:
+              args.langs (list[str] | None) — optional list of BCP-47 codes.
+    """
+    from pipeline.export_app import run_export_app
+    run_export_app(_OUT_DIR, args.langs or None)
+
+
 # ---------------------------------------------------------------------------
 # Argument parser
 # ---------------------------------------------------------------------------
@@ -128,6 +147,25 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Run integrity and coverage checks on the generated databases.",
     )
 
+    # -- export-app --
+    export_app_parser = subparsers.add_parser(
+        "export-app",
+        help=(
+            "Write app-ready trimmed databases to out/app/. "
+            "Drops pipeline-only data, trims non-core rows without cross-language "
+            "translations, rebuilds FTS, and VACUUMs each file."
+        ),
+    )
+    export_app_parser.add_argument(
+        "langs",
+        metavar="LANG",
+        nargs="*",
+        help=(
+            "BCP-47 language codes to include, e.g. 'en de es'. "
+            "If omitted, all pack_<lang>.db files in out/ are used."
+        ),
+    )
+
     return parser
 
 
@@ -150,6 +188,7 @@ def run() -> None:
         "build-base":  _cmd_build_base,
         "build-pack":  _cmd_build_pack,
         "validate":    _cmd_validate,
+        "export-app":  _cmd_export_app,
     }
 
     handler = dispatch.get(args.command)

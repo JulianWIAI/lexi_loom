@@ -12,16 +12,42 @@ Architecture position: imported by build_pack.py and tatoeba_index.py.
 import unicodedata
 
 
-# German umlaut expansion table for sort-key generation.
+# Characters that Unicode NFD decomposition does NOT split into base+diacritic,
+# so they must be substituted explicitly before the NFD step.
+# Applied in text_unaccented() so that searching "strasse" finds "Straße",
+# "coeur" finds "cœur", "ore" finds "Øre", etc.
+# Applied on both the index side (lemma.text_unaccented column) and the query
+# side (tatoeba_index tokenization), because text_unaccented() is shared.
+_NONDECOMPOSABLE: dict[str, str] = {
+    # German sharp s — both casing variants
+    'ß': 'ss', 'ẞ': 'ss',
+    # Nordic/French letters absent from NFD output
+    'ø': 'o',  'Ø': 'o',
+    'æ': 'ae', 'Æ': 'ae',
+    'œ': 'oe', 'Œ': 'oe',
+    # Polish/South-Slavic letters absent from NFD output
+    'ł': 'l',  'Ł': 'l',
+    'đ': 'd',  'Đ': 'd',
+    # Dutch IJ ligature (U+0132/U+0133): NFD does not split these into I+J.
+    # Rare in Wiktextract but present in some ISO 8859-1 era data.
+    'Ĳ': 'ij', 'ĳ': 'ij',
+}
+
+# Pre-build a translation table (ordinal → str) so it is computed once at
+# import time, not on every call to text_unaccented().
+_NONDECOMPOSABLE_TABLE = str.maketrans(_NONDECOMPOSABLE)
+
+# German umlaut expansion table for sort-key generation only.
 # In standard German dictionary ordering, ä sorts between az and b (not after z),
-# achieved by expanding ä → ae before alphabetising.  This map is applied only in
-# text_sort(); text_unaccented() uses straight diacritic removal so that a search
-# for "a" still matches "ä".
+# achieved by expanding ä → ae before alphabetising.  Applied only in
+# text_sort('de'); text_unaccented() strips ä → a via NFD so that a search
+# for "a" still matches "ä".  ß is NOT listed here because _NONDECOMPOSABLE
+# already converts it to "ss" before text_sort calls text_unaccented().
 _DE_SORT_EXPAND: dict[str, str] = {
     'ä': 'ae', 'Ä': 'ae',
     'ö': 'oe', 'Ö': 'oe',
     'ü': 'ue', 'Ü': 'ue',
-    'ß': 'ss',
+    'ß': 'ss',  # kept for safety; _NONDECOMPOSABLE handles it in text_unaccented
 }
 
 
@@ -29,32 +55,44 @@ def text_unaccented(text: str) -> str:
     """Return the lowercased, diacritic-stripped form of *text*.
 
     Algorithm:
-    1. NFD-decompose the string so that é becomes e + combining-acute.
+    0. Substitute characters that NFD cannot decompose (ß→ss, ø→o, æ→ae,
+       œ→oe, ł→l, đ→d, Ĳ/ĳ→ij, and their uppercase variants) via
+       _NONDECOMPOSABLE_TABLE.
+    1. NFD-decompose the result so that é becomes e + combining-acute.
     2. Drop every code point whose Unicode category is 'Mn' (Non-spacing Mark),
-       which includes all combining diacritics produced by step 1.
+       which covers all combining diacritics produced by step 1.
     3. Lowercase the result.
 
-    This is the value stored in ``lemma.text_unaccented`` and used by FTS5
-    prefix search and by Tatoeba whole-word matching.
+    This value is stored in ``lemma.text_unaccented`` (FTS5 index column) and
+    used by tatoeba_index tokenization (query side), so fixing it here fixes
+    both directions simultaneously.
 
     Args:
         text: Any Unicode string.
 
     Returns:
-        Lowercase string with diacritics stripped.
+        Lowercase string with diacritics stripped and non-decomposable
+        characters substituted.
 
     Examples:
-        >>> text_unaccented("Schloß")
-        'schloss'
+        >>> text_unaccented("Straße")
+        'strasse'
+        >>> text_unaccented("cœur")
+        'coeur'
+        >>> text_unaccented("Øre")
+        'ore'
         >>> text_unaccented("café")
         'cafe'
         >>> text_unaccented("niño")
         'nino'
     """
-    # NFD decomposition separates base letter from its accents.
-    decomposed = unicodedata.normalize('NFD', text)
-    # Category 'Mn' = Non-spacing Mark (combining diacritics).
+    # Step 0: replace characters NFD does not decompose.
+    pre = text.translate(_NONDECOMPOSABLE_TABLE)
+    # Step 1: NFD decomposition separates base letters from their accents.
+    decomposed = unicodedata.normalize('NFD', pre)
+    # Step 2: Category 'Mn' = Non-spacing Mark (combining diacritics).
     without_marks = ''.join(ch for ch in decomposed if unicodedata.category(ch) != 'Mn')
+    # Step 3: lowercase.
     return without_marks.lower()
 
 
