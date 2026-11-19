@@ -33,12 +33,12 @@ const String kBaseDbFile = 'base.db';
 /// Minimum supported pack schema_version (inclusive).
 ///
 /// Bump [kSchemaVersionMin] when older packs become incompatible.
-const int kSchemaVersionMin = 1;
+const int kSchemaVersionMin = 2;
 
 /// Maximum supported pack schema_version (inclusive).
 ///
 /// Bump [kSchemaVersionMax] when a new schema version ships.
-const int kSchemaVersionMax = 1;
+const int kSchemaVersionMax = 2;
 
 // ── Settings keys ─────────────────────────────────────────────────────────────
 // Used by SettingsService to read/write SharedPreferences.

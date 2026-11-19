@@ -64,7 +64,7 @@ CREATE INDEX idx_example_lemma   ON example(lemma_id);
 -- ── Meta ─────────────────────────────────────────────────────────────────────
 
 INSERT INTO meta VALUES('lang',           'de');
-INSERT INTO meta VALUES('schema_version', '1');
+INSERT INTO meta VALUES('schema_version', '2');
 INSERT INTO meta VALUES('build_date',     '2026-11-18');
 INSERT INTO meta VALUES('mode',           'full');
 INSERT INTO meta VALUES('sources',        'fixture');

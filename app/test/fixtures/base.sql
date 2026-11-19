@@ -44,7 +44,7 @@ CREATE TABLE concept_category(
 
 -- ── Meta ─────────────────────────────────────────────────────────────────────
 
-INSERT INTO meta VALUES('schema_version', '1');
+INSERT INTO meta VALUES('schema_version', '2');
 INSERT INTO meta VALUES('build_date',     '2026-11-18');
 
 -- ── Languages ────────────────────────────────────────────────────────────────

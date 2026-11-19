@@ -54,11 +54,11 @@ void main() {
     setUp(() => db = DbBuilder.buildFromFixture('base'));
     tearDown(() => db.close());
 
-    test('schema_version is 1', () {
+    test('schema_version is 2', () {
       final ResultSet rows = db.select(
         "SELECT value FROM meta WHERE key='schema_version'",
       );
-      expect(rows.single['value'], '1');
+      expect(rows.single['value'], '2');
     });
 
     test('build_date is set', () {
