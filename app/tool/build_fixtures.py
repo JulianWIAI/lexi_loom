@@ -8,12 +8,19 @@ The generated .db files are gitignored (see app/.gitignore); only the .sql
 sources are committed. Run this script once after cloning, and again
 whenever a fixture .sql file changes.
 
+Each output database has its meta.build_date overwritten with today's ISO
+date (YYYY-MM-DD).  PackManager._copyAssetIfNewer compares build_date to
+decide whether the installed copy on-device needs updating; using today's
+date ensures a fresh build_fixtures.py run always produces a file that is
+treated as "newer" than a previous day's install.
+
 Usage (from the repo root):
     python app/tool/build_fixtures.py
 
 Python standard library only; no third-party dependencies required.
 """
 
+import datetime
 import sqlite3
 import sys
 from pathlib import Path
@@ -57,6 +64,13 @@ def build_db(sql_path: Path, db_path: Path) -> None:
         # executescript runs the entire file as a series of statements.
         # It implicitly commits any open transaction before executing.
         conn.executescript(sql)
+        # Overwrite build_date with today so PackManager always treats a
+        # freshly built fixture as newer than any previously installed copy.
+        today = datetime.date.today().isoformat()
+        conn.execute(
+            "UPDATE meta SET value = ? WHERE key = 'build_date'",
+            (today,),
+        )
         conn.commit()
     finally:
         conn.close()

@@ -205,11 +205,12 @@ class PackManager {
 
   // ── Helpers ──────────────────────────────────────────────────────────────────
 
-  /// Copies the asset at [assetPath] to [destPath] if the destination does not
-  /// exist or if the asset's build_date is strictly newer.
+  /// Copies the asset at [assetPath] to [destPath] when the destination is
+  /// absent, when the asset byte count differs from the installed file's size
+  /// (debug builds only), or when the asset's build_date is strictly newer.
   ///
-  /// The comparison is done by writing the asset to a temp file, reading both
-  /// meta.build_date values, and replacing only when the asset is newer.
+  /// The date comparison uses a temp file so the installed copy is never
+  /// partially overwritten during the check.
   static Future<void> _copyAssetIfNewer({
     required String assetPath,
     required String destPath,
@@ -230,8 +231,18 @@ class PackManager {
       return;
     }
 
-    // Write the asset to a temp file so we can open it as a database and read
-    // its build_date without permanently replacing the installed copy.
+    // In debug builds, replace immediately when byte counts differ.  This
+    // catches fixture edits where only content changed without bumping
+    // build_date — the most common developer-side failure mode (e.g. the
+    // Straße text_unaccented fix that changed content but not the date).
+    if (kDebugMode && bytes.length != destFile.lengthSync()) {
+      await destFile.writeAsBytes(bytes, flush: true);
+      return;
+    }
+
+    // Release builds (and debug builds with equal sizes): compare build_date.
+    // Write the asset to a temp file so we can read its meta without
+    // permanently replacing the installed copy.
     final String tmpPath = '$destPath.tmp';
     final File tmpFile = File(tmpPath);
     try {
@@ -240,15 +251,46 @@ class PackManager {
       final String? assetDate = _readBuildDate(tmpPath);
       final String? installedDate = _readBuildDate(destPath);
 
-      // Replace the installed copy only when the asset is strictly newer.
-      // ISO date strings sort lexicographically, so string comparison is valid.
-      if (assetDate != null &&
-          (installedDate == null || assetDate.compareTo(installedDate) > 0)) {
+      // [shouldReplaceDest] encapsulates the decision so it can be tested
+      // independently of the file system.
+      if (shouldReplaceDest(
+        assetByteCount: bytes.length,
+        installedByteCount: destFile.lengthSync(),
+        assetDate: assetDate,
+        installedDate: installedDate,
+        isDebug: kDebugMode,
+      )) {
         await tmpFile.copy(destPath);
       }
     } finally {
       if (tmpFile.existsSync()) tmpFile.deleteSync();
     }
+  }
+
+  /// Returns true when the asset bytes should overwrite the installed file.
+  ///
+  /// Decision rules (applied in order):
+  ///   1. Debug mode **and** byte counts differ → replace (catches content
+  ///      changes that did not bump build_date, e.g. fixture SQL edits).
+  ///   2. No asset build_date → skip (asset has no metadata).
+  ///   3. No installed build_date → replace (installed copy is malformed).
+  ///   4. Asset build_date strictly newer (lexicographic ISO-date compare) →
+  ///      replace.
+  ///   5. Otherwise → skip.
+  ///
+  /// Exposed for unit testing; not part of the public API.
+  @visibleForTesting
+  static bool shouldReplaceDest({
+    required int assetByteCount,
+    required int installedByteCount,
+    required String? assetDate,
+    required String? installedDate,
+    bool isDebug = kDebugMode,
+  }) {
+    if (isDebug && assetByteCount != installedByteCount) return true;
+    if (assetDate == null) return false;
+    if (installedDate == null) return true;
+    return assetDate.compareTo(installedDate) > 0;
   }
 
   /// Attempts to load [assetPath] from the app bundle, returning null if

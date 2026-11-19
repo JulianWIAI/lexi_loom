@@ -264,6 +264,111 @@ void main() {
     });
   });
 
+  // ── PackManager.shouldReplaceDest ──────────────────────────────────────────
+
+  group('PackManager.shouldReplaceDest', () {
+    // These tests cover the stale-pack bug: a fixture edit that changes content
+    // without bumping build_date would previously leave the old pack on-device.
+
+    test('first install (no installed file) always replaces', () {
+      expect(
+        PackManager.shouldReplaceDest(
+          assetByteCount: 1000,
+          installedByteCount: 1000,
+          assetDate: '2026-11-18',
+          installedDate: null,
+          isDebug: false,
+        ),
+        isTrue,
+      );
+    });
+
+    test('strictly newer build_date replaces in release mode', () {
+      expect(
+        PackManager.shouldReplaceDest(
+          assetByteCount: 1000,
+          installedByteCount: 1000,
+          assetDate: '2026-11-19',
+          installedDate: '2026-11-18',
+          isDebug: false,
+        ),
+        isTrue,
+      );
+    });
+
+    test('same build_date and same size does not replace in release mode', () {
+      expect(
+        PackManager.shouldReplaceDest(
+          assetByteCount: 1000,
+          installedByteCount: 1000,
+          assetDate: '2026-11-18',
+          installedDate: '2026-11-18',
+          isDebug: false,
+        ),
+        isFalse,
+      );
+    });
+
+    test('older build_date does not replace', () {
+      expect(
+        PackManager.shouldReplaceDest(
+          assetByteCount: 1000,
+          installedByteCount: 1000,
+          assetDate: '2026-11-17',
+          installedDate: '2026-11-18',
+          isDebug: false,
+        ),
+        isFalse,
+      );
+    });
+
+    test('same build_date but different byte count replaces in debug mode '
+        '(the stale-pack bug scenario)', () {
+      // Simulates: pack_de.sql was edited (Straße text_unaccented fixed),
+      // build_fixtures.py re-ran, but build_date stayed '2026-11-18'.
+      // The rebuilt .db is a different size; debug mode must force a copy.
+      expect(
+        PackManager.shouldReplaceDest(
+          assetByteCount: 52000, // pack after fix
+          installedByteCount: 51800, // pack before fix
+          assetDate: '2026-11-18',
+          installedDate: '2026-11-18',
+          isDebug: true,
+        ),
+        isTrue,
+      );
+    });
+
+    test(
+      'same build_date and same byte count does not replace even in debug mode',
+      () {
+        expect(
+          PackManager.shouldReplaceDest(
+            assetByteCount: 51800,
+            installedByteCount: 51800,
+            assetDate: '2026-11-18',
+            installedDate: '2026-11-18',
+            isDebug: true,
+          ),
+          isFalse,
+        );
+      },
+    );
+
+    test('missing asset date skips copy regardless of debug mode', () {
+      expect(
+        PackManager.shouldReplaceDest(
+          assetByteCount: 1000,
+          installedByteCount: 1000,
+          assetDate: null,
+          installedDate: '2026-11-18',
+          isDebug: true,
+        ),
+        isFalse,
+      );
+    });
+  });
+
   group('LanguageRow construction', () {
     test('fields match fixture base.db values for English', () {
       final Database db = DbBuilder.buildFromFixture('base');
