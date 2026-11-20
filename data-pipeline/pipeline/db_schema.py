@@ -15,9 +15,13 @@ import sqlite3
 # Schema version written to meta.schema_version in both database types.
 # Increment this whenever any table definition changes.
 # Version 2: pending_link gains (pos, entry_idx) columns for per-entry concept
-# linking; example drops translation_en and gains author; example_translation
-# table added.
-SCHEMA_VERSION: str = "2"
+#            linking; example drops translation_en and gains author;
+#            example_translation table added.
+# Version 3: pending_link.entry_idx (INTEGER ordinal) replaced by entry_key
+#            (TEXT stable hash of word+pos+first_gloss) so concept assignments
+#            survive form-of detector updates without shifting; form_index and
+#            lemma_relation tables added to pack schema.
+SCHEMA_VERSION: str = "3"
 
 
 def create_base_db(conn: sqlite3.Connection) -> None:
@@ -101,19 +105,21 @@ def create_base_db(conn: sqlite3.Connection) -> None:
 
     # pending_link: temporary staging table written by build_base.py and read
     # by build_pack.py to link target-language lemmas to their concepts.
-    # (pos, entry_idx) narrow the link to a specific entry within (word_lower, pos)
+    # (pos, entry_key) narrow the link to a specific entry within (word_lower, pos)
     # so that noun rows do not receive verb concepts and vice versa.
-    # entry_idx is the 0-based order of appearance within (word_lower, pos) in the
-    # English dump for EN rows; always 0 for DE/ES translation targets because the
-    # target-language dump order is independent of the English dump order.
+    # entry_key is a stable 12-hex-char hash of (word, pos, first_gloss) —
+    # see entry_utils.stable_entry_key().  For non-EN translation targets the
+    # sentinel value "0" is used because the target-language entry order is
+    # independent of the English dump and only one entry per (word, pos) is
+    # expected for those languages.
     cur.execute("""
         CREATE TABLE pending_link (
             lang_code  TEXT NOT NULL,     -- BCP-47 target language, e.g. 'de'
             word_lower TEXT NOT NULL,     -- lowercased lemma
             pos        TEXT NOT NULL,     -- part of speech of the source EN entry
-            entry_idx  INTEGER NOT NULL,  -- 0-based index within (word_lower, pos)
+            entry_key  TEXT NOT NULL,     -- stable hash; replaces ordinal entry_idx
             concept_id INTEGER NOT NULL,
-            PRIMARY KEY (lang_code, word_lower, pos, entry_idx, concept_id),
+            PRIMARY KEY (lang_code, word_lower, pos, entry_key, concept_id),
             FOREIGN KEY (concept_id) REFERENCES concept(id)
         )
     """)
@@ -121,7 +127,7 @@ def create_base_db(conn: sqlite3.Connection) -> None:
     # Index for fast lookup of pending links during pack builds.
     cur.execute("""
         CREATE INDEX idx_pending_link_lang_word
-            ON pending_link(lang_code, word_lower, pos, entry_idx)
+            ON pending_link(lang_code, word_lower, pos, entry_key)
     """)
 
     conn.commit()
@@ -206,6 +212,37 @@ def create_pack_db(conn: sqlite3.Connection) -> None:
         )
     """)
 
+    # form_index: inflected and variant forms of core lemmas for app-side lookup.
+    # Covers all forms[] from core lemma entries plus the top-20 k frequency
+    # strings that map to any core lemma.  Allows the search bar and
+    # future morphological lookup to find a lemma from any of its surface forms.
+    cur.execute("""
+        CREATE TABLE form_index (
+            form            TEXT NOT NULL,
+            form_unaccented TEXT NOT NULL,
+            lemma_id        INTEGER NOT NULL,
+            pos             TEXT,     -- POS tag of this form (from Wiktextract forms[].tags)
+            features        TEXT,     -- comma-separated morphological tags, e.g. 'plural,nominative'
+            PRIMARY KEY (form, lemma_id),
+            FOREIGN KEY (lemma_id) REFERENCES lemma(id)
+        )
+    """)
+
+    # lemma_relation: synonym and antonym links extracted from Wiktionary sense data.
+    # related_lemma_id is set post-insert when a matching lemma row is found in
+    # this pack; NULL when the related word is not in this pack.
+    cur.execute("""
+        CREATE TABLE lemma_relation (
+            lemma_id         INTEGER NOT NULL,
+            relation         TEXT NOT NULL,     -- 'syn' or 'ant'
+            related_text     TEXT NOT NULL,     -- text as it appears in Wiktionary
+            related_lemma_id INTEGER,           -- NULL if not found in this pack
+            sense_hint       TEXT,              -- gloss hint if relation is sense-specific
+            PRIMARY KEY (lemma_id, relation, related_text),
+            FOREIGN KEY (lemma_id) REFERENCES lemma(id)
+        )
+    """)
+
     # lemma_fts: FTS5 content table for prefix-based accent-insensitive search.
     # prefix='2 3 4' indexes 2-, 3- and 4-character prefixes for fast prefix queries.
     # content='lemma' + content_rowid='id' mean FTS data is derived from lemma rows.
@@ -241,6 +278,16 @@ def create_pack_db(conn: sqlite3.Connection) -> None:
     # Translation lookup by example (used when rendering word detail cards).
     cur.execute("""
         CREATE INDEX idx_example_translation ON example_translation(example_id)
+    """)
+
+    # Form lookup by unaccented string for accent-insensitive morphological search.
+    cur.execute("""
+        CREATE INDEX idx_form_index_unaccented ON form_index(form_unaccented)
+    """)
+
+    # Relation lookup by lemma.
+    cur.execute("""
+        CREATE INDEX idx_lemma_relation_lemma ON lemma_relation(lemma_id, relation)
     """)
 
     conn.commit()

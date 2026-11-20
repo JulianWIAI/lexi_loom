@@ -9,3 +9,5 @@ got	en	Manglish/obligative sense keeps entry alive but inflected-form frequency 
 did	en	Noun/abbreviation entry inherits the high frequency of the verb past-tense; "do" is the core word
 am	en	Abbreviation entry inherits frequency of the first-person verb form; not a vocabulary learning target
 won	en	Noun homograph inherits frequency of the verb past-tense form; re-evaluate after each rebuild
+don	en	Informal address / noun; inherits frequency of "do" (3rd pers present); not a vocabulary learning target
+ca	fr	Colloquial phonetic abbreviation ("ça"); the accent-stripped form contaminates the core frequency slot

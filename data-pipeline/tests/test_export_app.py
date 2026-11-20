@@ -91,9 +91,9 @@ def _make_base_file(path: Path, concept_ids: list[int]) -> None:
     # Insert a few rows into pending_link to verify it is dropped on export.
     for cid in concept_ids[:2]:
         con.execute(
-            """INSERT INTO pending_link(lang_code, word_lower, pos, entry_idx, concept_id)
+            """INSERT INTO pending_link(lang_code, word_lower, pos, entry_key, concept_id)
                VALUES (?, ?, ?, ?, ?)""",
-            ("en", f"word_{cid}", "noun", 0, cid),
+            ("en", f"word_{cid}", "noun", "abc123def456", cid),
         )
     con.commit()
     con.close()

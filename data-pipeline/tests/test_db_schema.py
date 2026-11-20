@@ -72,22 +72,26 @@ class TestBaseDbSchema:
         """pending_link lookup index is present."""
         assert 'idx_pending_link_lang_word' in _index_names(base_conn)
 
-    def test_pending_link_has_pos_and_entry_idx(self, base_conn: sqlite3.Connection) -> None:
-        """pending_link accepts rows with pos and entry_idx columns (Phase 0C schema)."""
+    def test_pending_link_has_pos_and_entry_key(self, base_conn: sqlite3.Connection) -> None:
+        """pending_link accepts rows with pos and entry_key columns (schema v3).
+
+        entry_key replaces the former entry_idx (INTEGER ordinal) with a stable
+        TEXT hash so concept assignments survive form-of detector changes.
+        """
         base_conn.execute(
             "INSERT INTO concept(stable_key, gloss_en, pos) VALUES ('en:bank:noun:abc', 'A bank', 'noun')"
         )
         concept_id = base_conn.execute("SELECT last_insert_rowid()").fetchone()[0]
-        # Insert a pending link with the new (pos, entry_idx) columns.
+        # Insert a pending link with the new (pos, entry_key) columns.
         base_conn.execute(
-            "INSERT INTO pending_link(lang_code, word_lower, pos, entry_idx, concept_id) "
-            "VALUES ('de', 'bank', 'noun', 0, ?)",
+            "INSERT INTO pending_link(lang_code, word_lower, pos, entry_key, concept_id) "
+            "VALUES ('de', 'bank', 'noun', 'a3f8c021b7d4', ?)",
             (concept_id,),
         )
         row = base_conn.execute(
-            "SELECT pos, entry_idx FROM pending_link WHERE lang_code = 'de'"
+            "SELECT pos, entry_key FROM pending_link WHERE lang_code = 'de'"
         ).fetchone()
-        assert row == ('noun', 0)
+        assert row == ('noun', 'a3f8c021b7d4')
 
 
 class TestPackDbSchema:

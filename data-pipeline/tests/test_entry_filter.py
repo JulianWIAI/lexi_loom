@@ -38,27 +38,22 @@ class TestEntryFilterFormsListBased:
     """Rule 2: forms-list detection."""
 
     def test_form_only_word_is_skipped(self):
-        """A word that appears only in forms lists is excluded."""
+        """A word that appears only in forms lists is excluded (Rule 2).
+
+        Rule 2 returns (True, None) since the correct winner among potentially
+        multiple candidates cannot be determined without frequency data.  The
+        actual target is resolved later in build_pack._resolve_fo_winners().
+        """
         ef = EntryFilter()
-        lemma = _make_entry('weiß', 'adj', ['White.'], forms=['weißen', 'weißer'])
-        ef.ingest(lemma)
-        form_entry = _make_entry('weißen', 'adj', ['Some gloss.'])
-        ef.ingest(form_entry)
-        # 'weißen' has no independent non-form-of entry → skip
-        # (form_entry has real glosses but is in forms list; it has no entry that
-        # passed is_form_of cleanly as a non-fo headword... wait)
-        # Actually 'weißen' would go into _non_fo_headwords since is_form_of returns False
-        # So Rule 2 would NOT fire here. Rule 2 only fires for words with NO entry at all.
-        # Let's test with a word that has NO entry in the dump at all.
-        ef2 = EntryFilter()
         lemma2 = _make_entry('frei', 'adj', ['Free.'], forms=['freier', 'am_freiesten'])
-        ef2.ingest(lemma2)
+        ef.ingest(lemma2)
         # 'freier' has no entry in the dump at all → should be skipped
         ghost_entry = _make_entry('freier', 'adj', ['some real gloss'])
         # Do NOT ingest ghost_entry (simulate: freier has no dump entry)
-        skip, target = ef2.should_skip(ghost_entry)
+        skip, target = ef.should_skip(ghost_entry)
         assert skip, "'freier' should be skipped: in forms list, no independent entry"
-        assert target == 'frei'
+        # target is None for Rule 2; winner resolved later by U score in build_pack
+        assert target is None, "Rule 2 returns target=None; winner resolved by build_pack"
 
     def test_ambiguous_word_keeps_lemma(self):
         """A word that is both a form and an independent headword is kept."""
@@ -71,12 +66,32 @@ class TestEntryFilterFormsListBased:
         skip, _ = ef.should_skip(left_adj)
         assert not skip, "'left' has an independent entry → must not be skipped"
 
-    def test_fo_map_property(self):
-        """fo_map exposes forms-list entries for frequency rollup."""
+    def test_fo_map_multi_property(self):
+        """fo_map_multi exposes multi-valued forms-list entries for frequency rollup.
+
+        Each form maps to a list of candidate lemmas (since multiple lemma entries
+        can include the same form in their forms[] list).  The winning target is
+        resolved in build_pack._resolve_fo_winners() using U scores.
+        """
         ef = EntryFilter()
         lemma = _make_entry('frei', 'adj', ['Free.'], forms=['freier'])
         ef.ingest(lemma)
-        fo = ef.fo_map
-        # 'freier' has no independent entry → should appear in fo_map
+        fo = ef.fo_map_multi
+        # 'freier' has no independent entry → should appear in fo_map_multi
         assert 'freier' in fo
-        assert fo['freier'] == 'frei'
+        # Multi-valued: list of candidates containing 'frei'
+        assert 'frei' in fo['freier'], f"Expected 'frei' in candidates, got {fo['freier']}"
+
+    def test_fo_map_multi_has_multiple_candidates(self):
+        """When two lemmas claim the same form, fo_map_multi lists both candidates."""
+        ef = EntryFilter()
+        # Two German lemmas both include 'waren' in their forms list.
+        ware = _make_entry('Ware', 'noun', ['A commodity.'], forms=['Waren', 'waren'])
+        sein = _make_entry('sein', 'verb', ['To be.'], forms=['waren', 'war'])
+        ef.ingest(ware)
+        ef.ingest(sein)
+        fo = ef.fo_map_multi
+        assert 'waren' in fo, "'waren' claimed by two lemmas must appear in fo_map_multi"
+        assert len(fo['waren']) >= 2, "Both 'ware' and 'sein' must be listed as candidates"
+        assert 'ware' in fo['waren'], "'ware' (from Ware.forms) must be a candidate"
+        assert 'sein' in fo['waren'], "'sein' (from sein.forms) must be a candidate"
