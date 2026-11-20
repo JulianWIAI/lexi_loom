@@ -1,0 +1,237 @@
+/// Widget tests for [VocabScreen].
+///
+/// Covers three scenarios: empty state, language filter chips, and
+/// swipe-to-delete with undo snackbar.
+///
+/// Heavy providers (PackManager, TTS) are not overridden here — the vocab
+/// screen accesses [packManagerProvider] only via `.asData?.value`, so it
+/// gracefully degrades when the provider is in its loading state (which is
+/// the default in a plain [ProviderScope] without a splash flow).
+///
+/// Architecture position: test layer.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:lexi_loom/data/repositories/vocab_repository.dart';
+import 'package:lexi_loom/data/user_database.dart';
+import 'package:lexi_loom/data/user_database_provider.dart';
+import 'package:lexi_loom/features/vocab/vocab_screen.dart';
+import 'package:lexi_loom/l10n/app_localizations.dart';
+
+// ---------------------------------------------------------------------------
+// Test doubles
+// ---------------------------------------------------------------------------
+
+/// A [VocabRepository] backed by fixed data so tests can inspect calls.
+class _ControlledVocabRepo implements VocabRepository {
+  _ControlledVocabRepo({
+    required this.entries,
+    required this.langCounts,
+  });
+
+  final List<VocabEntry> entries;
+  final Map<String, int> langCounts;
+  final List<int> removedIds = [];
+  int addCallCount = 0;
+
+  @override
+  Stream<List<VocabEntry>> watchAll({String? language, String? category}) {
+    final filtered = language == null
+        ? entries
+        : entries.where((e) => e.language == language).toList();
+    return Stream.value(filtered);
+  }
+
+  @override
+  Stream<bool> watchAnyAdded(String language, String headwordText) =>
+      Stream.value(false);
+
+  @override
+  Stream<bool> watchIsAdded(
+    String language,
+    String headwordText,
+    String englishGloss,
+  ) =>
+      Stream.value(false);
+
+  @override
+  Future<void> add({
+    required String language,
+    required String headwordText,
+    int? lemmaId,
+    required String englishGloss,
+    String? senseLabel,
+    String? categoryName,
+    String? note,
+  }) async {
+    addCallCount++;
+  }
+
+  @override
+  Future<void> removeById(int id) async => removedIds.add(id);
+
+  @override
+  Future<void> removeByKey(
+    String language,
+    String headwordText,
+    String englishGloss,
+  ) async {}
+
+  @override
+  Future<List<VocabEntry>> findByWord(
+    String language,
+    String headwordText,
+  ) async =>
+      [];
+
+  @override
+  Stream<Map<String, int>> watchLanguageCounts() => Stream.value(langCounts);
+
+  @override
+  Stream<List<String?>> watchDistinctCategories({String? language}) =>
+      Stream.value([]);
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+/// Returns a minimal [VocabEntry] for testing with sensible defaults.
+VocabEntry _entry({
+  required int id,
+  required String language,
+  required String headwordText,
+  String englishGloss = '',
+}) =>
+    VocabEntry(
+      id: id,
+      language: language,
+      headwordText: headwordText,
+      lemmaId: null,
+      englishGloss: englishGloss,
+      senseLabel: null,
+      categoryName: null,
+      addedAt: DateTime(2026, 1, 1),
+      note: null,
+      box: 0,
+      streak: 0,
+      dueAt: null,
+      lastReviewedAt: null,
+      masteredAt: null,
+    );
+
+/// Pumps [VocabScreen] inside a localised [MaterialApp] with [repo] injected.
+Future<void> _pumpVocabScreen(
+  WidgetTester tester,
+  _ControlledVocabRepo repo,
+) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [vocabRepositoryProvider.overrideWithValue(repo)],
+      child: const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: VocabScreen(),
+      ),
+    ),
+  );
+  // Two pumps: first resolves the ProviderScope, second lets Stream.value
+  // emit and the StreamBuilder rebuild.
+  await tester.pump();
+  await tester.pump();
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+void main() {
+  group('VocabScreen', () {
+    // ── T1: Empty state ───────────────────────────────────────────────────
+
+    testWidgets('T1 — shows empty-state headline when vocab list is empty', (
+      WidgetTester tester,
+    ) async {
+      final repo = _ControlledVocabRepo(entries: [], langCounts: {});
+
+      await _pumpVocabScreen(tester, repo);
+
+      // ARB key vocabEmpty = "No words saved yet."
+      expect(find.text('No words saved yet.'), findsOneWidget);
+      // No list tiles should be present.
+      expect(find.byType(ListTile), findsNothing);
+    });
+
+    // ── T2: Language filter chips ─────────────────────────────────────────
+
+    testWidgets('T2 — language chips appear for saved languages; tapping filters list', (
+      WidgetTester tester,
+    ) async {
+      final entries = [
+        _entry(id: 1, language: 'de', headwordText: 'Hand'),
+        _entry(id: 2, language: 'de', headwordText: 'Haus'),
+        _entry(id: 3, language: 'fr', headwordText: 'maison'),
+      ];
+      final repo = _ControlledVocabRepo(
+        entries: entries,
+        langCounts: {'de': 2, 'fr': 1},
+      );
+
+      await _pumpVocabScreen(tester, repo);
+
+      // "All" chip is always present when there are entries.
+      expect(find.text('All'), findsOneWidget);
+      // DE and FR chips with their counts (the VocabScreen formats them as
+      // "DE (2)" and "FR (1)").
+      expect(find.text('DE (2)'), findsOneWidget);
+      expect(find.text('FR (1)'), findsOneWidget);
+      // All three entries are visible in unfiltered state.
+      expect(find.text('Hand'), findsOneWidget);
+      expect(find.text('Haus'), findsOneWidget);
+      expect(find.text('maison'), findsOneWidget);
+
+      // Tap the DE chip — should filter to German entries only.
+      await tester.tap(find.text('DE (2)'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Hand'), findsOneWidget);
+      expect(find.text('Haus'), findsOneWidget);
+      expect(find.text('maison'), findsNothing);
+    });
+
+    // ── T3: Swipe-to-delete with undo ─────────────────────────────────────
+
+    testWidgets('T3 — swipe deletes entry; undo snackbar action re-adds it', (
+      WidgetTester tester,
+    ) async {
+      final entries = [_entry(id: 42, language: 'de', headwordText: 'Baum')];
+      final repo = _ControlledVocabRepo(
+        entries: entries,
+        langCounts: {'de': 1},
+      );
+
+      await _pumpVocabScreen(tester, repo);
+      expect(find.text('Baum'), findsOneWidget);
+
+      // Swipe right-to-left to trigger the delete Dismissible.
+      await tester.drag(find.text('Baum'), const Offset(-500, 0));
+      await tester.pumpAndSettle();
+
+      // removeById(42) was called on the fake.
+      expect(repo.removedIds, contains(42));
+
+      // The snackbar is visible (l10n key vocabDeletedSnackbar).
+      expect(find.byType(SnackBar), findsOneWidget);
+
+      // Tap Undo — add() is called (no-op in fake, but recorded).
+      await tester.tap(find.text('Undo'));
+      await tester.pump();
+
+      expect(repo.addCallCount, 1);
+    });
+  });
+}
