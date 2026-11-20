@@ -4,9 +4,15 @@
 /// current dictionary language. Tapping a headword navigates to [WordDetailScreen].
 /// Supports Core/Full vocabulary mode via [vocabModeProvider].
 ///
+/// The headword list is loaded via [categoryHeadwordsProvider] which keeps the
+/// result cached across back-navigations so returning from the word detail
+/// screen does not re-run the database query.
+///
 /// Architecture position: features/categories layer — routed to by
 /// [kRouteCategoryDetail] in core/router.dart.
 library;
+
+import 'dart:math' show min;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,13 +20,16 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/constants.dart';
 import '../../core/router.dart';
-import '../../data/category_repository_provider.dart';
+import '../../data/category_headwords_provider.dart';
 import '../../data/models/headword.dart';
 import '../../data/settings_providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../browse/headword_tile.dart';
 import '../word_detail/word_detail_args.dart';
 import 'category_detail_args.dart';
+
+/// Number of headwords shown per page before the "Show more" button appears.
+const int _kPageSize = 50;
 
 /// Screen listing all headwords for one category.
 ///
@@ -37,14 +46,6 @@ class CategoryDetailScreen extends ConsumerWidget {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool coreOnly =
         ref.watch(vocabModeProvider).asData?.value == kVocabModeCore;
-    final repo = ref.watch(categoryRepositoryProvider(args.dictLang));
-
-    if (repo == null) {
-      return Scaffold(
-        appBar: AppBar(title: Text(args.categoryName)),
-        body: const Center(child: CircularProgressIndicator()),
-      );
-    }
 
     return Scaffold(
       appBar: AppBar(title: Text(args.categoryName)),
@@ -57,12 +58,12 @@ class CategoryDetailScreen extends ConsumerWidget {
   }
 }
 
-/// Async loader + list for a category's headwords.
+/// Paged list widget for a category's headwords, backed by [categoryHeadwordsProvider].
 ///
-/// Uses [FutureBuilder] to load all headwords for the category once; the list
-/// is small enough (typically < 300 headwords even in Full mode) to avoid
-/// paging complexity.
-class _CategoryHeadwordList extends ConsumerWidget {
+/// Extends [ConsumerStatefulWidget] to track the [_visibleCount] page state
+/// locally.  The count resets whenever [args] or [coreOnly] changes so a new
+/// category or mode toggle always starts at the first page.
+class _CategoryHeadwordList extends ConsumerStatefulWidget {
   const _CategoryHeadwordList({
     required this.args,
     required this.coreOnly,
@@ -74,47 +75,81 @@ class _CategoryHeadwordList extends ConsumerWidget {
   final String emptyLabel;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final repo = ref.watch(categoryRepositoryProvider(args.dictLang));
-    if (repo == null) return const Center(child: CircularProgressIndicator());
+  ConsumerState<_CategoryHeadwordList> createState() =>
+      _CategoryHeadwordListState();
+}
 
-    return FutureBuilder<List<Headword>>(
-      // Rebuilds whenever coreOnly changes by using a unique key.
-      key: ValueKey('${args.categoryId}/$coreOnly'),
-      future: repo.listHeadwordsForCategory(
-        categoryId: args.categoryId,
-        coreOnly: coreOnly,
-      ),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return Center(child: Text('Error: ${snapshot.error}'));
-        }
+class _CategoryHeadwordListState extends ConsumerState<_CategoryHeadwordList> {
+  /// Number of headwords currently visible.  Grows by [_kPageSize] on each
+  /// "Show more" tap.
+  int _visibleCount = _kPageSize;
 
-        final List<Headword> headwords = snapshot.data ?? const [];
-        if (headwords.isEmpty) {
-          return Center(
-            child: Text(
-              emptyLabel,
-              style: Theme.of(context).textTheme.bodyLarge,
+  @override
+  void didUpdateWidget(_CategoryHeadwordList old) {
+    super.didUpdateWidget(old);
+    // Reset to first page whenever the query args change.
+    if (old.args.categoryId != widget.args.categoryId ||
+        old.args.dictLang != widget.args.dictLang ||
+        old.coreOnly != widget.coreOnly) {
+      _visibleCount = _kPageSize;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final providerArgs = CategoryHeadwordsArgs(
+      categoryId: widget.args.categoryId,
+      coreOnly: widget.coreOnly,
+      dictLang: widget.args.dictLang,
+    );
+    final AsyncValue<List<Headword>> headwordsAsync =
+        ref.watch(categoryHeadwordsProvider(providerArgs));
+
+    return switch (headwordsAsync) {
+      AsyncLoading() => const Center(child: CircularProgressIndicator()),
+      AsyncError(:final error) => Center(child: Text('Error: $error')),
+      AsyncData(:final value) => _buildList(context, value),
+    };
+  }
+
+  Widget _buildList(BuildContext context, List<Headword> headwords) {
+    if (headwords.isEmpty) {
+      return Center(
+        child: Text(
+          widget.emptyLabel,
+          style: Theme.of(context).textTheme.bodyLarge,
+        ),
+      );
+    }
+
+    final int visible = min(_visibleCount, headwords.length);
+    final int remaining = headwords.length - visible;
+    // Add one extra item slot for the "Show more" button when list is paged.
+    final int itemCount = visible + (remaining > 0 ? 1 : 0);
+
+    return ListView.builder(
+      itemCount: itemCount,
+      itemBuilder: (context, index) {
+        if (index >= visible) {
+          // "Show N more" button — tapping extends the visible window.
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+            child: OutlinedButton(
+              onPressed: () => setState(() => _visibleCount += _kPageSize),
+              child: Text('Show $remaining more'),
             ),
           );
         }
-
-        return ListView.builder(
-          itemCount: headwords.length,
-          itemBuilder: (context, index) {
-            final Headword hw = headwords[index];
-            return HeadwordTile(
-              headword: hw,
-              onTap: () => context.pushNamed(
-                kRouteWordDetail,
-                extra: WordDetailArgs(text: hw.text, dictLang: args.dictLang),
-              ),
-            );
-          },
+        final Headword hw = headwords[index];
+        return HeadwordTile(
+          headword: hw,
+          onTap: () => context.pushNamed(
+            kRouteWordDetail,
+            extra: WordDetailArgs(
+              text: hw.text,
+              dictLang: widget.args.dictLang,
+            ),
+          ),
         );
       },
     );
