@@ -28,6 +28,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 
 import '../services/platform_speech_recognition_service.dart';
 import '../services/speech_recognition_service.dart';
+import 'kana_to_romaji.dart';
 import 'vosk_plugin_adapter.dart';
 import 'vosk_speech_controller.dart';
 
@@ -74,7 +75,11 @@ const Map<String, _VoskModelInfo> _kVoskModels = {
     url: 'https://alphacephei.com/vosk/models/vosk-model-small-it-0.22.zip',
     approxBytes: 48 * 1024 * 1024,
   ),
-  // 'ja' is intentionally absent — no small Vosk model available.
+  'ja': _VoskModelInfo(
+    name: 'vosk-model-small-ja-0.22',
+    url: 'https://alphacephei.com/vosk/models/vosk-model-small-ja-0.22.zip',
+    approxBytes: 48 * 1024 * 1024,
+  ),
 };
 
 /// Hardcoded test phrases per language for the Phase 4A accuracy measurement.
@@ -894,6 +899,7 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
                   _voskListeningIndex == null &&
                   _kVoskModels.containsKey(_selectedLang),
               voskUnavailable: !_kVoskModels.containsKey(_selectedLang),
+              lang: _selectedLang,
               onPlatformMic: () => _listenPlatform(i),
               onPlatformStop: _results[i].platformListening ? _stopPlatform : null,
               onVoskMic: () => _startVoskListening(i),
@@ -1358,6 +1364,7 @@ class _PhraseTile extends StatelessWidget {
     required this.platformEnabled,
     required this.voskEnabled,
     required this.voskUnavailable,
+    required this.lang,
     required this.onPlatformMic,
     required this.onVoskMic,
     required this.theme,
@@ -1382,6 +1389,9 @@ class _PhraseTile extends StatelessWidget {
 
   /// True for 'ja' where no Vosk model exists — renders a disabled button with tooltip.
   final bool voskUnavailable;
+
+  /// The currently selected language code, used to show romaji for Japanese.
+  final String lang;
 
   /// Called when the platform mic button is tapped.
   final VoidCallback onPlatformMic;
@@ -1437,6 +1447,26 @@ class _PhraseTile extends StatelessWidget {
             unavailable: voskUnavailable,
             unavailableTooltip: 'No Vosk model available for Japanese',
           ),
+          // For Japanese results: show romaji transcription below the kana.
+          if (lang == 'ja' && result.vosk.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.only(left: 68),
+              child: containsKanji(result.vosk)
+                  ? Text(
+                      'romaji needs the Japanese pack',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontStyle: FontStyle.italic,
+                        color: theme.colorScheme.outline,
+                      ),
+                    )
+                  : Text(
+                      kanaToRomaji(result.vosk),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.tertiary,
+                      ),
+                    ),
+            ),
+          ],
           const Divider(height: 8),
         ],
       ),
