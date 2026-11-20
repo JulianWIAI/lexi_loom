@@ -8,6 +8,7 @@
 /// [lemmaRepositoryProvider] and the [BrowseScreen] via the provider.
 library;
 
+import '../models/form_result.dart';
 import '../models/headword.dart';
 
 /// Repository contract for headword listing and search.
@@ -50,6 +51,20 @@ abstract class LemmaRepository {
   Future<List<Headword>> searchHeadwords({
     required String query,
     required bool coreOnly,
+    required int limit,
+  });
+
+  /// Returns form-index hits for [query] using a case-insensitive exact match.
+  ///
+  /// Searches the optional form_index table for inflected surface forms (e.g.
+  /// "ran" → "run") so the Browse screen can show "form of" entries when the
+  /// user's input matches a known inflection rather than a headword directly.
+  ///
+  /// Returns an empty list when [query] is blank or when the pack does not
+  /// contain a form_index table (graceful fallback for older packs).
+  /// [limit] caps the number of results returned.
+  Future<List<FormResult>> searchForms({
+    required String query,
     required int limit,
   });
 }

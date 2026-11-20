@@ -787,6 +787,125 @@ in the pipeline session and add a `validate` check for entries with > 15 concept
 
 ---
 
+### Session 2 Round 5 — build_id check, form-index search (Parts 0a + 0b)
+
+**Test count: 86 (pack_manager) + 27 (lemma_repository) + 20 (sense_merger) = 133 tests in affected suites. All pass. `flutter analyze` clean.**
+
+Commits pushed to `feature/app-shell`:
+
+| Hash | Commit | Part |
+|---|---|---|
+| `85b4493` | `feat(0a): build_id consistency check in push script and PackManager` | 0a |
+| _(next)_ | `feat(0b): form_index search contract + UI reservation` | 0b |
+
+---
+
+#### Part 0a — build_id consistency check
+
+**Problem:** A developer could push `base_app.db` from one pipeline run and `pack_en.db`
+from an older run.  The packs share concept IDs only within a single run; mixing runs
+silently returns wrong cross-language results.  The existing concept-coverage check catches
+_some_ cases but produces a confusing "concept ID not found" error rather than naming
+which file is wrong.
+
+**Fixes:**
+
+**push_debug_packs.ps1** — new "Build_id consistency check" section runs before Step 1
+(push to device). Uses Python 3 (required for the pipeline) to read
+`meta.build_id` from each source `.db` file via a temp script (avoids PowerShell quoting
+issues with inline Python).  Rules:
+- Files with no `build_id` key in their meta table are **fixtures** and are exempt.
+- If all non-null build_ids are equal → prints `build_id OK: <id>` and continues.
+- If any two files have different non-null build_ids → prints a table of `file → id`,
+  sets `$anyMismatch = $true`, exits 1 before touching the device.
+- If Python 3 is not on PATH → prints a warning and skips the check (graceful degradation).
+
+**PackManager.open()** — `_readAndCheckDebugBuildIds` is called after `_loadDebugPacks`
+returns and before the concept-coverage check.  It reads `meta.build_id` from the debug
+base and from each pack in `overridePackPaths`, then delegates to the pure-logic helper:
+
+**`PackManager.checkDebugBuildIds(Map<String, String?> buildIds)`** (`@visibleForTesting`):
+Pure function: given `{filename → build_id | null}`, returns a `DebugMixedPacksException`
+if two or more files have distinct non-null build_ids, or null otherwise.  The exception
+message lists every file and its build_id (or "(no build_id — fixture)" for nulls) so the
+developer sees the mismatch on the splash screen without needing adb logcat.
+
+Fixtures without `build_id` (all existing test SQL) continue working — the check ignores
+null values, so the entire test suite is unaffected.
+
+**New tests (9 in `test/pack_manager_test.dart`, group `PackManager.checkDebugBuildIds`):**
+- all null → no error
+- empty map → no error
+- single non-null → no error
+- all matching → no error
+- mismatched → `DebugMixedPacksException`
+- mismatch message names all files
+- mismatch message includes both build_ids
+- fixture (null) alongside mismatched reals → exception, null shown as fixture marker
+
+---
+
+#### Part 0b — form_index search: contract and UI reservation
+
+**Purpose:** When a user types an inflected form ("ran", "went", "banks") that is not a
+headword, the Browse search should offer a "form of X" result pointing to the lemma ("run",
+"go", "bank") rather than just showing "No results".
+
+**Schema contract (optional table, graceful fallback):**
+
+```sql
+-- Added to pack_<lang>.db in a future pipeline pass.
+-- SqliteLemmaRepository.searchForms() checks sqlite_master before querying;
+-- packs without this table return an empty list (no exception, no crash).
+CREATE TABLE form_index(
+  form      TEXT    NOT NULL,  -- inflected surface form, stored lowercase
+  lemma_id  INTEGER NOT NULL,  -- FK → lemma.id (target headword row)
+  pos       TEXT,              -- part of speech, e.g. 'verb'
+  features  TEXT,              -- grammatical description, e.g. 'past tense'
+  PRIMARY KEY(form, lemma_id)
+);
+CREATE INDEX idx_form_index_form ON form_index(form);
+```
+
+The fixture `test/fixtures/pack_en.sql` already contains this table with 3 test rows:
+`'ran' → lemma 38 (run, verb, past tense)`,
+`'went' → lemma 22 (go, verb, past tense)`,
+`'banks' → lemma 3 (bank, noun, plural)`.
+
+**New files:**
+- `app/lib/data/models/form_result.dart` — `FormResult` model: `form`, `lemmaId`,
+  `lemmaText` (joined from lemma table), `pos`, `features?`.
+
+**Modified files:**
+- `app/lib/data/repositories/lemma_repository.dart` — added `searchForms({query, limit})`
+  to the abstract interface.
+- `app/lib/data/repositories/sqlite_lemma_repository.dart` — implemented `searchForms`:
+  exact case-insensitive match on `lower(form_index.form) = lower(?)`, JOINs with `lemma`
+  for `lemma_text`; `_hasTable('form_index')` guard via `sqlite_master` check.
+- `app/lib/features/browse/browse_screen.dart` — `_SearchResultsList` runs both queries
+  in parallel (`Future.wait`), shows headword tiles first then (if any form hits remain
+  after dedup with headword texts) a `Divider` + "Inflected forms" label + `_FormOfTile`
+  widgets. `_FormOfTile` shows `form → lemmaText (pos · features)` and navigates to the
+  lemma's word detail on tap.
+
+**Search behavior summary:**
+- Typing "ran" → no headword match → shows "Inflected forms: ran → run (verb · past tense)"
+- Typing "bank" → headword match "bank" appears; "banks" (form) is suppressed because its
+  target lemma "bank" is already in the headword results.
+- Typing on a pack without `form_index` → returns `[]` silently (all old packs safe).
+
+**New tests (7 in `test/lemma_repository_test.dart`, group `searchForms`):**
+- empty query → empty
+- "ran" → "run" (pos, features)
+- "went" → "go"
+- "banks" → "bank" (noun, plural)
+- case-insensitive: "RAN" == "ran"
+- no-match → empty
+- limit respected
+- pack without form_index → empty (graceful fallback, separate in-memory DB)
+
+---
+
 ## Open questions for the user
 
 - **FTS5 on Android confirmed?** (run `flutter run`, check console output)

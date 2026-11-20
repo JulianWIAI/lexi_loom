@@ -19,6 +19,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/constants.dart';
 import '../../core/router.dart';
 import '../../data/lemma_repository_provider.dart';
+import '../../data/models/form_result.dart';
 import '../../data/models/headword.dart';
 import '../../data/pack_manager_provider.dart';
 import '../../data/repositories/lemma_repository.dart';
@@ -406,7 +407,19 @@ class _PagedList extends StatelessWidget {
 
 // ── Search results list ────────────────────────────────────────────────────────
 
-/// A [FutureBuilder] list that shows live FTS5 search results.
+/// Holds the combined result of a parallel headword + form search.
+class _SearchPair {
+  const _SearchPair(this.headwords, this.forms);
+
+  final List<Headword> headwords;
+  final List<FormResult> forms;
+}
+
+/// A [FutureBuilder] list that shows live FTS5 headword results followed by
+/// any matching form-index ("form of X") results below a divider.
+///
+/// Both queries run in parallel. Form results whose target lemma already
+/// appears in the headword results are suppressed to avoid duplication.
 class _SearchResultsList extends StatelessWidget {
   const _SearchResultsList({
     required this.query,
@@ -426,19 +439,30 @@ class _SearchResultsList extends StatelessWidget {
       return const Center(child: CircularProgressIndicator());
     }
 
-    return FutureBuilder<List<Headword>>(
-      // Re-runs whenever [query] changes (widget is rebuilt by parent setState).
-      future: repo!.searchHeadwords(
-        query: query,
-        coreOnly: coreOnly,
-        limit: _kSearchLimit,
-      ),
+    // Run headword and form searches in parallel; combine into _SearchPair.
+    final Future<_SearchPair> combined = Future.wait([
+      repo!.searchHeadwords(query: query, coreOnly: coreOnly, limit: _kSearchLimit),
+      repo!.searchForms(query: query, limit: _kSearchLimit),
+    ]).then((r) => _SearchPair(r[0] as List<Headword>, r[1] as List<FormResult>));
+
+    return FutureBuilder<_SearchPair>(
+      future: combined,
       builder: (ctx, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
-        final List<Headword> results = snap.data ?? const [];
-        if (results.isEmpty) {
+        final _SearchPair pair = snap.data ?? const _SearchPair([], []);
+
+        // Suppress form results for lemma texts already in headword results.
+        final Set<String> headwordTexts = {
+          for (final hw in pair.headwords) hw.text.toLowerCase(),
+        };
+        final List<FormResult> filteredForms = [
+          for (final f in pair.forms)
+            if (!headwordTexts.contains(f.lemmaText.toLowerCase())) f,
+        ];
+
+        if (pair.headwords.isEmpty && filteredForms.isEmpty) {
           return Center(
             child: Text(
               'No results for "$query"',
@@ -446,20 +470,94 @@ class _SearchResultsList extends StatelessWidget {
             ),
           );
         }
+
+        // Build a flat list: headword tiles, optional divider, form-of tiles.
+        final int headwordCount = pair.headwords.length;
+        final bool hasForms = filteredForms.isNotEmpty;
+        // Extra slots: 1 divider + 1 header label when forms are present.
+        final int extraSlots = hasForms ? 2 : 0;
+        final int itemCount = headwordCount + extraSlots + filteredForms.length;
+
         return ListView.builder(
-          itemCount: results.length,
+          itemCount: itemCount,
           itemBuilder: (c, i) {
-            final Headword hw = results[i];
-            return HeadwordTile(
-              headword: hw,
-              onTap: () => context.pushNamed(
-                kRouteWordDetail,
-                extra: WordDetailArgs(text: hw.text, dictLang: dictLang),
-              ),
-            );
+            if (i < headwordCount) {
+              final Headword hw = pair.headwords[i];
+              return HeadwordTile(
+                headword: hw,
+                onTap: () => context.pushNamed(
+                  kRouteWordDetail,
+                  extra: WordDetailArgs(text: hw.text, dictLang: dictLang),
+                ),
+              );
+            }
+            if (hasForms) {
+              if (i == headwordCount) return const Divider();
+              if (i == headwordCount + 1) {
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  child: Text(
+                    'Inflected forms',
+                    style: Theme.of(c).textTheme.labelSmall?.copyWith(
+                      color: Theme.of(c).colorScheme.onSurfaceVariant,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                );
+              }
+              final FormResult fr = filteredForms[i - headwordCount - extraSlots];
+              return _FormOfTile(result: fr, dictLang: dictLang);
+            }
+            return const SizedBox.shrink();
           },
         );
       },
+    );
+  }
+}
+
+// ── Form-of tile ───────────────────────────────────────────────────────────────
+
+/// List tile showing one [FormResult] as "form → lemma (pos · features)".
+///
+/// Tapping navigates to the word detail screen for the target headword lemma,
+/// since that is where the user would find the full definition.
+class _FormOfTile extends StatelessWidget {
+  const _FormOfTile({required this.result, required this.dictLang});
+
+  final FormResult result;
+  final String dictLang;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final ColorScheme colors = Theme.of(context).colorScheme;
+
+    // Build the subtitle: "verb · past tense" or just "verb".
+    final String subtitle = result.features != null
+        ? '${result.pos} · ${result.features}'
+        : result.pos;
+
+    return ListTile(
+      leading: Icon(Icons.arrow_forward, size: 18, color: colors.onSurfaceVariant),
+      title: Row(
+        children: [
+          Text(result.form, style: textTheme.bodyMedium),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Icon(Icons.arrow_right_alt, size: 18, color: colors.onSurfaceVariant),
+          ),
+          Text(
+            result.lemmaText,
+            style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
+      subtitle: Text(subtitle, style: textTheme.bodySmall),
+      onTap: () => context.pushNamed(
+        kRouteWordDetail,
+        extra: WordDetailArgs(text: result.lemmaText, dictLang: dictLang),
+      ),
     );
   }
 }

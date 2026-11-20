@@ -7,6 +7,7 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import 'package:lexi_loom/data/models/form_result.dart';
 import 'package:lexi_loom/data/repositories/sqlite_lemma_repository.dart';
 
 import 'fixtures/db_builder.dart';
@@ -202,6 +203,99 @@ void main() {
       );
       final bankEntries = results.where((h) => h.text == 'bank').toList();
       expect(bankEntries, hasLength(1));
+    });
+  });
+
+  // ── searchForms ──────────────────────────────────────────────────────────────
+
+  group('searchForms', () {
+    test('empty query returns empty list', () async {
+      final List<FormResult> results = await repo.searchForms(
+        query: '',
+        limit: 10,
+      );
+      expect(results, isEmpty);
+    });
+
+    test('"ran" resolves to lemma "run"', () async {
+      final List<FormResult> results = await repo.searchForms(
+        query: 'ran',
+        limit: 10,
+      );
+      expect(results, hasLength(1));
+      expect(results.first.lemmaText, 'run');
+      expect(results.first.pos, 'verb');
+      expect(results.first.features, 'past tense');
+    });
+
+    test('"went" resolves to lemma "go"', () async {
+      final List<FormResult> results = await repo.searchForms(
+        query: 'went',
+        limit: 10,
+      );
+      expect(results, hasLength(1));
+      expect(results.first.lemmaText, 'go');
+    });
+
+    test('"banks" resolves to lemma "bank" (noun, plural)', () async {
+      final List<FormResult> results = await repo.searchForms(
+        query: 'banks',
+        limit: 10,
+      );
+      expect(results, hasLength(1));
+      expect(results.first.lemmaText, 'bank');
+      expect(results.first.features, 'plural');
+    });
+
+    test('case-insensitive: "RAN" finds same result as "ran"', () async {
+      final List<FormResult> upper = await repo.searchForms(
+        query: 'RAN',
+        limit: 10,
+      );
+      final List<FormResult> lower = await repo.searchForms(
+        query: 'ran',
+        limit: 10,
+      );
+      expect(upper.map((r) => r.lemmaText), equals(lower.map((r) => r.lemmaText)));
+    });
+
+    test('no-match query returns empty list', () async {
+      final List<FormResult> results = await repo.searchForms(
+        query: 'xyzzy',
+        limit: 10,
+      );
+      expect(results, isEmpty);
+    });
+
+    test('limit is respected', () async {
+      // Insert a second form for "ran" to test the limit path.
+      db.execute(
+        "INSERT OR IGNORE INTO form_index VALUES('ran', 38, 'verb', 'archaic past')",
+      );
+      final List<FormResult> results = await repo.searchForms(
+        query: 'ran',
+        limit: 1,
+      );
+      expect(results.length, lessThanOrEqualTo(1));
+    });
+
+    test('pack without form_index table returns empty list (graceful fallback)',
+        () async {
+      // Build a fresh in-memory pack that has no form_index table.
+      final Database noFormDb = sqlite3.openInMemory();
+      addTearDown(noFormDb.close);
+      noFormDb.execute('CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT)');
+      noFormDb.execute('CREATE TABLE lemma(id INTEGER PRIMARY KEY, text TEXT NOT NULL, '
+          'text_sort TEXT NOT NULL, text_unaccented TEXT NOT NULL, reading TEXT, '
+          'romaji TEXT, ipa TEXT, pos TEXT, gender TEXT, article TEXT, '
+          'freq_rank INTEGER, is_core INTEGER NOT NULL DEFAULT 0)');
+
+      final repo2 = SqliteLemmaRepository(noFormDb);
+      final List<FormResult> results = await repo2.searchForms(
+        query: 'ran',
+        limit: 10,
+      );
+      expect(results, isEmpty);
     });
   });
 }

@@ -55,6 +55,17 @@ CREATE VIRTUAL TABLE lemma_fts USING fts5(
   content='lemma', content_rowid='id', prefix='2 3 4'
 );
 
+-- Optional table: inflected surface forms → headword lemmas.
+-- Absent in older packs; SqliteLemmaRepository checks sqlite_master before querying.
+CREATE TABLE form_index(
+  form      TEXT    NOT NULL,
+  lemma_id  INTEGER NOT NULL,
+  pos       TEXT,
+  features  TEXT,
+  PRIMARY KEY(form, lemma_id)
+);
+CREATE INDEX idx_form_index_form ON form_index(form);
+
 CREATE INDEX idx_lemma_sort      ON lemma(is_core, text_sort);
 CREATE INDEX idx_lemma_text      ON lemma(text);
 CREATE INDEX idx_lemma_concept_c ON lemma_concept(concept_id);
@@ -259,3 +270,12 @@ INSERT INTO example_translation VALUES(4, 'de', 'Bitte bring mir ein Glas Wasser
 -- Rebuild the FTS index from the lemma table rows inserted above.
 INSERT INTO lemma_fts(rowid, text, text_unaccented, reading, romaji)
   SELECT id, text, text_unaccented, reading, romaji FROM lemma;
+
+-- ── Form index ────────────────────────────────────────────────────────────────
+-- Three common irregular English forms covering the searchForms test cases:
+--   "ran"   → lemma 38 (run, verb, past tense)
+--   "went"  → lemma 22 (go,  verb, past tense)
+--   "banks" → lemma 3  (bank, noun, plural)
+INSERT INTO form_index VALUES('ran',   38, 'verb', 'past tense');
+INSERT INTO form_index VALUES('went',  22, 'verb', 'past tense');
+INSERT INTO form_index VALUES('banks',  3, 'noun', 'plural');

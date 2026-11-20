@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../core/text_utils.dart';
+import '../models/form_result.dart';
 import '../models/headword.dart';
 import 'lemma_repository.dart';
 
@@ -156,7 +157,54 @@ class SqliteLemmaRepository implements LemmaRepository {
     return result;
   }
 
+  @override
+  Future<List<FormResult>> searchForms({
+    required String query,
+    required int limit,
+  }) async {
+    if (query.isEmpty) return const [];
+
+    // form_index is an optional table added in a later pipeline version.
+    // Packs that pre-date it return empty rather than throwing.
+    if (!_hasTable('form_index')) return const [];
+
+    // Exact case-insensitive match: the user typed the full inflected form.
+    final ResultSet rows = _packDb.select(
+      '''
+      SELECT fi.form, fi.lemma_id, l.text AS lemma_text, fi.pos, fi.features
+      FROM form_index fi
+      JOIN lemma l ON l.id = fi.lemma_id
+      WHERE lower(fi.form) = lower(?)
+      LIMIT ?
+      ''',
+      [query, limit],
+    );
+
+    return [
+      for (final Row r in rows)
+        FormResult(
+          form: r['form'] as String,
+          lemmaId: r['lemma_id'] as int,
+          lemmaText: r['lemma_text'] as String,
+          pos: (r['pos'] as String?) ?? '',
+          features: r['features'] as String?,
+        ),
+    ];
+  }
+
   // ── Private helpers ───────────────────────────────────────────────────────
+
+  /// Returns true when [tableName] exists in the pack database.
+  ///
+  /// Used to gracefully handle packs that pre-date optional schema additions
+  /// such as form_index; querying sqlite_master is O(1) and cached by SQLite.
+  bool _hasTable(String tableName) {
+    final ResultSet rows = _packDb.select(
+      "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+      [tableName],
+    );
+    return rows.isNotEmpty;
+  }
 
   /// Deduplicates a [ResultSet] of lemma rows into at most [limit] [Headword]s.
   ///
