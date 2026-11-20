@@ -505,6 +505,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Translation is not available on this platform.'**
   String get translateNotAvailablePlatform;
+
+  /// Section header for Japanese-specific display settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Japanese'**
+  String get settingsSectionJapanese;
+
+  /// Label for the Japanese display mode selector (romaji / kana+romaji / kana+kanji).
+  ///
+  /// In en, this message translates to:
+  /// **'Japanese text display'**
+  String get settingsJapaneseDisplay;
+
+  /// Japanese display option: show only the romanized reading.
+  ///
+  /// In en, this message translates to:
+  /// **'Romaji only'**
+  String get settingsJpRomaji;
+
+  /// Japanese display option: show kana reading with romaji below (default).
+  ///
+  /// In en, this message translates to:
+  /// **'Kana + romaji'**
+  String get settingsJpKanaRomaji;
+
+  /// Japanese display option: show kanji text with kana reading below.
+  ///
+  /// In en, this message translates to:
+  /// **'Kana + kanji (full)'**
+  String get settingsJpKanaKanji;
 }
 
 class _AppLocalizationsDelegate

@@ -327,5 +327,30 @@
   "@translateHistoryEmpty": {"description": "Empty state text for the history list."},
 
   "translateNotAvailablePlatform": "Translation is not available on this platform.",
-  "@translateNotAvailablePlatform": {"description": "Shown when ML Kit is unavailable on the current platform."}
+  "@translateNotAvailablePlatform": {"description": "Shown when ML Kit is unavailable on the current platform."},
+
+  "settingsSectionJapanese": "Japanese",
+  "@settingsSectionJapanese": {
+    "description": "Section header for Japanese-specific display settings."
+  },
+
+  "settingsJapaneseDisplay": "Japanese text display",
+  "@settingsJapaneseDisplay": {
+    "description": "Label for the Japanese display mode selector (romaji / kana+romaji / kana+kanji)."
+  },
+
+  "settingsJpRomaji": "Romaji only",
+  "@settingsJpRomaji": {
+    "description": "Japanese display option: show only the romanized reading."
+  },
+
+  "settingsJpKanaRomaji": "Kana + romaji",
+  "@settingsJpKanaRomaji": {
+    "description": "Japanese display option: show kana reading with romaji below (default)."
+  },
+
+  "settingsJpKanaKanji": "Kana + kanji (full)",
+  "@settingsJpKanaKanji": {
+    "description": "Japanese display option: show kanji text with kana reading below."
+  }
 }

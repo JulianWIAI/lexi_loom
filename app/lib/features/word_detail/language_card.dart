@@ -15,6 +15,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../core/constants.dart';
 import '../../data/models/sense_group.dart';
 import '../../data/models/translation.dart';
 import 'example_tile.dart';
@@ -25,6 +26,51 @@ import 'speaker_button.dart';
 /// Real-data entries like "passare" (IT) can produce 15+ target translations.
 /// Showing 5 immediately keeps the card compact; the user can expand on demand.
 const int _kMaxVisibleTranslations = 5;
+
+// ── Japanese display helpers ──────────────────────────────────────────────────
+
+/// Returns the primary text to display for a Japanese word based on [displayMode].
+///
+/// [text] is the kanji form, [reading] is the kana reading, [romaji] is the
+/// romanized reading. Any field may be null when the data is not available;
+/// the function falls back through the available fields so it always returns
+/// a non-empty string when at least one field is present.
+///
+/// Used by [LanguageCard] and the word detail headword widget for Japanese entries.
+String japaneseDisplayText({
+  required String? text,
+  required String? reading,
+  required String? romaji,
+  required String displayMode,
+}) {
+  return switch (displayMode) {
+    kJapaneseDisplayRomaji => romaji ?? reading ?? text ?? '',
+    kJapaneseDisplayKanaKanji => text ?? reading ?? '',
+    // kana_romaji is the default: show kana reading as the primary line.
+    _ => reading ?? romaji ?? text ?? '',
+  };
+}
+
+/// Returns the subtitle (second line) for a Japanese word, or null when the
+/// selected [displayMode] uses only a single line.
+///
+/// [text] is the kanji form, [reading] is the kana reading, [romaji] is the
+/// romanized reading.
+String? japaneseDisplaySubtitle({
+  required String? text,
+  required String? reading,
+  required String? romaji,
+  required String displayMode,
+}) {
+  return switch (displayMode) {
+    // kana_romaji: primary = kana, subtitle = romaji.
+    kJapaneseDisplayKanaRomaji => romaji,
+    // kana_kanji: primary = kanji, subtitle = kana reading.
+    kJapaneseDisplayKanaKanji => reading,
+    // romaji-only: no subtitle.
+    _ => null,
+  };
+}
 
 /// Displays translations and an example sentence for one target language.
 ///

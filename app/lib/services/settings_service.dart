@@ -141,4 +141,17 @@ class SettingsService {
   /// [mode] must be 'system', 'light', or 'dark'.
   Future<void> setThemeMode(String mode) =>
       _prefs.setString(kPrefThemeMode, mode);
+
+  // ── Japanese display mode ─────────────────────────────────────────────────────
+
+  /// Returns the saved Japanese display mode, defaulting to [kJapaneseDisplayKanaRomaji].
+  String getJapaneseDisplay() =>
+      _prefs.getString(kPrefJapaneseDisplay) ?? kJapaneseDisplayKanaRomaji;
+
+  /// Persists [mode] as the Japanese display mode.
+  ///
+  /// [mode] must be one of [kJapaneseDisplayRomaji], [kJapaneseDisplayKanaRomaji],
+  /// or [kJapaneseDisplayKanaKanji].
+  Future<void> setJapaneseDisplay(String mode) =>
+      _prefs.setString(kPrefJapaneseDisplay, mode);
 }

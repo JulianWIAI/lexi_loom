@@ -239,3 +239,33 @@ final showSimilarityProvider =
     AsyncNotifierProvider<ShowSimilarityNotifier, bool>(
       ShowSimilarityNotifier.new,
     );
+
+// ── Japanese display mode ─────────────────────────────────────────────────────
+
+/// Notifier for the Japanese text display mode.
+///
+/// Controls whether Japanese words are shown as romaji, kana+romaji, or
+/// kana+kanji in the word detail screen and translation cards.
+class JapaneseDisplayNotifier extends AsyncNotifier<String> {
+  @override
+  Future<String> build() async {
+    final SettingsService svc = await ref.watch(settingsServiceProvider.future);
+    return svc.getJapaneseDisplay();
+  }
+
+  /// Persists [mode] and rebuilds any watching widgets.
+  ///
+  /// [mode] must be [kJapaneseDisplayRomaji], [kJapaneseDisplayKanaRomaji]
+  /// or [kJapaneseDisplayKanaKanji].
+  Future<void> set(String mode) async {
+    final SettingsService svc = await ref.read(settingsServiceProvider.future);
+    await svc.setJapaneseDisplay(mode);
+    state = AsyncData(mode);
+  }
+}
+
+/// Provider for the Japanese display mode string.
+final japaneseDisplayProvider =
+    AsyncNotifierProvider<JapaneseDisplayNotifier, String>(
+      JapaneseDisplayNotifier.new,
+    );

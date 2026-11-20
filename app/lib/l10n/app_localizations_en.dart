@@ -231,4 +231,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get translateNotAvailablePlatform =>
       'Translation is not available on this platform.';
+
+  @override
+  String get settingsSectionJapanese => 'Japanese';
+
+  @override
+  String get settingsJapaneseDisplay => 'Japanese text display';
+
+  @override
+  String get settingsJpRomaji => 'Romaji only';
+
+  @override
+  String get settingsJpKanaRomaji => 'Kana + romaji';
+
+  @override
+  String get settingsJpKanaKanji => 'Kana + kanji (full)';
 }

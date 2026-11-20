@@ -63,6 +63,9 @@ class SettingsScreen extends ConsumerWidget {
         ref.watch(speechRateProvider).asData?.value ?? kSpeechRateDefault;
     final bool showSimilarity =
         ref.watch(showSimilarityProvider).asData?.value ?? true;
+    final String japaneseDisplay =
+        ref.watch(japaneseDisplayProvider).asData?.value ??
+        kJapaneseDisplayKanaRomaji;
 
     // Available languages come from the language table in base.db.
     final AsyncValue<PackManager> pmAsync = ref.watch(packManagerProvider);
@@ -173,6 +176,24 @@ class SettingsScreen extends ConsumerWidget {
           ),
 
           const Divider(),
+
+          // ── Japanese ─────────────────────────────────────────────────────────
+          // Only shown when at least one installed pack is Japanese, so the
+          // setting is only discoverable when it has an effect.
+          if (installedCodes.contains('ja') ||
+              availableLangs.any((r) => r.code == 'ja')) ...[
+            _SectionHeader(label: l10n.settingsSectionJapanese),
+            _JapaneseDisplayTile(
+              title: l10n.settingsJapaneseDisplay,
+              romajiLabel: l10n.settingsJpRomaji,
+              kanaRomajiLabel: l10n.settingsJpKanaRomaji,
+              kanaKanjiLabel: l10n.settingsJpKanaKanji,
+              current: japaneseDisplay,
+              onChanged: (String mode) =>
+                  ref.read(japaneseDisplayProvider.notifier).set(mode),
+            ),
+            const Divider(),
+          ],
 
           // ── Text-to-speech ───────────────────────────────────────────────────
           _SectionHeader(label: l10n.settingsSectionTts),
@@ -652,6 +673,84 @@ class _SpeechRateTile extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// A full-width column: title above a [DropdownButton] for Japanese display mode.
+///
+/// Three options map to [kJapaneseDisplayRomaji], [kJapaneseDisplayKanaRomaji]
+/// and [kJapaneseDisplayKanaKanji]. The dropdown is expanded to the full tile
+/// width to avoid trailing-widget overflow at large font scales.
+class _JapaneseDisplayTile extends StatelessWidget {
+  const _JapaneseDisplayTile({
+    required this.title,
+    required this.romajiLabel,
+    required this.kanaRomajiLabel,
+    required this.kanaKanjiLabel,
+    required this.current,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String romajiLabel;
+  final String kanaRomajiLabel;
+  final String kanaKanjiLabel;
+  final String current;
+  final ValueChanged<String> onChanged;
+
+  /// Returns the display label for the currently selected mode.
+  String _currentLabel() => switch (current) {
+    kJapaneseDisplayRomaji => romajiLabel,
+    kJapaneseDisplayKanaKanji => kanaKanjiLabel,
+    _ => kanaRomajiLabel,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(title, style: textTheme.bodyLarge),
+              const SizedBox(width: 8),
+              Text(
+                _currentLabel(),
+                style: textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          DropdownButton<String>(
+            value: current,
+            isExpanded: true,
+            underline: const SizedBox.shrink(),
+            items: [
+              DropdownMenuItem(
+                value: kJapaneseDisplayRomaji,
+                child: Text(romajiLabel),
+              ),
+              DropdownMenuItem(
+                value: kJapaneseDisplayKanaRomaji,
+                child: Text(kanaRomajiLabel),
+              ),
+              DropdownMenuItem(
+                value: kJapaneseDisplayKanaKanji,
+                child: Text(kanaKanjiLabel),
+              ),
+            ],
+            onChanged: (String? v) {
+              if (v != null) onChanged(v);
+            },
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// A slider row for adjusting font scale between [kFontScaleMin] and [kFontScaleMax].

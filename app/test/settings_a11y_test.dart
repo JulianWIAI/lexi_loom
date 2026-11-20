@@ -79,8 +79,13 @@ void main() {
       await tester.pumpWidget(buildSettings());
       await tester.pumpAndSettle(const Duration(seconds: 5));
 
-      // Scroll to the Display section at the bottom of the list.
-      await tester.drag(find.byType(ListView).first, const Offset(0, -5000));
+      // Scroll moderately to bring the Display section (Theme + Font) into the
+      // viewport.  A -5000 drag was used previously but the settings list grew
+      // (TTS / Compare / Developer sections were added after this test), so
+      // -5000 now overshoots the Display section and virtualizes it out of the
+      // widget tree.  -500 dp is enough to clear the Language / Vocabulary
+      // sections while keeping Display visible.
+      await tester.drag(find.byType(ListView).first, const Offset(0, -500));
       await tester.pumpAndSettle();
 
       // Tooltip.message comes from l10n.settingsThemeSystem/Light/Dark.
@@ -95,7 +100,8 @@ void main() {
       await tester.pumpWidget(buildSettings());
       await tester.pumpAndSettle(const Duration(seconds: 5));
 
-      await tester.drag(find.byType(ListView).first, const Offset(0, -5000));
+      // Same scroll as above: bring Display into view without overshooting.
+      await tester.drag(find.byType(ListView).first, const Offset(0, -500));
       await tester.pumpAndSettle();
 
       // Tooltip.message comes from l10n.settingsFontSizeReset.
@@ -112,7 +118,9 @@ void main() {
         await tester.pumpWidget(buildSettings());
         await tester.pumpAndSettle(const Duration(seconds: 5));
 
-        await tester.drag(find.byType(ListView).first, const Offset(0, -5000));
+        // See tooltip test above: -500 brings Display into view without
+        // virtualizing it.
+        await tester.drag(find.byType(ListView).first, const Offset(0, -500));
         await tester.pumpAndSettle();
 
         // Icon.semanticLabel values are announced by screen readers.

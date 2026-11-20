@@ -30,15 +30,15 @@ const String kBaseDbFile = 'base.db';
 
 // ── Schema version guard ──────────────────────────────────────────────────────
 
-/// Minimum supported pack schema_version (inclusive).
+/// Minimum supported pack schema_version (inclusive). v1 packs lack form_index and lemma_relation but are still readable.
 ///
-/// Bump [kSchemaVersionMin] when older packs become incompatible.
-const int kSchemaVersionMin = 2;
+/// Bump [kSchemaVersionMin] only when older packs become truly incompatible.
+const int kSchemaVersionMin = 1;
 
 /// Maximum supported pack schema_version (inclusive).
 ///
 /// Bump [kSchemaVersionMax] when a new schema version ships.
-const int kSchemaVersionMax = 2;
+const int kSchemaVersionMax = 3;
 
 // ── Settings keys ─────────────────────────────────────────────────────────────
 // Used by SettingsService to read/write SharedPreferences.
@@ -106,6 +106,20 @@ const double kSimilarityThresholdHigh = 0.70;
 /// Words between [kSimilarityThresholdMaybe] and [kSimilarityThresholdHigh]
 /// receive a lighter highlight.
 const double kSimilarityThresholdMaybe = 0.60;
+
+// ── Japanese display mode ─────────────────────────────────────────────────────
+
+/// SharedPreferences key for the Japanese display mode string.
+const String kPrefJapaneseDisplay = 'japanese_display';
+
+/// Show romaji only.
+const String kJapaneseDisplayRomaji = 'romaji';
+
+/// Show kana reading with romaji below (default).
+const String kJapaneseDisplayKanaRomaji = 'kana_romaji';
+
+/// Show kanji with kana reading below (original text).
+const String kJapaneseDisplayKanaKanji = 'kana_kanji';
 
 // ── Speech-rate bounds ────────────────────────────────────────────────────────
 
