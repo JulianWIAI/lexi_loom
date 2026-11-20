@@ -1,0 +1,33 @@
+# form_overrides.csv — closed-class form→lemma overrides, applied before U scoring.
+# Format: lang,form,target1[,target2,...]
+# Multiple targets = proportional credit between them only (limits the candidate set).
+# Single target = hard winner (makes the form unambiguous).
+#
+# Applied in _resolve_fo_winners before U scoring: fo_multi[form] is replaced
+# with the specified targets, overriding whatever the dump said.
+#
+de,mir,ich
+de,mich,ich
+de,dich,du
+de,uns,wir
+de,euch,ihr
+de,ihm,er
+de,ihnen,sie
+de,meine,mein
+de,deine,dein
+de,unsere,unser
+de,eure,euer
+de,seiner,sein
+de,dem,der
+de,des,der
+nl,we,wij
+nl,ze,zij
+nl,mijne,mijn
+nl,jouwe,jouw
+nl,zijne,zijn
+es,fue,ser,ir
+es,fui,ser,ir
+es,fuiste,ser,ir
+es,fueron,ser,ir
+es,fuimos,ser,ir
+es,fuera,ser,ir
