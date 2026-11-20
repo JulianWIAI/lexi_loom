@@ -42,6 +42,12 @@ CREATE TABLE concept_category(
   PRIMARY KEY(concept_id, category_id)
 );
 
+-- Index for the category_id filter in listHeadwordsForCategory.
+-- The PRIMARY KEY covers (concept_id, category_id); a separate index on the
+-- second column is needed for efficient WHERE category_id = ? queries on large
+-- base.db files.  Add this index to the data-pipeline schema (see HANDOFF_app.md).
+CREATE INDEX idx_concept_category_cat ON concept_category(category_id);
+
 -- ── Meta ─────────────────────────────────────────────────────────────────────
 
 INSERT INTO meta VALUES('schema_version', '2');

@@ -29,6 +29,11 @@ final categoryRepositoryProvider = Provider.family<CategoryRepository?, String>(
     if (manager == null) return null;
     final packDb = manager.packFor(dictLang);
     if (packDb == null) return null;
-    return SqliteCategoryRepository(baseDb: manager.baseDb, packDb: packDb);
+    return SqliteCategoryRepository(
+      baseDb: manager.baseDb,
+      packDb: packDb,
+      baseDbPath: manager.baseDbPath,
+      packDbPath: manager.packPathFor(dictLang),
+    );
   },
 );

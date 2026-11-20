@@ -22,7 +22,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/foundation.dart'
-    show debugPrint, kDebugMode, visibleForTesting;
+    show debugPrint, kDebugMode, kReleaseMode, visibleForTesting;
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path/path.dart' as p;
@@ -126,21 +126,39 @@ class PackManager {
     required this._baseDb,
     required this._packDbs,
     required List<LanguageRow> availableLanguages,
-  }) : availableLanguages = List.unmodifiable(availableLanguages);
+    this._baseDbPath,
+    Map<String, String>? packPaths,
+  }) : availableLanguages = List.unmodifiable(availableLanguages),
+       _packPaths = packPaths ?? {};
 
   /// Test-only constructor that accepts pre-opened in-memory databases.
   ///
   /// Allows unit tests to build a [PackManager] from [DbBuilder] databases
   /// without going through the asset-copy and file-system path of [open].
+  /// Paths are intentionally omitted — in-memory databases have no file path,
+  /// so repositories fall back to their synchronous (non-isolate) query paths.
   @visibleForTesting
   PackManager.forTest({
     required this._baseDb,
     required this._packDbs,
     required List<LanguageRow> availableLanguages,
-  }) : availableLanguages = List.unmodifiable(availableLanguages);
+  }) : availableLanguages = List.unmodifiable(availableLanguages),
+       _baseDbPath = null,
+       _packPaths = {};
 
   final Database _baseDb;
   final Map<String, Database> _packDbs;
+
+  /// Absolute path to the base database file, or null in test mode.
+  ///
+  /// Non-null in production so repositories can dispatch queries to a
+  /// background isolate (which opens fresh file-backed connections).
+  final String? _baseDbPath;
+
+  /// Absolute paths to the open pack files keyed by language code.
+  ///
+  /// Parallel to [_packDbs].  Absent for in-memory test databases.
+  final Map<String, String> _packPaths;
 
   /// All languages listed in the base.db [language] table, sorted by English name.
   ///
@@ -156,6 +174,18 @@ class PackManager {
 
   /// All currently open language-pack codes (excluding base).
   List<String> get openPackCodes => List.unmodifiable(_packDbs.keys);
+
+  /// Absolute path to the base database file, or null in test mode.
+  ///
+  /// Repositories use this to dispatch queries to a background isolate.
+  /// Null when the manager was created via [PackManager.forTest] (in-memory
+  /// databases have no file path; repositories fall back to synchronous queries).
+  String? get baseDbPath => _baseDbPath;
+
+  /// Returns the absolute file path for [langCode]'s pack, or null.
+  ///
+  /// Null when the pack is not installed or the manager is in test mode.
+  String? packPathFor(String langCode) => _packPaths[langCode];
 
   // ── Factory ─────────────────────────────────────────────────────────────────
 
@@ -201,7 +231,7 @@ class PackManager {
     onProgress?.call('Opening databases…');
 
     // Open base.db and validate its schema version.
-    final String basePath = p.join(docsDir, kBaseDbFile);
+    String basePath = p.join(docsDir, kBaseDbFile);
     final Database baseDb = sqlite3.open(basePath, mode: OpenMode.readOnly);
     _validateSchema(baseDb, kBaseDbFile);
     if (kDebugMode) {
@@ -211,7 +241,10 @@ class PackManager {
     final List<LanguageRow> langs = _readLanguages(baseDb);
 
     // Open each pack whose file exists in the documents directory.
+    // Track file paths in parallel with the open Database handles so
+    // repositories can pass them to background isolates later.
     final Map<String, Database> packs = {};
+    final Map<String, String> packPaths = {};
     for (final LanguageRow lang in langs) {
       final String packFile = 'pack_${lang.code}.db';
       final String packPath = p.join(docsDir, packFile);
@@ -222,6 +255,7 @@ class PackManager {
         // PackSchemaException propagates to the caller (splash screen).
         _validateSchema(db, packFile);
         packs[lang.code] = db;
+        packPaths[lang.code] = packPath;
         if (kDebugMode) {
           _logPackInfo(db, packFile, source: 'asset', filePath: packPath);
         }
@@ -231,10 +265,11 @@ class PackManager {
       }
     }
 
-    // In debug builds, scan the 'lexiloom_debug' subfolder for developer-provided
-    // pack files that override the asset packs.  Useful for testing real pipeline
-    // packs on device without rebuilding the app (see docs/HANDOFF_app.md).
-    if (kDebugMode) {
+    // In debug and profile builds (not release), scan 'lexiloom_debug' for
+    // developer-provided pack files that override the asset packs.  Useful for
+    // measuring performance with real pipeline packs via `flutter run --profile`.
+    // Never runs in release builds (kReleaseMode guard).
+    if (!kReleaseMode) {
       final _DebugLoadResult debugResult = _loadDebugPacks(
         p.join(docsDir, kDebugPackDir),
         packs,
@@ -255,6 +290,12 @@ class PackManager {
         _validateSchema(debugResult.debugBase!, 'base_app.db');
         _validateDebugConceptCoverage(debugResult.debugBase!, packs);
         baseDb.close(); // release fixture base
+
+        // Merge debug-pack paths over asset-pack paths so repositories get
+        // the correct file location for each open Database.
+        packPaths.addAll(debugResult.overridePackPaths);
+        basePath = debugResult.debugBasePath!;
+
         final List<LanguageRow> debugLangs = _readLanguages(
           debugResult.debugBase!,
         );
@@ -262,6 +303,8 @@ class PackManager {
           baseDb: debugResult.debugBase!,
           packDbs: packs,
           availableLanguages: debugLangs,
+          baseDbPath: basePath,
+          packPaths: packPaths,
         );
       }
     }
@@ -270,6 +313,8 @@ class PackManager {
       baseDb: baseDb,
       packDbs: packs,
       availableLanguages: langs,
+      baseDbPath: basePath,
+      packPaths: packPaths,
     );
   }
 
@@ -506,6 +551,9 @@ class PackManager {
     // Match filenames like 'pack_de.db', 'pack_en.db', etc.
     final RegExp namePattern = RegExp(r'^pack_([a-z]+)\.db$');
     int packCount = 0;
+    // Track paths for packs loaded from the debug folder so open() can build
+    // the correct path map for isolate dispatch.
+    final Map<String, String> overridePackPaths = {};
 
     for (final FileSystemEntity entity in dir.listSync()) {
       if (entity is! File) continue;
@@ -520,6 +568,7 @@ class PackManager {
         // Close the asset pack for this language if already open.
         packs[langCode]?.close();
         packs[langCode] = db;
+        overridePackPaths[langCode] = entity.path;
         _logPackInfo(db, name, source: 'debug', filePath: entity.path);
         debugPrint('[LexiLoom] loaded debug pack: $name (lang=$langCode)');
         packCount++;
@@ -530,7 +579,12 @@ class PackManager {
       }
     }
 
-    return _DebugLoadResult(debugBase: debugBase, packCount: packCount);
+    return _DebugLoadResult(
+      debugBase: debugBase,
+      debugBasePath: debugBase != null ? basePath : null,
+      packCount: packCount,
+      overridePackPaths: overridePackPaths,
+    );
   }
 
   /// Checks that all concept_ids in every debug pack exist in [debugBase].
@@ -634,18 +688,35 @@ class PackManager {
 
 /// Return value of [PackManager._loadDebugPacks].
 ///
-/// Carries the open debug base database (if `base_app.db` was found in the
-/// debug folder) and the count of `pack_*.db` files successfully opened.
+/// Carries the open debug base database, its file path, the count of pack
+/// files opened, and a map from language code to the debug-folder file path
+/// for each pack that was loaded (overriding an asset pack).
 class _DebugLoadResult {
   /// Creates the result.
   ///
   /// [debugBase] is null when no `base_app.db` was present.
+  /// [debugBasePath] is the absolute path of the debug base file, or null.
   /// [packCount] is the number of `pack_*.db` files successfully opened.
-  const _DebugLoadResult({this.debugBase, required this.packCount});
+  /// [overridePackPaths] maps language codes to debug-folder file paths.
+  const _DebugLoadResult({
+    this.debugBase,
+    this.debugBasePath,
+    required this.packCount,
+    this.overridePackPaths = const {},
+  });
 
   /// Open debug base database if `base_app.db` was found, otherwise null.
   final Database? debugBase;
 
+  /// Absolute path to the debug base file; non-null when [debugBase] is set.
+  final String? debugBasePath;
+
   /// Number of `pack_*.db` files successfully opened from the debug folder.
   final int packCount;
+
+  /// Language code → debug-folder file path for each pack that was loaded.
+  ///
+  /// Callers merge this into the asset-pack path map so repositories always
+  /// receive the correct file path for each open [Database].
+  final Map<String, String> overridePackPaths;
 }

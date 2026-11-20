@@ -4,9 +4,19 @@
 /// example sentences from the open pack databases provided by [PackManager].
 /// Assembles the results into a [WordDetail] using [SenseMerger].
 ///
+/// ## Performance strategy
+///
+/// sqlite3 FFI calls are synchronous on the calling thread.  When file paths
+/// are available (production), [fetchWordDetail] offloads ALL database work to
+/// a background isolate via [Isolate.run] so the UI thread remains responsive.
+/// In test mode (in-memory databases, no file paths), the queries run
+/// synchronously on the calling thread — acceptable because fixture data is tiny.
+///
 /// Architecture position: data/repositories layer — created by
 /// [wordDetailRepositoryProvider], never touched directly by UI code.
 library;
+
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -26,8 +36,11 @@ import 'word_detail_repository.dart';
 class SqliteWordDetailRepository implements WordDetailRepository {
   /// Creates the repository.
   ///
-  /// [baseDb] is the open base.db (concept table).
-  /// [packManager] provides access to the open per-language pack databases.
+  /// [baseDb] is the open base.db (concept table); kept for the test fallback
+  /// path where [PackManager.forTest] provides in-memory databases with no
+  /// file paths.
+  /// [packManager] provides access to open per-language pack databases and,
+  /// in production, to the file paths needed for isolate dispatch.
   SqliteWordDetailRepository({
     required this._baseDb,
     required this._packManager,
@@ -35,9 +48,6 @@ class SqliteWordDetailRepository implements WordDetailRepository {
 
   final Database _baseDb;
   final PackManager _packManager;
-
-  // Reuse one [SenseMerger] instance; it is stateless between calls.
-  final SenseMerger _merger = SenseMerger();
 
   // ── WordDetailRepository interface ────────────────────────────────────────
 
@@ -47,197 +57,52 @@ class SqliteWordDetailRepository implements WordDetailRepository {
     required String langCode,
     required List<String> targetLangCodes,
   }) async {
-    // Time the full fetch in debug mode so we can spot UI-thread SQLite cost.
     final Stopwatch? sw = kDebugMode ? (Stopwatch()..start()) : null;
 
-    // ── Step 1: get the dict pack ──────────────────────────────────────────
-    final Database? dictDb = _packManager.packFor(langCode);
-    if (dictDb == null) {
-      // Pack not installed — return an empty WordDetail rather than throwing.
-      return WordDetail(text: text, dictLang: langCode, posSections: const []);
-    }
+    final String? basePath = _packManager.baseDbPath;
+    final String? dictPath = _packManager.packPathFor(langCode);
 
-    // ── Step 2: query lemma rows — exact match first, then case-insensitive ─
-    // Exact match covers properly cased entries (e.g. German 'Hand').
-    List<LemmaRow> lemmaRows = _queryLemmaRows(
-      dictDb,
-      text,
-      caseSensitive: true,
-    );
-    if (lemmaRows.isEmpty) {
-      lemmaRows = _queryLemmaRows(dictDb, text, caseSensitive: false);
-    }
-    if (lemmaRows.isEmpty) {
-      return WordDetail(text: text, dictLang: langCode, posSections: const []);
-    }
+    WordDetail result;
 
-    // ── Step 3: collect concept IDs per lemma row ──────────────────────────
-    // conceptsForRow maps lemma_id → ordered list of concept IDs (by sense_rank).
-    final Map<int, List<int>> conceptsForRow = {};
-    final Set<int> allConceptIds = {};
-
-    for (final LemmaRow row in lemmaRows) {
-      // Fetch concept IDs for this row, ordered by sense_rank so SenseMerger
-      // preserves the author-intended sense ordering.
-      final ResultSet lcRows = dictDb.select(
-        '''
-        SELECT concept_id FROM lemma_concept
-        WHERE lemma_id = ?
-        ORDER BY sense_rank
-        ''',
-        [row.id],
-      );
-      final List<int> ids = [for (final r in lcRows) r['concept_id'] as int];
-      conceptsForRow[row.id] = ids;
-      allConceptIds.addAll(ids);
-    }
-
-    if (allConceptIds.isEmpty) {
-      return WordDetail(text: text, dictLang: langCode, posSections: const []);
-    }
-
-    // ── Step 4: batch-fetch ConceptInfos from base.db ─────────────────────
-    // Build a comma-separated placeholder list for the IN clause.
-    final String placeholders = List.filled(
-      allConceptIds.length,
-      '?',
-    ).join(', ');
-    final ResultSet conceptRows = _baseDb.select('''
-      SELECT id, stable_key, gloss_en, pos
-      FROM concept
-      WHERE id IN ($placeholders)
-      ''', allConceptIds.toList());
-    final Map<int, ConceptInfo> conceptById = {
-      for (final r in conceptRows)
-        (r['id'] as int): ConceptInfo(
-          id: r['id'] as int,
-          stableKey: r['stable_key'] as String,
-          glossEn: r['gloss_en'] as String?,
-          pos: r['pos'] as String?,
+    if (basePath != null && dictPath != null) {
+      // Production path: dispatch to background isolate so SQLite cold-start
+      // reads (which can take 1–3 s on Android) do not block the UI thread.
+      // All captured values are Strings — isolate-safe.
+      final Map<String, String> targetPaths = {
+        for (final String lang in targetLangCodes)
+          if (lang != langCode)
+            if (_packManager.packPathFor(lang) case final String path)
+              lang: path,
+      };
+      result = await Isolate.run(
+        () => _fetchWordDetailIsolated(
+          text: text,
+          langCode: langCode,
+          targetLangCodes: targetLangCodes,
+          basePath: basePath,
+          dictPath: dictPath,
+          targetPaths: targetPaths,
         ),
-    };
-
-    // ── Step 5: fetch translations per concept from each target pack ───────
-    // translsByConceptId[conceptId][langCode] → list of Translation
-    final Map<int, List<Translation>> translsByConceptId = {};
-
-    for (final String targetLang in targetLangCodes) {
-      if (targetLang == langCode) continue; // skip the dict language itself
-      final Database? targetDb = _packManager.packFor(targetLang);
-      if (targetDb == null) continue; // pack not installed
-
-      final ResultSet tRows = targetDb.select('''
-        SELECT l.text, l.article, l.gender, l.ipa, l.reading, lc.concept_id
-        FROM lemma l
-        JOIN lemma_concept lc ON lc.lemma_id = l.id
-        WHERE lc.concept_id IN ($placeholders)
-        ''', allConceptIds.toList());
-
-      for (final Row r in tRows) {
-        final int conceptId = r['concept_id'] as int;
-        translsByConceptId
-            .putIfAbsent(conceptId, () => [])
-            .add(
-              Translation(
-                langCode: targetLang,
-                lemmaText: r['text'] as String,
-                article: r['article'] as String?,
-                gender: r['gender'] as String?,
-                ipa: r['ipa'] as String?,
-                reading: r['reading'] as String?,
-              ),
-            );
+        debugName: 'fetchWordDetail:$text',
+      );
+    } else {
+      // Test fallback: synchronous queries on pre-opened in-memory databases.
+      final Database? dictDb = _packManager.packFor(langCode);
+      if (dictDb == null) {
+        return WordDetail(text: text, dictLang: langCode, posSections: const []);
       }
-    }
-
-    // ── Step 6: fetch best example per lemma row ───────────────────────────
-    // "Best" means: has a translation in the dict language, then by example ID.
-    // After selecting the best example, fetch ALL its example_translation rows
-    // so each LanguageCard can show the translation in its own language.
-    // The result is keyed by concept_id (or the row's first concept if unset).
-    final Map<int, ExampleSentence?> exampleByConceptId = {};
-
-    for (final LemmaRow row in lemmaRows) {
-      final ResultSet eRows = dictDb.select(
-        '''
-        SELECT e.id, e.concept_id, e.text, et.source_id
-        FROM example e
-        LEFT JOIN example_translation et
-               ON et.example_id = e.id AND et.lang = ?
-        WHERE e.lemma_id = ?
-        ORDER BY CASE WHEN et.text IS NOT NULL THEN 0 ELSE 1 END, e.id
-        LIMIT 1
-        ''',
-        [langCode, row.id],
-      );
-
-      if (eRows.isEmpty) continue;
-
-      final Row er = eRows.first;
-      final int exampleId = er['id'] as int;
-
-      // Fetch all available translations for this example in a single pass.
-      // The map is small (at most one row per language) so no paging needed.
-      final ResultSet transRows = dictDb.select(
-        'SELECT lang, text FROM example_translation WHERE example_id = ?',
-        [exampleId],
-      );
-      final Map<String, String> translsByLang = {
-        for (final r in transRows) r['lang'] as String: r['text'] as String,
+      final Map<String, Database> targetDbs = {
+        for (final String lang in targetLangCodes)
+          if (lang != langCode)
+            if (_packManager.packFor(lang) case final Database db) lang: db,
       };
-
-      final ExampleSentence sentence = ExampleSentence(
-        text: er['text'] as String,
-        translationsByLang: translsByLang,
-        sourceId: er['source_id'] as String?,
-      );
-
-      // Assign to the concept this example is tagged with, or fall back to
-      // the first concept of the row.
-      final int? exConceptId = er['concept_id'] as int?;
-      final List<int> rowConcepts = conceptsForRow[row.id] ?? const [];
-      final int assignedConcept =
-          (exConceptId != null && rowConcepts.contains(exConceptId))
-          ? exConceptId
-          : (rowConcepts.isNotEmpty ? rowConcepts.first : -1);
-
-      if (assignedConcept >= 0) {
-        exampleByConceptId[assignedConcept] = sentence;
-      }
-    }
-
-    // ── Step 7: build PosSections ──────────────────────────────────────────
-    final List<PosSection> sections = [];
-
-    for (final LemmaRow row in lemmaRows) {
-      final List<int> ids = conceptsForRow[row.id] ?? const [];
-      if (ids.isEmpty) continue;
-
-      // Build the ConceptInfo list for this row (in sense_rank order).
-      final List<ConceptInfo> rowConcepts = [
-        for (final int id in ids)
-          if (conceptById.containsKey(id)) conceptById[id]!,
-      ];
-
-      // Scope translations to this row's concept IDs only.
-      final Map<int, List<Translation>> rowTransls = {
-        for (final int id in ids)
-          if (translsByConceptId.containsKey(id)) id: translsByConceptId[id]!,
-      };
-
-      // Scope examples to this row's concept IDs only.
-      final Map<int, ExampleSentence?> rowExamples = {
-        for (final int id in ids) id: exampleByConceptId[id],
-      };
-
-      final List<SenseGroup> groups = _merger.merge(
-        rowConcepts,
-        rowTransls,
-        rowExamples,
-      );
-
-      sections.add(
-        PosSection(pos: row.pos, lemmaRow: row, senseGroups: groups),
+      result = _queryWordDetail(
+        text: text,
+        langCode: langCode,
+        targetLangCodes: targetLangCodes,
+        baseDb: _baseDb,
+        dictDb: dictDb,
+        targetDbs: targetDbs,
       );
     }
 
@@ -245,55 +110,273 @@ class SqliteWordDetailRepository implements WordDetailRepository {
       debugPrint(
         '[LexiLoom] fetchWordDetail "$text" ($langCode): '
         '${sw!.elapsedMilliseconds} ms  '
-        '(${sections.length} pos sections)',
+        '(${result.posSections.length} pos sections, '
+        '${basePath != null ? "isolate" : "sync"})',
       );
     }
-    return WordDetail(text: text, dictLang: langCode, posSections: sections);
+    return result;
+  }
+}
+
+// ── Isolate entry point ───────────────────────────────────────────────────────
+
+/// Opens fresh file-backed databases, runs all queries, closes them.
+///
+/// Called from [Isolate.run] so it executes on a background thread.  All
+/// parameters are immutable Dart values (strings) that transfer between
+/// isolates without copying native resources.
+WordDetail _fetchWordDetailIsolated({
+  required String text,
+  required String langCode,
+  required List<String> targetLangCodes,
+  required String basePath,
+  required String dictPath,
+  required Map<String, String> targetPaths,
+}) {
+  final Database baseDb = sqlite3.open(basePath, mode: OpenMode.readOnly);
+  final Database dictDb = sqlite3.open(dictPath, mode: OpenMode.readOnly);
+  final Map<String, Database> targetDbs = {
+    for (final MapEntry<String, String> e in targetPaths.entries)
+      e.key: sqlite3.open(e.value, mode: OpenMode.readOnly),
+  };
+  try {
+    return _queryWordDetail(
+      text: text,
+      langCode: langCode,
+      targetLangCodes: targetLangCodes,
+      baseDb: baseDb,
+      dictDb: dictDb,
+      targetDbs: targetDbs,
+    );
+  } finally {
+    // Always close in the isolate — the caller's handles are separate objects.
+    baseDb.close();
+    dictDb.close();
+    for (final Database db in targetDbs.values) {
+      db.close();
+    }
+  }
+}
+
+// ── Pure query logic ──────────────────────────────────────────────────────────
+
+/// Executes all queries and assembles a [WordDetail] from open [Database] handles.
+///
+/// Shared by the isolate path ([_fetchWordDetailIsolated]) and the synchronous
+/// test path.  Takes no instance state — all inputs are explicit parameters.
+WordDetail _queryWordDetail({
+  required String text,
+  required String langCode,
+  required List<String> targetLangCodes,
+  required Database baseDb,
+  required Database dictDb,
+  required Map<String, Database> targetDbs,
+}) {
+  // ── Step 1: query lemma rows ──────────────────────────────────────────────
+  // Exact match first (preserves German capitalisation etc.); fall back to
+  // case-insensitive if no exact match is found.
+  List<LemmaRow> lemmaRows = _queryLemmaRows(dictDb, text, caseSensitive: true);
+  if (lemmaRows.isEmpty) {
+    lemmaRows = _queryLemmaRows(dictDb, text, caseSensitive: false);
+  }
+  if (lemmaRows.isEmpty) {
+    return WordDetail(text: text, dictLang: langCode, posSections: const []);
   }
 
-  // ── Private helpers ───────────────────────────────────────────────────────
+  // ── Step 2: collect concept IDs per lemma row ─────────────────────────────
+  // conceptsForRow maps lemma_id → ordered list of concept IDs (by sense_rank).
+  final Map<int, List<int>> conceptsForRow = {};
+  final Set<int> allConceptIds = {};
 
-  /// Queries lemma rows for [text] from [db].
-  ///
-  /// [caseSensitive] controls whether the WHERE clause uses exact equality
-  /// (= :text) or case-insensitive equality (lower(text) = lower(:text)).
-  /// Results are ordered by freq_rank nulls last, then by pos, so the first
-  /// row for each POS is the most-frequent one.
-  List<LemmaRow> _queryLemmaRows(
-    Database db,
-    String text, {
-    required bool caseSensitive,
-  }) {
-    final String whereClause = caseSensitive
-        ? 'text = ?'
-        : 'lower(text) = lower(?)';
-
-    final ResultSet rows = db.select(
+  for (final LemmaRow row in lemmaRows) {
+    final ResultSet lcRows = dictDb.select(
       '''
-      SELECT *
-      FROM lemma
-      WHERE $whereClause
-      ORDER BY CASE WHEN freq_rank IS NULL THEN 1 ELSE 0 END, freq_rank, pos
+      SELECT concept_id FROM lemma_concept
+      WHERE lemma_id = ?
+      ORDER BY sense_rank
       ''',
-      [text],
+      [row.id],
+    );
+    final List<int> ids = [for (final Row r in lcRows) r['concept_id'] as int];
+    conceptsForRow[row.id] = ids;
+    allConceptIds.addAll(ids);
+  }
+
+  if (allConceptIds.isEmpty) {
+    return WordDetail(text: text, dictLang: langCode, posSections: const []);
+  }
+
+  // ── Step 3: batch-fetch ConceptInfos from base.db ─────────────────────────
+  final String placeholders = List.filled(allConceptIds.length, '?').join(', ');
+  final ResultSet conceptRows = baseDb.select(
+    '''
+    SELECT id, stable_key, gloss_en, pos
+    FROM concept
+    WHERE id IN ($placeholders)
+    ''',
+    allConceptIds.toList(),
+  );
+  final Map<int, ConceptInfo> conceptById = {
+    for (final Row r in conceptRows)
+      (r['id'] as int): ConceptInfo(
+        id: r['id'] as int,
+        stableKey: r['stable_key'] as String,
+        glossEn: r['gloss_en'] as String?,
+        pos: r['pos'] as String?,
+      ),
+  };
+
+  // ── Step 4: fetch translations per concept from each target pack ──────────
+  // translsByConceptId[conceptId] → list of Translation (all target languages)
+  final Map<int, List<Translation>> translsByConceptId = {};
+
+  for (final String targetLang in targetLangCodes) {
+    if (targetLang == langCode) continue;
+    final Database? targetDb = targetDbs[targetLang];
+    if (targetDb == null) continue;
+
+    final ResultSet tRows = targetDb.select(
+      '''
+      SELECT l.text, l.article, l.gender, l.ipa, l.reading, lc.concept_id
+      FROM lemma l
+      JOIN lemma_concept lc ON lc.lemma_id = l.id
+      WHERE lc.concept_id IN ($placeholders)
+      ''',
+      allConceptIds.toList(),
+    );
+    for (final Row r in tRows) {
+      final int conceptId = r['concept_id'] as int;
+      translsByConceptId.putIfAbsent(conceptId, () => []).add(
+        Translation(
+          langCode: targetLang,
+          lemmaText: r['text'] as String,
+          article: r['article'] as String?,
+          gender: r['gender'] as String?,
+          ipa: r['ipa'] as String?,
+          reading: r['reading'] as String?,
+        ),
+      );
+    }
+  }
+
+  // ── Step 5: fetch best example per lemma row ──────────────────────────────
+  // "Best" means: has a translation in the dict language, then by example ID.
+  // After selecting the best example, fetch ALL its example_translation rows
+  // so each LanguageCard can show the translation in its own language.
+  final Map<int, ExampleSentence?> exampleByConceptId = {};
+
+  for (final LemmaRow row in lemmaRows) {
+    final ResultSet eRows = dictDb.select(
+      '''
+      SELECT e.id, e.concept_id, e.text, et.source_id
+      FROM example e
+      LEFT JOIN example_translation et
+             ON et.example_id = e.id AND et.lang = ?
+      WHERE e.lemma_id = ?
+      ORDER BY CASE WHEN et.text IS NOT NULL THEN 0 ELSE 1 END, e.id
+      LIMIT 1
+      ''',
+      [langCode, row.id],
+    );
+    if (eRows.isEmpty) continue;
+
+    final Row er = eRows.first;
+    final int exampleId = er['id'] as int;
+
+    final ResultSet transRows = dictDb.select(
+      'SELECT lang, text FROM example_translation WHERE example_id = ?',
+      [exampleId],
+    );
+    final Map<String, String> translsByLang = {
+      for (final Row r in transRows) r['lang'] as String: r['text'] as String,
+    };
+
+    final ExampleSentence sentence = ExampleSentence(
+      text: er['text'] as String,
+      translationsByLang: translsByLang,
+      sourceId: er['source_id'] as String?,
     );
 
-    return [
-      for (final Row r in rows)
-        LemmaRow(
-          id: r['id'] as int,
-          text: r['text'] as String,
-          textSort: r['text_sort'] as String,
-          textUnaccented: r['text_unaccented'] as String,
-          reading: r['reading'] as String?,
-          romaji: r['romaji'] as String?,
-          ipa: r['ipa'] as String?,
-          pos: r['pos'] as String,
-          gender: r['gender'] as String?,
-          article: r['article'] as String?,
-          freqRank: r['freq_rank'] as int?,
-          isCore: (r['is_core'] as int?) == 1,
-        ),
-    ];
+    final int? exConceptId = er['concept_id'] as int?;
+    final List<int> rowConcepts = conceptsForRow[row.id] ?? const [];
+    final int assignedConcept =
+        (exConceptId != null && rowConcepts.contains(exConceptId))
+        ? exConceptId
+        : (rowConcepts.isNotEmpty ? rowConcepts.first : -1);
+
+    if (assignedConcept >= 0) {
+      exampleByConceptId[assignedConcept] = sentence;
+    }
   }
+
+  // ── Step 6: build PosSections ─────────────────────────────────────────────
+  final SenseMerger merger = SenseMerger();
+  final List<PosSection> sections = [];
+
+  for (final LemmaRow row in lemmaRows) {
+    final List<int> ids = conceptsForRow[row.id] ?? const [];
+    if (ids.isEmpty) continue;
+
+    final List<ConceptInfo> rowConcepts = [
+      for (final int id in ids)
+        if (conceptById.containsKey(id)) conceptById[id]!,
+    ];
+    final Map<int, List<Translation>> rowTransls = {
+      for (final int id in ids)
+        if (translsByConceptId.containsKey(id)) id: translsByConceptId[id]!,
+    };
+    final Map<int, ExampleSentence?> rowExamples = {
+      for (final int id in ids) id: exampleByConceptId[id],
+    };
+
+    final List<SenseGroup> groups = merger.merge(
+      rowConcepts,
+      rowTransls,
+      rowExamples,
+    );
+
+    sections.add(PosSection(pos: row.pos, lemmaRow: row, senseGroups: groups));
+  }
+
+  return WordDetail(text: text, dictLang: langCode, posSections: sections);
+}
+
+/// Queries lemma rows for [text] from [db].
+///
+/// [caseSensitive] controls whether the WHERE clause uses exact equality
+/// (= :text) or case-insensitive equality (lower(text) = lower(:text)).
+/// Results are ordered by freq_rank nulls last, then by pos, so the first
+/// row for each POS is the most-frequent one.
+List<LemmaRow> _queryLemmaRows(
+  Database db,
+  String text, {
+  required bool caseSensitive,
+}) {
+  final String whereClause = caseSensitive ? 'text = ?' : 'lower(text) = lower(?)';
+  final ResultSet rows = db.select(
+    '''
+    SELECT *
+    FROM lemma
+    WHERE $whereClause
+    ORDER BY CASE WHEN freq_rank IS NULL THEN 1 ELSE 0 END, freq_rank, pos
+    ''',
+    [text],
+  );
+  return [
+    for (final Row r in rows)
+      LemmaRow(
+        id: r['id'] as int,
+        text: r['text'] as String,
+        textSort: r['text_sort'] as String,
+        textUnaccented: r['text_unaccented'] as String,
+        reading: r['reading'] as String?,
+        romaji: r['romaji'] as String?,
+        ipa: r['ipa'] as String?,
+        pos: r['pos'] as String,
+        gender: r['gender'] as String?,
+        article: r['article'] as String?,
+        freqRank: r['freq_rank'] as int?,
+        isCore: (r['is_core'] as int?) == 1,
+      ),
+  ];
 }

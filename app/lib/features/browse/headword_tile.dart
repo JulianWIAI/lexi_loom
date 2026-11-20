@@ -4,8 +4,18 @@
 /// than one part of speech, small POS labels are shown below the main text.
 /// Uses [ListTile] to ensure a minimum 48 dp touch target (Material spec).
 ///
+/// ## Double-navigation guard
+///
+/// Two guards prevent duplicate pushes from rapid taps:
+///   1. [_navigating] flag — set synchronously on the first tap (before any
+///      await), cleared when the route that contains this tile becomes current
+///      again (e.g. the user presses Back).  Blocks taps in the same frame or
+///      before go_router has had a chance to push the new route.
+///   2. [ModalRoute.isCurrent] check — catches taps that arrive after the
+///      route is pushed but before [_navigating] is reset.
+///
 /// Architecture position: features/browse layer — rendered by [BrowseScreen]'s
-/// [ListView.builder].
+/// [ListView.builder] and by [CategoryDetailScreen].
 library;
 
 import 'package:flutter/material.dart';
@@ -13,7 +23,7 @@ import 'package:flutter/material.dart';
 import '../../data/models/headword.dart';
 
 /// List tile for one headword in the A-Z browse list.
-class HeadwordTile extends StatelessWidget {
+class HeadwordTile extends StatefulWidget {
   /// Creates a headword tile.
   ///
   /// [headword] provides the display text, POS list and core flag.
@@ -27,20 +37,43 @@ class HeadwordTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<HeadwordTile> createState() => _HeadwordTileState();
+}
+
+class _HeadwordTileState extends State<HeadwordTile> {
+  /// True while the detail route is being pushed or is on top of this tile's
+  /// route.  Set synchronously at tap time so rapid taps in the same frame are
+  /// blocked immediately — before go_router has updated [ModalRoute.isCurrent].
+  bool _navigating = false;
+
+  /// Resets [_navigating] when the tile's route becomes current again (e.g.
+  /// after the user presses Back on the detail screen).
+  ///
+  /// [didChangeDependencies] is called whenever an [InheritedWidget] the widget
+  /// depends on changes.  [ModalRoute] is an [InheritedWidget], so this fires
+  /// when the route stack changes.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_navigating && (ModalRoute.of(context)?.isCurrent ?? true)) {
+      setState(() => _navigating = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final ColorScheme colors = Theme.of(context).colorScheme;
 
     // Build the optional subtitle only when there are multiple POS entries.
-    // A single-POS word does not need the subtitle row.
     Widget? subtitle;
-    if (headword.posList.length > 1) {
+    if (widget.headword.posList.length > 1) {
       subtitle = Padding(
         padding: const EdgeInsets.only(top: 2),
         child: Wrap(
           spacing: 4,
           children: [
-            for (final String pos in headword.posList)
+            for (final String pos in widget.headword.posList)
               Text(
                 pos,
                 style: textTheme.labelSmall?.copyWith(
@@ -53,21 +86,20 @@ class HeadwordTile extends StatelessWidget {
     }
 
     return Semantics(
-      // Announce the full headword with POS list to screen readers.
-      label: headword.posList.length > 1
-          ? '${headword.text}, ${headword.posList.join(', ')}'
-          : headword.text,
+      label: widget.headword.posList.length > 1
+          ? '${widget.headword.text}, ${widget.headword.posList.join(', ')}'
+          : widget.headword.text,
       button: true,
       child: ListTile(
-        // ListTile guarantees a minimum 48 dp touch target.
-        title: Text(headword.text, style: textTheme.bodyLarge),
+        title: Text(widget.headword.text, style: textTheme.bodyLarge),
         subtitle: subtitle,
         onTap: () {
-          // Ignore taps that arrive while a route is being pushed above this
-          // one. ModalRoute.isCurrent becomes false as soon as the navigator
-          // adds a new route, preventing double-navigation on rapid taps.
+          // Guard 1: flag set synchronously — blocks same-frame rapid taps.
+          if (_navigating) return;
+          // Guard 2: route check — blocks taps after the route is pushed.
           if (ModalRoute.of(context)?.isCurrent == false) return;
-          onTap();
+          setState(() => _navigating = true);
+          widget.onTap();
         },
         dense: false,
       ),
