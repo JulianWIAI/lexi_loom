@@ -6,7 +6,9 @@ plugins {
 
 android {
     namespace = "com.julianwiai.lexiloom"
-    compileSdk = flutter.compileSdkVersion
+    // permission_handler_android ^14.1.1 (overridden to fix vosk_flutter's v1-embedding
+    // transitive dep) requires compileSdk >= 37.  flutter.compileSdkVersion is 36; override here.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

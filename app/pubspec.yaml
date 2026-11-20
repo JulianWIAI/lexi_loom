@@ -53,11 +53,11 @@ dependencies:
 
   # Vosk offline speech recognition engine for the Phase 4A spike.
   # Requires model files sideloaded via adb (see spike/speech_spike_screen.dart).
-  vosk_flutter: ^0.3.46
-
-  # Cross-platform audio recording used by the Vosk STT spike (5-second capture).
-  # Provides AudioRecorder, RecordConfig and AudioEncoder.
-  record: ^5.1.1
+  # Pinned to local patch (patches/vosk_flutter) because the pub.dev release ships
+  # with compileSdk 33, which AGP 8+ treats as an error when annotation-experimental
+  # 1.4.0 and exifinterface 1.4.1 require compileSdk >= 34.  The patch bumps it to 36.
+  vosk_flutter:
+    path: patches/vosk_flutter
 
   # Cross-platform paths to documents, support, and cache directories.
   path_provider: ^2.1.6
@@ -81,6 +81,18 @@ dev_dependencies:
 
   # Build system runner used by drift_dev (and any other source-gen packages).
   build_runner: ^2.17.1
+
+# Force permission_handler components to v2-embedding-compatible versions.
+# vosk_flutter ^0.3.x pins permission_handler <11 which still references the
+# removed FlutterPlugin.Registrar (v1 embedding), breaking the Android build
+# on Flutter 3.47+.  These overrides are safe to remove once vosk_flutter
+# upgrades its own constraint.
+dependency_overrides:
+  permission_handler: ^13.0.2
+  permission_handler_android: ^14.1.1
+  permission_handler_apple: ^9.6.5
+  permission_handler_platform_interface: ^4.4.1
+  permission_handler_windows: ^0.2.4
 
 flutter:
   uses-material-design: true

@@ -9,12 +9,10 @@
 library;
 
 import 'dart:io';
-import 'dart:typed_data' show Uint8List;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:path_provider/path_provider.dart';
-import 'package:record/record.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:vosk_flutter/vosk_flutter.dart';
 
@@ -286,6 +284,7 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
   VoskFlutterPlugin? _vosk;
 
   /// The currently loaded Vosk model, or null.
+  // ignore: unused_field — will be used again once record package is re-added.
   Model? _loadedVoskModel;
 
   /// Language code of [_loadedVoskModel], or null.
@@ -317,8 +316,11 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
 
   // ── Vosk recording ────────────────────────────────────────────────────────
 
-  /// Audio recorder for Vosk 5-second captures.
-  final AudioRecorder _recorder = AudioRecorder();
+  // Audio capture is not wired yet: the `record` package (record ^5.1.1)
+  // has a platform-interface version mismatch with record_linux that breaks
+  // the Android build on the current Flutter 3.47 toolchain.
+  // TODO(Phase4A): re-add `record: ^5.1.1` once upstream fixes the mismatch
+  // and replace _voskRecognize with the 5-second PCM capture implementation.
 
   /// Index of the phrase currently being recorded for Vosk, or null.
   int? _voskRecordingPhraseIndex;
@@ -338,7 +340,6 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
   @override
   void dispose() {
     _service.cancel();
-    _recorder.dispose();
     // Vosk Model has no dispose(); the Vosk plugin manages native lifetime.
     super.dispose();
   }
@@ -458,110 +459,24 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
   /// Results are stored in [_results[phraseIndex].vosk] as the raw JSON string
   /// from [Recognizer.getFinalResult]. Requires [_loadedVoskModel] to be loaded
   /// for [_selectedLang].
+  /// Stub — audio capture not wired yet.
+  ///
+  /// The `record` package (^5.1.1) has a `record_linux`/`record_platform_interface`
+  /// version mismatch that breaks the Android build on Flutter 3.47. Once the
+  /// upstream package releases a fix, re-add `record: ^5.1.1` to pubspec and
+  /// replace this stub with the 5-second PCM capture + Vosk feed-through.
   Future<void> _voskRecognize(int phraseIndex) async {
-    if (_loadedVoskModel == null || _loadedVoskLang != _selectedLang) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Load the Vosk model for this language first'),
-          ),
-        );
-      }
-      return;
-    }
-
-    // Check microphone permission via the record package.
-    if (!await _recorder.hasPermission()) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('RECORD_AUDIO permission not granted')),
-        );
-      }
-      return;
-    }
-
-    setState(() {
-      _voskRecordingPhraseIndex = phraseIndex;
-      _results[phraseIndex].voskRecording = true;
-      _results[phraseIndex].vosk = '';
-      _results[phraseIndex].voskMs = null;
-    });
-
-    // Record PCM 16-bit mono at 16 kHz — required by Vosk.
-    final Directory tmp = await getTemporaryDirectory();
-    final String path = '${tmp.path}/spike_vosk_$phraseIndex.wav';
-    await _recorder.start(
-      const RecordConfig(
-        encoder: AudioEncoder.pcm16bits,
-        sampleRate: 16000,
-        numChannels: 1,
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Vosk recording not available yet — '
+          'record package has a platform-interface mismatch. '
+          'Model load/scan still works.',
+        ),
+        duration: Duration(seconds: 4),
       ),
-      path: path,
     );
-
-    // Record for 5 seconds then stop automatically.
-    await Future<void>.delayed(const Duration(seconds: 5));
-    final String? resultPath = await _recorder.stop();
-
-    if (!mounted || resultPath == null) {
-      setState(() {
-        _results[phraseIndex].voskRecording = false;
-        _voskRecordingPhraseIndex = null;
-      });
-      return;
-    }
-
-    final Stopwatch sw = Stopwatch()..start();
-    try {
-      final Recognizer recognizer = await _vosk!.createRecognizer(
-        model: _loadedVoskModel!,
-        sampleRate: 16000,
-      );
-
-      // WAV files have a 44-byte header containing format metadata; skip it to
-      // reach the raw PCM samples. Vosk expects raw PCM 16-bit mono.
-      const int wavHeaderBytes = 44;
-      final List<int> bytes = await File(resultPath).readAsBytes();
-      if (bytes.length > wavHeaderBytes) {
-        final List<int> pcm = bytes.sublist(wavHeaderBytes);
-        // Feed audio in 4096-byte chunks to match the Vosk streaming API.
-        const int chunkSize = 4096;
-        for (int i = 0; i < pcm.length; i += chunkSize) {
-          final int end = (i + chunkSize < pcm.length)
-              ? i + chunkSize
-              : pcm.length;
-          await recognizer.acceptWaveformBytes(
-            Uint8List.fromList(pcm.sublist(i, end)),
-          );
-        }
-      }
-
-      // getFinalResult flushes remaining audio and returns a JSON string like
-      // {"text": "hello world"} — displayed raw in the spike for inspection.
-      final String result = await recognizer.getFinalResult();
-      // Release the native recognizer object — Vosk allocates one per session.
-      await recognizer.dispose();
-      sw.stop();
-
-      if (mounted) {
-        setState(() {
-          _results[phraseIndex].vosk = result;
-          _results[phraseIndex].voskMs = sw.elapsedMilliseconds;
-          _results[phraseIndex].voskRecording = false;
-          _voskRecordingPhraseIndex = null;
-        });
-      }
-    } catch (e) {
-      sw.stop();
-      if (mounted) {
-        setState(() {
-          _results[phraseIndex].vosk = 'Error: $e';
-          _results[phraseIndex].voskMs = sw.elapsedMilliseconds;
-          _results[phraseIndex].voskRecording = false;
-          _voskRecordingPhraseIndex = null;
-        });
-      }
-    }
   }
 
   // ── Platform phrase listening ─────────────────────────────────────────────
