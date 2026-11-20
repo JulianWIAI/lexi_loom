@@ -286,6 +286,16 @@ class PackManager {
         );
       }
 
+      // Check build_id consistency before the concept-coverage check so that
+      // mismatched pipeline runs produce a clear per-file error rather than a
+      // confusing "concept ID not found" message.
+      final DebugMixedPacksException? buildIdError = _readAndCheckDebugBuildIds(
+        debugResult.debugBase,
+        packs,
+        debugResult.overridePackPaths,
+      );
+      if (buildIdError != null) throw buildIdError;
+
       if (debugResult.debugBase != null) {
         _validateSchema(debugResult.debugBase!, 'base_app.db');
         _validateDebugConceptCoverage(debugResult.debugBase!, packs);
@@ -585,6 +595,75 @@ class PackManager {
       packCount: packCount,
       overridePackPaths: overridePackPaths,
     );
+  }
+
+  // ── Debug build_id consistency ────────────────────────────────────────────
+
+  /// Reads [build_id] from [debugBase] and from every pack in [overridePackPaths],
+  /// then delegates to [checkDebugBuildIds] for the mismatch decision.
+  ///
+  /// Files that have no [build_id] in their meta table are treated as fixtures
+  /// and are excluded from the check.  Returns the exception if a mismatch is
+  /// detected, or null when everything is consistent.
+  static DebugMixedPacksException? _readAndCheckDebugBuildIds(
+    Database? debugBase,
+    Map<String, Database> packs,
+    Map<String, String> overridePackPaths,
+  ) {
+    final Map<String, String?> ids = {};
+
+    if (debugBase != null) {
+      ids['base_app.db'] = _metaValue(debugBase, 'build_id');
+    }
+    for (final MapEntry<String, String> entry in overridePackPaths.entries) {
+      final Database? db = packs[entry.key];
+      if (db != null) {
+        ids['pack_${entry.key}.db'] = _metaValue(db, 'build_id');
+      }
+    }
+
+    return checkDebugBuildIds(ids);
+  }
+
+  /// Pure-logic build_id consistency check; exposed for unit testing.
+  ///
+  /// [buildIds] maps file name → build_id string from that file's meta table,
+  /// or null when the key is absent (fixture packs that pre-date build_id).
+  ///
+  /// Rules:
+  /// - Files with a null build_id are exempt (they are fixtures).
+  /// - If all non-null build_ids are equal (or none exist), returns null.
+  /// - If two or more distinct non-null build_ids are found, returns a
+  ///   [DebugMixedPacksException] whose message lists every file and its id,
+  ///   so the developer can see at a glance which file is from the wrong run.
+  @visibleForTesting
+  static DebugMixedPacksException? checkDebugBuildIds(
+    Map<String, String?> buildIds,
+  ) {
+    // Collect entries that actually have a build_id.
+    final List<MapEntry<String, String>> nonNull = [
+      for (final e in buildIds.entries)
+        if (e.value != null) MapEntry(e.key, e.value!),
+    ];
+
+    if (nonNull.isEmpty) return null; // all fixtures, nothing to compare
+
+    final Set<String> distinct = {for (final e in nonNull) e.value};
+    if (distinct.length <= 1) return null; // all match
+
+    // Build a human-readable table for the splash error screen.
+    final StringBuffer buf = StringBuffer(
+      'Build IDs do not match — these files are from different pipeline runs:\n',
+    );
+    // Sort by file name for deterministic ordering.
+    final List<String> names = buildIds.keys.toList()..sort();
+    for (final String name in names) {
+      final String id = buildIds[name] ?? '(no build_id — fixture)';
+      buf.writeln('  $name  $id');
+    }
+    buf.write('Run the pipeline again to get a consistent set.');
+
+    return DebugMixedPacksException(message: buf.toString());
   }
 
   /// Checks that all concept_ids in every debug pack exist in [debugBase].

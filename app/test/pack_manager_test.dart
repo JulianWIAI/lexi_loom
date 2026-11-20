@@ -396,6 +396,84 @@ void main() {
     });
   });
 
+  // ── PackManager.checkDebugBuildIds ───────────────────────────────────────
+
+  group('PackManager.checkDebugBuildIds', () {
+    test('all null (fixtures only) → no error', () {
+      expect(
+        PackManager.checkDebugBuildIds({
+          'base_app.db': null,
+          'pack_en.db': null,
+        }),
+        isNull,
+      );
+    });
+
+    test('empty map → no error', () {
+      expect(PackManager.checkDebugBuildIds({}), isNull);
+    });
+
+    test('single non-null build_id → no error', () {
+      expect(
+        PackManager.checkDebugBuildIds({
+          'base_app.db': '2026-11-20-abc123',
+          'pack_en.db': null, // fixture — exempt
+        }),
+        isNull,
+      );
+    });
+
+    test('all matching build_ids → no error', () {
+      expect(
+        PackManager.checkDebugBuildIds({
+          'base_app.db': '2026-11-20-abc123',
+          'pack_en.db': '2026-11-20-abc123',
+          'pack_de.db': '2026-11-20-abc123',
+        }),
+        isNull,
+      );
+    });
+
+    test('mismatched build_ids → DebugMixedPacksException', () {
+      final DebugMixedPacksException? err = PackManager.checkDebugBuildIds({
+        'base_app.db': '2026-11-20-abc123',
+        'pack_en.db': '2026-11-20-abc123',
+        'pack_de.db': '2026-11-19-xyz456',
+      });
+      expect(err, isNotNull);
+      expect(err, isA<DebugMixedPacksException>());
+    });
+
+    test('mismatch error message names all files', () {
+      final DebugMixedPacksException? err = PackManager.checkDebugBuildIds({
+        'base_app.db': '2026-11-20-abc',
+        'pack_de.db': '2026-11-19-xyz',
+      });
+      expect(err!.message, contains('base_app.db'));
+      expect(err.message, contains('pack_de.db'));
+    });
+
+    test('mismatch error message includes both build_ids', () {
+      final DebugMixedPacksException? err = PackManager.checkDebugBuildIds({
+        'base_app.db': '2026-11-20-abc',
+        'pack_de.db': '2026-11-19-xyz',
+      });
+      expect(err!.message, contains('2026-11-20-abc'));
+      expect(err.message, contains('2026-11-19-xyz'));
+    });
+
+    test('fixture (null) alongside mismatched real ids → exception, '
+        'null shown as fixture marker', () {
+      final DebugMixedPacksException? err = PackManager.checkDebugBuildIds({
+        'base_app.db': '2026-11-20-abc',
+        'pack_en.db': '2026-11-19-xyz',
+        'pack_es.db': null, // fixture — exempt but still listed
+      });
+      expect(err, isNotNull);
+      expect(err!.message, contains('pack_es.db'));
+    });
+  });
+
   group('LanguageRow construction', () {
     test('fields match fixture base.db values for English', () {
       final Database db = DbBuilder.buildFromFixture('base');

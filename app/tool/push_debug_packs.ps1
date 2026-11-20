@@ -162,6 +162,82 @@ if ($WhatIf) {
     exit 0
 }
 
+# -- Build_id consistency check ------------------------------------------------
+# Read meta.build_id from each .db via Python and refuse to push when files
+# are from different pipeline runs.  Files with no build_id key are fixtures
+# and are exempt from the check.  Requires Python 3 on PATH; if unavailable,
+# prints a warning and skips the check rather than blocking the push.
+
+function Get-DbBuildId {
+    param([string]$DbPath)
+    # Locate Python 3 on PATH.
+    $py = $null
+    foreach ($cmd in @("python", "python3")) {
+        try {
+            $ver = & $cmd --version 2>&1 | Out-String
+            if ($ver -match "Python 3") { $py = $cmd; break }
+        } catch { }
+    }
+    if ($null -eq $py) { return $null }
+
+    # Write a one-shot script to a temp file to avoid PS quoting issues.
+    $tmp = [System.IO.Path]::GetTempFileName() + ".py"
+    Set-Content -Path $tmp -Encoding utf8 -Value @'
+import sqlite3, sys
+try:
+    con = sqlite3.connect(sys.argv[1])
+    row = con.execute("SELECT value FROM meta WHERE key='build_id'").fetchone()
+    print(row[0] if row else "")
+except Exception:
+    print("")
+'@
+    try {
+        $result = & $py $tmp $DbPath 2>&1 | Out-String
+        return $result.Trim()
+    } catch {
+        return ""
+    } finally {
+        Remove-Item -Path $tmp -Force -ErrorAction SilentlyContinue
+    }
+}
+
+Write-Host "Checking build_id consistency ..."
+$buildIdMap = @{}
+$pythonAvailable = $true
+
+foreach ($f in $DbFiles) {
+    $bid = Get-DbBuildId -DbPath $f.FullName
+    if ($null -eq $bid) { $pythonAvailable = $false; break }
+    $buildIdMap[$f.Name] = $bid
+}
+
+if (-not $pythonAvailable) {
+    Write-Host "  WARNING: Python 3 not found — skipping build_id check."
+} else {
+    # Files with an empty build_id are fixtures and are exempt from the check.
+    $nonEmpty = @($buildIdMap.GetEnumerator() | Where-Object { $_.Value -ne "" })
+    if ($nonEmpty.Count -eq 0) {
+        Write-Host "  Skipped (no build_id in any file — fixture mode)."
+    } else {
+        $distinctIds = @($nonEmpty | ForEach-Object { $_.Value } | Sort-Object -Unique)
+        if ($distinctIds.Count -gt 1) {
+            Write-Host ""
+            Write-Host "ERROR: build_id mismatch — these files are from different pipeline runs:" -ForegroundColor Red
+            foreach ($name in ($buildIdMap.Keys | Sort-Object)) {
+                $bid = $buildIdMap[$name]
+                $display = if ($bid -eq "") { "(no build_id — fixture)" } else { $bid }
+                Write-Host ("  {0,-30}  {1}" -f $name, $display)
+            }
+            Write-Error "Push aborted. Run the pipeline again to get a consistent set of files."
+            exit 1
+        } else {
+            Write-Host "  build_id OK: $($distinctIds[0])"
+        }
+    }
+}
+
+Write-Host ""
+
 # -- Step 1: push to device temp folder ----------------------------------------
 
 Write-Host "Step 1/3 - copying to device /tmp ..."
