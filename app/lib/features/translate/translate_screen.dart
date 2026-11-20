@@ -30,6 +30,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 import '../../core/constants.dart';
 import '../../data/models/translation_entry.dart';
 import '../../data/settings_providers.dart';
+import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/speech_engine_selector.dart';
 import '../../services/speech_model_manager_provider.dart';
@@ -675,11 +676,18 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
     );
   }
 
-  /// SelectableText output with copy and TTS action buttons.
+  /// SelectableText output with copy, TTS, and optional add-to-vocabulary buttons.
   Widget _buildOutput(AppLocalizations l10n, bool slowTts) {
     final String output = _output!;
     final bool voiceOk = _targetVoiceAvailable ?? false;
     final String noVoiceMsg = l10n.translateNoVoice(_toLang.toUpperCase());
+
+    // Show "Add to vocabulary" only when the source language is non-English and
+    // the input looks like a single headword (at most one internal space).
+    final String sourceText = _textController.text.trim();
+    final bool showAddVocab =
+        _fromLang != 'en' && sourceText.isNotEmpty && !sourceText.contains('  ')
+        && sourceText.split(' ').length <= 3;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -719,9 +727,47 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
             ),
             // Slow toggle also shown here so it is reachable near the output.
             _SlowToggle(value: slowTts),
+            // Add the source word to vocabulary.  Only shown when the source
+            // language is non-English and the input is a short phrase/word.
+            if (showAddVocab)
+              Tooltip(
+                message: 'Add "$sourceText" to vocabulary',
+                child: IconButton(
+                  icon: const Icon(Icons.bookmark_add_outlined),
+                  onPressed: () => _addSourceToVocab(sourceText, output),
+                ),
+              ),
           ],
         ),
       ],
+    );
+  }
+
+  /// Saves [sourceText] (in [_fromLang]) to the vocabulary list.
+  ///
+  /// Uses the translation [translatedText] as the English gloss when the target
+  /// language is English; otherwise leaves the gloss empty.
+  Future<void> _addSourceToVocab(
+    String sourceText,
+    String translatedText,
+  ) async {
+    final String gloss = _toLang == 'en' ? translatedText : '';
+    await ref.read(vocabRepositoryProvider).add(
+      language: _fromLang,
+      headwordText: sourceText,
+      englishGloss: gloss,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('"$sourceText" added to vocabulary'),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () => ref
+              .read(vocabRepositoryProvider)
+              .removeByKey(_fromLang, sourceText, gloss),
+        ),
+      ),
     );
   }
 
