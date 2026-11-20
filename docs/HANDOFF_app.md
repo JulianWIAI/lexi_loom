@@ -441,6 +441,66 @@ Both checks are `kDebugMode`-guarded and compiled away in release builds.
 
 ---
 
+### Session 2026-11-20 (Round 3) — performance timing, navigation guard, TTS speakers
+
+**Test count: 205 (1 skipped). `flutter analyze` clean.**
+
+Commits pushed to `feature/app-shell`:
+
+| Hash | Commit |
+|---|---|
+| `c363773` | `perf(A): SQLite timing + double-navigation guard on HeadwordTile` |
+| `fface5b` | `feat(B): per-translation speaker buttons on ExampleTile and LanguageCard` |
+
+**A — Performance timing:**
+- `fetchWordDetail` in `SqliteWordDetailRepository` and `listHeadwordsForCategory` in
+  `SqliteCategoryRepository` now print timing in debug mode, matching the existing pattern
+  in `SqliteLemmaRepository`.  On Windows (fixture pack): both print `0 ms` — expected,
+  as fixture data is tiny.  With real packs on Android, look for lines like:
+  ```
+  [LexiLoom] fetchWordDetail "bank" (en): N ms  (2 pos sections)
+  [LexiLoom] listHeadwordsForCategory(id=1, coreOnly=false): N ms  (43 headwords)
+  ```
+  If either exceeds ~16 ms regularly, move the query to `Isolate.run()`.
+
+**A — Double-navigation guard:**
+- `HeadwordTile.onTap` now checks `ModalRoute.of(context)?.isCurrent` before calling
+  the callback.  After the first push, `isCurrent == false` → subsequent rapid taps
+  return early.  The `CategoryDetailScreen` reuses `HeadwordTile` so is also protected.
+- Widget test `test/headword_tile_navigation_test.dart`: 10 rapid taps → `callCount == 1`,
+  no exception.
+
+**B — Per-translation speaker buttons:**
+- `ExampleTile`: translation line is now a `Row(Expanded(Text), SpeakerButton)` where
+  the speaker uses `langCode` (card language), not `dictLang`.  Previously only the
+  dict-language sentence had a speaker.
+- `LanguageCard._buildTranslations`: replaced single comma-joined row with a `Column` of
+  one `Row(Text, SpeakerButton)` per `Translation`.  Every translated word is individually
+  tappable.
+- 7 new widget tests in `test/tts_test.dart` covering correct text/language for each
+  speaker, no-translation edge case, and multiple-translation speaker counts.
+
+**C — Push script:** ✓ already complete (previous round).
+
+**Manual checklist for the phone (run after `push_debug_packs.ps1`):**
+
+1. Open Word Detail for "bank" → German card shows "Bank" and "Kreditinstitut" (or
+   similar) each on its own row with its own speaker button.  Tap each: correct German
+   word should be spoken.
+2. Open Word Detail for any English word with a Tatoeba example → the example tile should
+   show two speaker buttons: one for the English sentence and one for the German
+   translation.  Tap the second: German translation spoken in German (not English).
+3. Rapidly tap the same headword in Browse 10+ times quickly → only one Word Detail
+   screen pushed (back takes you directly to Browse, no stack of duplicates).
+4. Check the `flutter run` console for:
+   ```
+   [LexiLoom] fetchWordDetail "bank" (en): N ms  (2 pos sections)
+   [LexiLoom] listHeadwordsForCategory(id=1, coreOnly=false): N ms  (43 headwords)
+   ```
+   If N > 50 on the phone, raise it next session so the query can be moved to an isolate.
+
+---
+
 ## Open questions for the user
 
 - **FTS5 on Android confirmed?** (run `flutter run`, check console output)
