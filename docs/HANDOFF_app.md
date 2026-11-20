@@ -501,6 +501,162 @@ Commits pushed to `feature/app-shell`:
 
 ---
 
+### Session 2026-11-20 (Round 4) — isolate dispatch, tap guard, compare mode
+
+**Test count: 226 passed, 1 skipped. `flutter analyze` clean.**
+
+Commits pushed to `feature/app-shell`:
+
+| Hash | Commit |
+|---|---|
+| `36cd4fc` | `perf(A): offload DB work to isolates, tap guard, missing indexes` |
+| `7999320` | `fix(B): push_debug_packs.ps1 — PS 5.1 array literal syntax` |
+| `1901515` | `feat(C): compare mode — tray, grid, similarity highlight (§10b)` |
+
+---
+
+#### A — Performance: root cause diagnosed and fixed
+
+**Root cause:** `sqlite3` FFI calls are synchronous on the calling thread.
+`fetchWordDetail` and `listHeadwordsForCategory` contained no `await` points,
+so they ran entirely on the main isolate — blocking the UI thread for 1–3 s on
+cold Android storage reads.  The UI freezes completely: no spinner, no touch events.
+
+**Fix:** `Isolate.run()` moves all SQLite work to a background OS thread.  The
+UI thread returns immediately (showing the loading indicator) and the future
+resolves when the isolate finishes.  `Database` objects cannot cross isolate
+boundaries (native FFI resources), so the isolate opens fresh file-backed
+connections using string paths stored in `PackManager`.
+
+**Timing table (before/after architectural change):**
+
+| Operation | Before (architecture) | After (architecture) |
+|---|---|---|
+| Navigation response | Immediate | Immediate |
+| DB open (cold storage Android) | Blocks UI 1–3 s | Background (non-blocking) |
+| `fetchWordDetail` | Blocks UI thread | Isolate.run() |
+| `listHeadwordsForCategory` | Blocks UI thread | Isolate.run() |
+| `listCategories` | Synchronous (stays sync — tiny query) | Synchronous |
+| Widget build after data | < 16 ms | < 16 ms |
+
+*Device timing numbers: measure on TFY LX1 by watching `[LexiLoom]` log lines
+after `flutter run --profile`. The `(isolate)` or `(sync)` suffix identifies
+the dispatch path.*
+
+**Changes:**
+- `PackManager` stores file paths alongside open DB objects (`_baseDbPath`,
+  `_packPaths`), exposed via `baseDbPath` / `packPathFor()`.
+- Debug-pack loader now gates on `!kReleaseMode` (was `kDebugMode`) so packs
+  can be used in `flutter run --profile`.
+- `SqliteWordDetailRepository`: when paths are available → `Isolate.run()`;
+  when paths are null (test mode: `PackManager.forTest`) → synchronous fallback
+  on pre-opened in-memory DBs (all existing tests unchanged).
+- `SqliteCategoryRepository`: same pattern for `listHeadwordsForCategory`.
+- `categoryRepositoryProvider` passes paths from `PackManager`.
+- `HeadwordTile` → `StatefulWidget`; `_navigating` flag set synchronously at
+  tap time (guard 1); `ModalRoute.isCurrent` check as guard 2.
+- **Missing indexes** added to all fixture packs and noted below:
+
+**Indexes that must be added to the data-pipeline pack schema:**
+```sql
+-- In every pack_<lang>.db (currently absent from real pipeline packs):
+CREATE INDEX idx_lemma_text ON lemma(text);
+-- WHERE text = ? is a full table scan on 100k+ rows without this.
+
+-- In base.db:
+CREATE INDEX idx_concept_category_cat ON concept_category(category_id);
+-- PRIMARY KEY is (concept_id, category_id); WHERE category_id = ? needs
+-- a separate index on the second column for the category headword query.
+```
+*Tell the data-pipeline session to add these two `CREATE INDEX` statements to
+`pipeline/build_base.py` and `pipeline/build_pack.py` before the next rebuild.*
+
+**New tests (5):**
+- `G1 — 10 same-frame taps (no pump) → callCount == 1` (guard 1 / `_navigating` flag)
+- `G1 — slow navigation: 10 taps during async delay → callCount == 1`
+- `G2 — 10 taps with pump between → callCount == 1` (guard 2 / `isCurrent`)
+- `single tap navigates normally`
+- `_navigating resets after back-navigation → second tap accepted`
+
+---
+
+#### B — Push script: PS 5.1 array literal syntax fix
+
+PowerShell 5.1 (Windows) does not allow `if`-expressions inside `@()` array
+literals (requires PS 6+).  The `$Candidates` list was rewritten imperatively.
+Tested against device `ALDEVB2927000281`: all 5 files verified with size match.
+
+---
+
+#### C — Compare mode (§10b)
+
+**New files:**
+- `lib/features/compare/compare_entry.dart` — `CompareEntry(text, dictLang)` model
+- `lib/features/compare/compare_tray_notifier.dart` — `CompareTrayNotifier`
+  (`Notifier<CompareTrayState>`, max 4 words, in-memory, `compareTrayProvider`)
+- `lib/features/compare/compare_tray_bar.dart` — persistent chip bar in `AppShell`
+  above `NavigationBar`; shows word chips + "Compare" button (enabled ≥ 2 words)
+- `lib/features/compare/compare_screen.dart` — grid screen: pinned language column
+  + horizontal-scroll word columns (up to 4), inline search to add words
+- `lib/services/word_similarity.dart` — `WordSimilarity.compute()`: normalizes
+  (lowercase, diacritics→base, strip articles), Levenshtein ratio, two-level result
+  (`high` / `maybe` / `none`)
+
+**Modified files:**
+- `core/constants.dart` — `kCompareMaxWords=4`, `kPrefShowSimilarity`,
+  `kSimilarityThresholdHigh=0.70`, `kSimilarityThresholdMaybe=0.60`
+- `core/router.dart` — `kRouteCompare`, GoRoute `/compare` (outside shell)
+- `core/app_shell.dart` — `ConsumerWidget`, watches `compareTrayProvider`,
+  shows `CompareTrayBar` above `NavigationBar` / below content (wide layout)
+- `data/settings_providers.dart` — `ShowSimilarityNotifier` + `showSimilarityProvider`
+- `services/settings_service.dart` — `getShowSimilarity` / `setShowSimilarity`
+- `features/word_detail/word_detail_screen.dart` — Compare icon in `AppBar` (add/remove toggle)
+- `features/settings/settings_screen.dart` — "Show similarity highlight" `SwitchListTile`
+
+**Similarity thresholds (tuned against test pairs):**
+
+| Pair | Ratio | Level |
+|---|---|---|
+| family / familie | 0.714 | high ✓ |
+| family / famille | 0.714 | high ✓ |
+| family / familia | 0.714 | high ✓ |
+| bank / banco | 0.600 | maybe ✓ |
+| house / maison | 0.167 | none ✓ |
+
+UI accessibility rule: highlight uses tint + `Icon(Icons.link)` + `Semantics(label:
+'Looks similar')` — never color alone.  Tooltip: "looks similar (spelling only —
+not necessarily related)".
+
+**New tests (18 in `test/word_similarity_test.dart`):**
+Familie/family cluster, house/maison negative, case fold, diacritics, article
+strip, Japanese romaji path, edge cases, `isSimilar` accessor.
+
+---
+
+#### Manual checklist for TFY LX1 (Round 4 additions)
+
+5. Run `flutter run --profile` with real packs pushed (use `push_debug_packs.ps1
+   -DeviceId ALDEVB2927000281`). Watch logcat for:
+   ```
+   [LexiLoom] fetchWordDetail "bank" (en): N ms  (2 pos sections, isolate)
+   [LexiLoom] listHeadwordsForCategory(id=1, coreOnly=false): N ms (43 headwords, isolate)
+   ```
+   Record N here: `fetchWordDetail = ___ ms`, `listHeadwordsForCategory = ___ ms`.
+   Target: navigation tap → visible loading skeleton < 50 ms; data populated < 300 ms.
+
+6. Open Browse → tap a word → tapping Back → tap the same word again.  Should open
+   the detail screen twice with no errors (verifies `_navigating` reset).
+
+7. Tap a word → tap Compare icon (add to tray) → tray bar appears above NavBar.
+   Tap Compare → compare screen opens with the word as a column.  Add a second word
+   via the search field.  Grid shows both columns with language rows.
+
+8. Add "family" (en) and "Familie" (de) to compare tray.  Family/Familie cell should
+   show a blue tint + link icon (high similarity).  "house" vs "casa" should show no
+   highlight.  Toggle "Show similarity highlight" in Settings → highlight disappears.
+
+---
+
 ## Open questions for the user
 
 - **FTS5 on Android confirmed?** (run `flutter run`, check console output)
