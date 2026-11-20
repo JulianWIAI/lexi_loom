@@ -297,5 +297,121 @@ void main() {
       );
       expect(results, isEmpty);
     });
+
+    test('"were" maps to lemma "be" with features "past tense plural"',
+        () async {
+      final List<FormResult> results = await repo.searchForms(
+        query: 'were',
+        limit: 5,
+      );
+      expect(results, hasLength(1));
+      final FormResult r = results.first;
+      expect(r.form, equals('were'));
+      expect(r.lemmaText, equals('be'));
+      expect(r.pos, equals('verb'));
+      expect(r.features, equals('past tense plural'));
+    });
+
+    test('case-insensitive match: "WERE" == "were"', () async {
+      final List<FormResult> upper = await repo.searchForms(
+        query: 'WERE',
+        limit: 5,
+      );
+      final List<FormResult> lower = await repo.searchForms(
+        query: 'were',
+        limit: 5,
+      );
+      expect(upper.length, equals(lower.length));
+      if (upper.isNotEmpty && lower.isNotEmpty) {
+        expect(upper.first.lemmaText, equals(lower.first.lemmaText));
+      }
+    });
+
+    test('unknown form returns empty', () async {
+      final List<FormResult> results = await repo.searchForms(
+        query: 'xyznotaform',
+        limit: 5,
+      );
+      expect(results, isEmpty);
+    });
+  });
+
+  // ── searchForms (German pack) ─────────────────────────────────────────────────
+
+  group('searchForms (German pack)', () {
+    late Database deDb;
+    late SqliteLemmaRepository deRepo;
+
+    setUp(() {
+      deDb = DbBuilder.buildFromFixture('pack_de');
+      deRepo = SqliteLemmaRepository(deDb);
+    });
+
+    tearDown(() => deDb.close());
+
+    test('"ist" maps to "sein" (3rd person singular present)', () async {
+      final List<FormResult> results = await deRepo.searchForms(
+        query: 'ist',
+        limit: 5,
+      );
+      expect(results, isNotEmpty);
+      expect(results.first.lemmaText, equals('sein'));
+      expect(results.first.features, contains('3rd person'));
+    });
+
+    test('"sind" also maps to "sein"', () async {
+      final List<FormResult> results = await deRepo.searchForms(
+        query: 'sind',
+        limit: 5,
+      );
+      expect(results, isNotEmpty);
+      expect(results.first.lemmaText, equals('sein'));
+    });
+  });
+
+  // ── searchForms (Spanish pack) ────────────────────────────────────────────────
+
+  group('searchForms (Spanish pack)', () {
+    late Database esDb;
+    late SqliteLemmaRepository esRepo;
+
+    setUp(() {
+      esDb = DbBuilder.buildFromFixture('pack_es');
+      esRepo = SqliteLemmaRepository(esDb);
+    });
+
+    tearDown(() => esDb.close());
+
+    test('"está" maps to "estar"', () async {
+      final List<FormResult> results = await esRepo.searchForms(
+        query: 'está',
+        limit: 5,
+      );
+      expect(results, isNotEmpty);
+      expect(results.first.lemmaText, equals('estar'));
+    });
+  });
+
+  // ── searchForms (Dutch pack — homograph test) ─────────────────────────────────
+
+  group('searchForms (Dutch pack — homograph test)', () {
+    late Database nlDb;
+    late SqliteLemmaRepository nlRepo;
+
+    setUp(() {
+      nlDb = DbBuilder.buildFromFixture('pack_nl');
+      nlRepo = SqliteLemmaRepository(nlDb);
+    });
+
+    tearDown(() => nlDb.close());
+
+    test('"kan" form maps to "kunnen" (not "kan" the noun)', () async {
+      final List<FormResult> results = await nlRepo.searchForms(
+        query: 'kan',
+        limit: 5,
+      );
+      expect(results, isNotEmpty);
+      expect(results.first.lemmaText, equals('kunnen'));
+    });
   });
 }

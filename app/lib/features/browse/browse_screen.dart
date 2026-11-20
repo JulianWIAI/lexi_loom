@@ -415,11 +415,14 @@ class _SearchPair {
   final List<FormResult> forms;
 }
 
-/// A [FutureBuilder] list that shows live FTS5 headword results followed by
-/// any matching form-index ("form of X") results below a divider.
+/// A [FutureBuilder] list that shows form-index ("form of X") results first,
+/// then direct headword matches below a divider.
 ///
-/// Both queries run in parallel. Form results whose target lemma already
-/// appears in the headword results are suppressed to avoid duplication.
+/// Both queries run in parallel. Form results are listed first because the
+/// user's typed input is often an inflected form rather than a headword. When
+/// an unrelated homograph headword exists (e.g. Dutch "kan" noun vs the verb
+/// form "kan" of "kunnen"), both are shown without suppression — the form
+/// result appears first so inflected-form lookups are immediately visible.
 class _SearchResultsList extends StatelessWidget {
   const _SearchResultsList({
     required this.query,
@@ -453,16 +456,12 @@ class _SearchResultsList extends StatelessWidget {
         }
         final _SearchPair pair = snap.data ?? const _SearchPair([], []);
 
-        // Suppress form results for lemma texts already in headword results.
-        final Set<String> headwordTexts = {
-          for (final hw in pair.headwords) hw.text.toLowerCase(),
-        };
-        final List<FormResult> filteredForms = [
-          for (final f in pair.forms)
-            if (!headwordTexts.contains(f.lemmaText.toLowerCase())) f,
-        ];
+        // No suppression: when a surface form is also a headword (homograph),
+        // both results are shown. The form result comes first so inflected-form
+        // lookups are immediately visible at the top of the list.
+        final List<FormResult> forms = pair.forms;
 
-        if (pair.headwords.isEmpty && filteredForms.isEmpty) {
+        if (pair.headwords.isEmpty && forms.isEmpty) {
           return Center(
             child: Text(
               'No results for "$query"',
@@ -471,33 +470,30 @@ class _SearchResultsList extends StatelessWidget {
           );
         }
 
-        // Build a flat list: headword tiles, optional divider, form-of tiles.
-        final int headwordCount = pair.headwords.length;
-        final bool hasForms = filteredForms.isNotEmpty;
-        // Extra slots: 1 divider + 1 header label when forms are present.
-        final int extraSlots = hasForms ? 2 : 0;
-        final int itemCount = headwordCount + extraSlots + filteredForms.length;
+        // Build a flat list: form-of tiles first, optional divider + header,
+        // then headword tiles. Forms come first because users typically type
+        // inflected forms rather than base forms.
+        final int formCount = forms.length;
+        final bool hasBoth = formCount > 0 && pair.headwords.isNotEmpty;
+        // Extra slots: 1 divider + 1 "Direct matches" label when both present.
+        final int extraSlots = hasBoth ? 2 : 0;
+        final int itemCount = formCount + extraSlots + pair.headwords.length;
 
         return ListView.builder(
           itemCount: itemCount,
           itemBuilder: (c, i) {
-            if (i < headwordCount) {
-              final Headword hw = pair.headwords[i];
-              return HeadwordTile(
-                headword: hw,
-                onTap: () => context.pushNamed(
-                  kRouteWordDetail,
-                  extra: WordDetailArgs(text: hw.text, dictLang: dictLang),
-                ),
-              );
+            // 1. Form-of results first.
+            if (i < formCount) {
+              return _FormOfTile(result: forms[i], dictLang: dictLang);
             }
-            if (hasForms) {
-              if (i == headwordCount) return const Divider();
-              if (i == headwordCount + 1) {
+            // 2. Separator and label between forms and headwords.
+            if (hasBoth) {
+              if (i == formCount) return const Divider();
+              if (i == formCount + 1) {
                 return Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                   child: Text(
-                    'Inflected forms',
+                    'Direct matches',
                     style: Theme.of(c).textTheme.labelSmall?.copyWith(
                       color: Theme.of(c).colorScheme.onSurfaceVariant,
                       letterSpacing: 0.8,
@@ -505,10 +501,17 @@ class _SearchResultsList extends StatelessWidget {
                   ),
                 );
               }
-              final FormResult fr = filteredForms[i - headwordCount - extraSlots];
-              return _FormOfTile(result: fr, dictLang: dictLang);
             }
-            return const SizedBox.shrink();
+            // 3. Headword results.
+            final int hwIndex = i - formCount - extraSlots;
+            final Headword hw = pair.headwords[hwIndex];
+            return HeadwordTile(
+              headword: hw,
+              onTap: () => context.pushNamed(
+                kRouteWordDetail,
+                extra: WordDetailArgs(text: hw.text, dictLang: dictLang),
+              ),
+            );
           },
         );
       },
