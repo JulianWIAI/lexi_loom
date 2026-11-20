@@ -979,3 +979,145 @@ Play Services, here are the main offline alternatives.
 | en → es   |                |                     |                     |               |
 | de → en   |                |                     |                     |               |
 | en → ja   |                |                     |                     |               |
+
+---
+
+### Session 2026-11-20 (Round 9) — shared error/empty views, related-words section
+
+**Test count: 346 passed, 1 skipped. `flutter analyze` clean.**
+
+Commits pushed to `feature/app-shell`:
+
+| Hash | Commit |
+|---|---|
+| `d566805` | `feat(core): shared ErrorView + EmptyView; wire into word-detail + browse (Round 9 Item 5)` |
+| `f143036` | `feat(D): related-words section on word detail screen` |
+
+---
+
+#### Item 5 — Shared `ErrorView` + `EmptyView` widgets
+
+**New files:**
+- `app/lib/core/error_view.dart` — `ErrorView(message, detail?, onRetry?, action?)`:
+  `Icons.error_outline` + message + optional secondary text + optional retry/action button.
+- `app/lib/core/empty_view.dart` — `EmptyView(message, icon?, hint?)`:
+  icon + message + optional hint text.
+
+**New l10n keys** (`app_en.arb`):
+- `browseNoWords`: "No words found."
+- `browseNoResults`: "No results for \"{query}\""
+- `wordDetailNotFound`: "No entry found for \"{text}\""
+- `wordDetailCouldNotLoad`: "Could not load \"{text}\""
+- `wordDetailPackUnavailable`: "The dictionary pack for this language is not installed."
+
+**Modified files:**
+- `features/word_detail/word_detail_screen.dart` — `AsyncError` → `ErrorView`, empty
+  `posSections` → `EmptyView`; replaced inline states throughout.
+- `features/browse/browse_screen.dart` — `_PagedList` empty + search-no-results →
+  `EmptyView` with appropriate icons and l10n strings.
+
+**New tests** (`test/info_views_test.dart`, 10 tests):
+EmptyView (message, icon present/absent, hint) + ErrorView (message, icon, detail,
+retry tap, custom action, no-action when neither set).
+
+---
+
+#### Item 2 — Related-words section (CLAUDE.md §10b, category-based source)
+
+**Algorithm:** 3-step sequential cross-DB query (no ATTACH needed — integer concept IDs
+passed inline; all from DB, not user input):
+1. `pack.db`: `SELECT DISTINCT concept_id FROM lemma_concept WHERE lemma_id IN (?)`
+2. `base.db`: self-join on `concept_category` to find concept IDs that share a category
+   with the current word's concepts, excluding the word's own concepts.
+3. `pack.db`: resolve related concept IDs to distinct headword texts, filtered by
+   `is_core` when in Core mode, ordered by `text_sort`, limited to 8.
+
+**New files:**
+- `data/models/related_word_item.dart` — `@immutable RelatedWordItem(text, pos?)`.
+- `data/repositories/related_words_repository.dart` — abstract `RelatedWordsRepository`
+  interface: `fetchRelatedByCategory({lemmaIds, headword, coreOnly, limit=8})`.
+- `data/repositories/sqlite_related_words_repository.dart` — concrete implementation;
+  `baseDb` for the category graph, `packDb` for lemma lookups.
+- `data/related_words_repository_provider.dart` — `Provider.family<RelatedWordsRepository?, String>`
+  keyed by `langCode`; returns null when the pack is not installed.
+- `features/word_detail/related_words_provider.dart` — `FutureProvider.family<List<RelatedWordItem>, WordDetailArgs>`;
+  reuses already-loaded `wordDetailProvider` to extract lemma IDs (no extra DB round-trip);
+  watches `vocabModeProvider` so the list refreshes on Core/Full toggle.
+- `features/word_detail/related_words_section.dart` — `ConsumerWidget`; reads
+  `relatedWordsProvider(args).asData?.value`; renders a `Wrap` of `ActionChip`s under a
+  "Related words" heading; returns `SizedBox.shrink()` when empty.
+
+**Modified files:**
+- `features/word_detail/word_detail_screen.dart` — `_WordDetailBody` adds
+  `RelatedWordsSection(args: args)` after the POS sections.
+
+**New tests** (`test/related_words_test.dart`, 11 tests):
+- Empty lemmaIds → `[]`
+- Lemma with no concept links → `[]`
+- Concept with no category links → `[]`
+- `bank` noun (lemma 3 → concept 1 → category 12 "finance") → returns `money`
+- Headword excluded from results
+- `coreOnly=true` returns money (is_core=1)
+- `limit=0` → `[]`
+- `limit=1` → at most 1 result
+- House (home category) → returns at least one of door/window/table/chair
+- `RelatedWordItem` equality and hashCode
+
+**Fixture data that drives the bank→money test:**
+```
+base.sql: concept 1 (bank.noun.finance) → category 12 (finance)
+          concept 34 (money.noun)       → category 12 (finance)
+pack_en.sql: lemma 3 (bank, noun) → concept 1
+             lemma 32 (money, noun) → concept 34
+```
+
+---
+
+#### Items already done (not rebuilt)
+
+| Item | Status |
+|---|---|
+| Compare mode, similarity highlight, tray | Done in Round 4 |
+| Core/Full switch | Done in Task 1A |
+| Font size | Done in Task 1A |
+| Theme | Done in Task 1A |
+| Splash | Done in Task 1A |
+| Build configurations (debug pack loader) | Done in Round 2 |
+| Accessibility pass (tooltips + semantics) | Done in Round 2 |
+
+---
+
+#### Manual checklist for TFY LX1 (Round 9 additions)
+
+12. Open Word Detail for "bank" (en, with real packs pushed). Scroll to the bottom of the
+    screen. A "Related words" section should appear with chips like "money", "loan", etc.
+    Tap one chip → navigates to that word's detail screen. Back → returns to "bank".
+
+13. Open Word Detail for a word with no category links (e.g. "the", "a"). No "Related
+    words" section should appear — the section is hidden when empty.
+
+14. Switch to **Core mode**. Open "bank" word detail. The related-words section should
+    only show core words. Switch to **Full mode** → the list may expand.
+
+15. On Browse → search for a word that doesn't exist → "No results for \"xyz\"" empty state
+    with search_off icon. Navigate to a language with no pack installed → ErrorView with
+    "Could not load" message and a "Go back" button.
+
+---
+
+#### Architecture map additions (Round 9)
+
+```
+data/
+  models/related_word_item.dart            new
+  related_words_repository_provider.dart   new
+  repositories/
+    related_words_repository.dart          new (abstract)
+    sqlite_related_words_repository.dart   new (3-step cross-DB)
+core/
+  error_view.dart                          new
+  empty_view.dart                          new
+features/word_detail/
+  related_words_provider.dart              new
+  related_words_section.dart               new
+```
