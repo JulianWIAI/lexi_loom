@@ -102,8 +102,9 @@ class _CategoryHeadwordListState extends ConsumerState<_CategoryHeadwordList> {
       coreOnly: widget.coreOnly,
       dictLang: widget.args.dictLang,
     );
-    final AsyncValue<List<Headword>> headwordsAsync =
-        ref.watch(categoryHeadwordsProvider(providerArgs));
+    final AsyncValue<List<Headword>> headwordsAsync = ref.watch(
+      categoryHeadwordsProvider(providerArgs),
+    );
 
     return switch (headwordsAsync) {
       AsyncLoading() => const Center(child: CircularProgressIndicator()),

@@ -31,17 +31,19 @@ void main() {
       );
     });
 
-    test('selects vosk even when online is allowed and platform supports lang',
-        () {
-      expect(
-        selector.select(
-          voskReady: true,
-          allowOnline: true,
-          platformSupportsLang: true,
-        ),
-        SpeechEngine.vosk,
-      );
-    });
+    test(
+      'selects vosk even when online is allowed and platform supports lang',
+      () {
+        expect(
+          selector.select(
+            voskReady: true,
+            allowOnline: true,
+            platformSupportsLang: true,
+          ),
+          SpeechEngine.vosk,
+        );
+      },
+    );
   });
 
   // ── Platform engine (opt-in only) ─────────────────────────────────────────
@@ -71,17 +73,19 @@ void main() {
       );
     });
 
-    test('returns none when online allowed but platform does not support lang',
-        () {
-      expect(
-        selector.select(
-          voskReady: false,
-          allowOnline: true,
-          platformSupportsLang: false,
-        ),
-        SpeechEngine.none,
-      );
-    });
+    test(
+      'returns none when online allowed but platform does not support lang',
+      () {
+        expect(
+          selector.select(
+            voskReady: false,
+            allowOnline: true,
+            platformSupportsLang: false,
+          ),
+          SpeechEngine.none,
+        );
+      },
+    );
   });
 
   // ── None (mic disabled) ───────────────────────────────────────────────────
@@ -101,15 +105,17 @@ void main() {
 
   // ── Default online setting is off ─────────────────────────────────────────
 
-  test('online setting defaults to OFF in real settings (verified by none result)',
-      () {
-    // Simulate initial state: no Vosk model, allowOnline = false (default).
-    // The mic must be disabled so audio is never sent anywhere implicitly.
-    final SpeechEngine result = selector.select(
-      voskReady: false,
-      allowOnline: false, // default
-      platformSupportsLang: true,
-    );
-    expect(result, SpeechEngine.none);
-  });
+  test(
+    'online setting defaults to OFF in real settings (verified by none result)',
+    () {
+      // Simulate initial state: no Vosk model, allowOnline = false (default).
+      // The mic must be disabled so audio is never sent anywhere implicitly.
+      final SpeechEngine result = selector.select(
+        voskReady: false,
+        allowOnline: false, // default
+        platformSupportsLang: true,
+      );
+      expect(result, SpeechEngine.none);
+    },
+  );
 }

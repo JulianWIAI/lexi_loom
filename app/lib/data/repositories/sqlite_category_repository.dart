@@ -213,7 +213,8 @@ List<Headword> _queryCategoryHeadwordsAttached({
   // Single JOIN crossing base_db.concept_category and pack lemma tables.
   // The inner SELECT deduplicates (text, pos) before GROUP_CONCAT so each POS
   // appears at most once per headword in pos_list.
-  final String sql = '''
+  final String sql =
+      '''
     SELECT l.text, l.text_sort, l.is_core,
            GROUP_CONCAT(pos, ',') AS pos_list
     FROM (
@@ -239,7 +240,8 @@ List<Headword> _parseHeadwordRows(ResultSet rows) {
   return rows.map((row) {
     final String posRaw = row['pos_list'] as String? ?? '';
     final List<String> posList =
-        posRaw.isEmpty ? const [] : posRaw.split(',').toSet().toList()..sort();
+        posRaw.isEmpty ? const [] : posRaw.split(',').toSet().toList()
+          ..sort();
     return Headword(
       text: row['text'] as String,
       textSort: row['text_sort'] as String,
@@ -277,7 +279,8 @@ List<Headword> _queryCategoryHeadwordsTwoStep({
   final String placeholders = List.filled(conceptIds.length, '?').join(', ');
   final String coreFilter = coreOnly ? 'AND l.is_core = 1' : '';
 
-  final String sql = '''
+  final String sql =
+      '''
     SELECT l.text, l.text_sort, l.is_core,
            GROUP_CONCAT(pos, ',') AS pos_list
     FROM (

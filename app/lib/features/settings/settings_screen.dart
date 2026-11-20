@@ -253,7 +253,8 @@ class SettingsScreen extends ConsumerWidget {
             leading: const Icon(Icons.delete_outline),
             title: Text(l10n.settingsClearHistory),
             onTap: () async {
-              final bool confirmed = await showDialog<bool>(
+              final bool confirmed =
+                  await showDialog<bool>(
                     context: context,
                     builder: (BuildContext ctx) => AlertDialog(
                       title: Text(l10n.settingsClearHistoryConfirm),
@@ -295,9 +296,7 @@ class SettingsScreen extends ConsumerWidget {
             ListTile(
               leading: const Icon(Icons.mic_none),
               title: const Text('Speech spike (4A)'),
-              subtitle: const Text(
-                'speech_to_text — accuracy measurement',
-              ),
+              subtitle: const Text('speech_to_text — accuracy measurement'),
               onTap: () => context.pushNamed(kRouteSpeechSpike),
             ),
           ],

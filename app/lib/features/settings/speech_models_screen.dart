@@ -37,10 +37,12 @@ class SpeechModelsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final Map<String, SpeechModelStatus> models =
-        ref.watch(speechModelManagerProvider);
-    final SpeechModelManagerNotifier notifier =
-        ref.read(speechModelManagerProvider.notifier);
+    final Map<String, SpeechModelStatus> models = ref.watch(
+      speechModelManagerProvider,
+    );
+    final SpeechModelManagerNotifier notifier = ref.read(
+      speechModelManagerProvider.notifier,
+    );
     final ThemeData theme = Theme.of(context);
 
     return Scaffold(
@@ -118,9 +120,7 @@ class _ModelTile extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(72, 0, 16, 8),
             child: LinearProgressIndicator(
-              value: s.stage == SpeechModelStage.extracting
-                  ? null
-                  : s.progress,
+              value: s.stage == SpeechModelStage.extracting ? null : s.progress,
             ),
           ),
       ],

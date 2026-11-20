@@ -24,25 +24,26 @@ import 'word_detail_providers.dart';
 /// between Core and Full mode.
 final relatedWordsProvider =
     FutureProvider.family<List<RelatedWordItem>, WordDetailArgs>((
-  ref,
-  args,
-) async {
-  // Reuse the already-loaded word detail to extract lemma IDs — no extra query.
-  final detail = ref.watch(wordDetailProvider(args)).asData?.value;
-  if (detail == null || detail.posSections.isEmpty) return const [];
+      ref,
+      args,
+    ) async {
+      // Reuse the already-loaded word detail to extract lemma IDs — no extra query.
+      final detail = ref.watch(wordDetailProvider(args)).asData?.value;
+      if (detail == null || detail.posSections.isEmpty) return const [];
 
-  final repo = ref.watch(relatedWordsRepositoryProvider(args.dictLang));
-  if (repo == null) return const [];
+      final repo = ref.watch(relatedWordsRepositoryProvider(args.dictLang));
+      if (repo == null) return const [];
 
-  final String vocabMode =
-      ref.watch(vocabModeProvider).asData?.value ?? kVocabModeCore;
+      final String vocabMode =
+          ref.watch(vocabModeProvider).asData?.value ?? kVocabModeCore;
 
-  final List<int> lemmaIds =
-      detail.posSections.map((s) => s.lemmaRow.id).toList();
+      final List<int> lemmaIds = detail.posSections
+          .map((s) => s.lemmaRow.id)
+          .toList();
 
-  return repo.fetchRelatedByCategory(
-    lemmaIds: lemmaIds,
-    headword: detail.text,
-    coreOnly: vocabMode == kVocabModeCore,
-  );
-});
+      return repo.fetchRelatedByCategory(
+        lemmaIds: lemmaIds,
+        headword: detail.text,
+        coreOnly: vocabMode == kVocabModeCore,
+      );
+    });

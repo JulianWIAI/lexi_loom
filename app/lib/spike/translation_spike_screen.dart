@@ -184,9 +184,9 @@ class _TranslationSpikeScreenState
   Future<void> _checkDiagnostics() async {
     _log('Checking Google Play Services…');
     try {
-      final GooglePlayServicesAvailability status =
-          await GoogleApiAvailability.instance
-              .checkGooglePlayServicesAvailability();
+      final GooglePlayServicesAvailability status = await GoogleApiAvailability
+          .instance
+          .checkGooglePlayServicesAvailability();
       setState(() => _playServicesStatus = status);
       // toString() gives e.g. "GooglePlayServicesAvailability.success".
       // Strip the class prefix for a compact label.
@@ -194,12 +194,14 @@ class _TranslationSpikeScreenState
     } catch (e) {
       _log('Play Services check failed: $e');
       // On non-Android platforms the plugin throws UnsupportedError.
-      setState(() => _playServicesStatus = GooglePlayServicesAvailability.unknown);
+      setState(
+        () => _playServicesStatus = GooglePlayServicesAvailability.unknown,
+      );
     }
 
     // connectivity_plus v6+ returns List<ConnectivityResult>.
-    final List<ConnectivityResult> results =
-        await Connectivity().checkConnectivity();
+    final List<ConnectivityResult> results = await Connectivity()
+        .checkConnectivity();
     setState(() => _connectivityResults = results);
     _log('Network: ${results.map((r) => r.name).join(', ')}');
   }
@@ -239,8 +241,9 @@ class _TranslationSpikeScreenState
   Future<void> _downloadModel(String lang) async {
     if (_requireWifi && !_isOnWifi) {
       _log(
-          'Download blocked: not on Wi-Fi '
-          '(toggle off "Require Wi-Fi" to override)');
+        'Download blocked: not on Wi-Fi '
+        '(toggle off "Require Wi-Fi" to override)',
+      );
       return;
     }
 
@@ -262,35 +265,36 @@ class _TranslationSpikeScreenState
       final bool success = await OnDeviceTranslatorModelManager()
           .downloadModel(bcpCode, isWifiRequired: false)
           .timeout(
-        Duration(seconds: _kDownloadTimeoutSeconds),
-        onTimeout: () {
-          // onTimeout must return bool to satisfy Future<bool>.
-          timedOut = true;
-          _log(
-              'Model download timed out after $_kDownloadTimeoutSeconds s — '
-              'Play Services may be missing, restricted, or no network');
-          if (mounted) {
-            setState(() {
-              _modelStates[lang]!.phase = _DownloadPhase.timeout;
-              _modelStates[lang]!.errorText =
-                  'No progress after $_kDownloadTimeoutSeconds s. '
-                  'Possible causes:\n'
-                  '• Google Play Services missing or restricted on this device\n'
-                  '• No network connection\n'
-                  '• ML Kit blocked by device policy';
-            });
-          }
-          return false;
-        },
-      );
+            Duration(seconds: _kDownloadTimeoutSeconds),
+            onTimeout: () {
+              // onTimeout must return bool to satisfy Future<bool>.
+              timedOut = true;
+              _log(
+                'Model download timed out after $_kDownloadTimeoutSeconds s — '
+                'Play Services may be missing, restricted, or no network',
+              );
+              if (mounted) {
+                setState(() {
+                  _modelStates[lang]!.phase = _DownloadPhase.timeout;
+                  _modelStates[lang]!.errorText =
+                      'No progress after $_kDownloadTimeoutSeconds s. '
+                      'Possible causes:\n'
+                      '• Google Play Services missing or restricted on this device\n'
+                      '• No network connection\n'
+                      '• ML Kit blocked by device policy';
+                });
+              }
+              return false;
+            },
+          );
 
       if (timedOut) return;
 
       if (success) {
         // Double-check that the model is actually on disk — ML Kit can return
         // "success" while the model is still absent on restricted devices.
-        final bool installed =
-            await OnDeviceTranslatorModelManager().isModelDownloaded(bcpCode);
+        final bool installed = await OnDeviceTranslatorModelManager()
+            .isModelDownloaded(bcpCode);
         if (installed) {
           if (mounted) {
             setState(() => _modelStates[lang]!.phase = _DownloadPhase.done);
@@ -306,7 +310,9 @@ class _TranslationSpikeScreenState
                   '— Play Services may have silently failed';
             });
           }
-          _log('Model $lang: download returned success but model not installed');
+          _log(
+            'Model $lang: download returned success but model not installed',
+          );
         }
       } else {
         if (mounted) {
@@ -340,8 +346,9 @@ class _TranslationSpikeScreenState
           .isModelDownloaded(_kLangMap[lang]!.bcpCode);
       if (mounted) {
         setState(() {
-          _modelStates[lang]!.phase =
-              installed ? _DownloadPhase.done : _DownloadPhase.idle;
+          _modelStates[lang]!.phase = installed
+              ? _DownloadPhase.done
+              : _DownloadPhase.idle;
           _modelStates[lang]!.errorText = null;
         });
       }
@@ -455,9 +462,10 @@ class _TranslationSpikeScreenState
       child: Row(
         children: [
           Expanded(
-              child: _langDropdown(_sourceLang, 'Source', (String? v) {
-            if (v != null) setState(() => _sourceLang = v);
-          })),
+            child: _langDropdown(_sourceLang, 'Source', (String? v) {
+              if (v != null) setState(() => _sourceLang = v);
+            }),
+          ),
           IconButton(
             icon: const Icon(Icons.swap_horiz),
             tooltip: 'Swap source and target',
@@ -468,9 +476,10 @@ class _TranslationSpikeScreenState
             }),
           ),
           Expanded(
-              child: _langDropdown(_targetLang, 'Target', (String? v) {
-            if (v != null) setState(() => _targetLang = v);
-          })),
+            child: _langDropdown(_targetLang, 'Target', (String? v) {
+              if (v != null) setState(() => _targetLang = v);
+            }),
+          ),
         ],
       ),
     );
@@ -478,7 +487,10 @@ class _TranslationSpikeScreenState
 
   /// Returns a [DropdownButton] for picking a BCP-47 code from [_kSpikeLanguages].
   Widget _langDropdown(
-      String value, String label, ValueChanged<String?> onChanged) {
+    String value,
+    String label,
+    ValueChanged<String?> onChanged,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -487,8 +499,10 @@ class _TranslationSpikeScreenState
           value: value,
           isExpanded: true,
           items: _kSpikeLanguages
-              .map((String l) =>
-                  DropdownMenuItem<String>(value: l, child: Text(l)))
+              .map(
+                (String l) =>
+                    DropdownMenuItem<String>(value: l, child: Text(l)),
+              )
               .toList(),
           onChanged: onChanged,
         ),
@@ -509,12 +523,14 @@ class _TranslationSpikeScreenState
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Text('Models', style: Theme.of(context).textTheme.titleMedium),
         ),
-        ..._kSpikeLanguages.map((String lang) => _ModelRow(
-              lang: lang,
-              state: _modelStates[lang]!,
-              onDownload: () => _downloadModel(lang),
-              onCheck: () => _checkModel(lang),
-            )),
+        ..._kSpikeLanguages.map(
+          (String lang) => _ModelRow(
+            lang: lang,
+            state: _modelStates[lang]!,
+            onDownload: () => _downloadModel(lang),
+            onCheck: () => _checkModel(lang),
+          ),
+        ),
       ],
     );
   }
@@ -547,7 +563,8 @@ class _TranslationSpikeScreenState
                 ? const SizedBox(
                     height: 18,
                     width: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2))
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
                 : const Text('Translate'),
           ),
           if (_output.isNotEmpty) ...[
@@ -571,9 +588,9 @@ class _TranslationSpikeScreenState
                 child: Text(
                   'Time: $_translateMs',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
-                        fontWeight: FontWeight.bold,
-                      ),
+                    color: Theme.of(context).colorScheme.primary,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
           ],
@@ -652,8 +669,7 @@ class _DiagnosticsCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Diagnostics',
-                style: Theme.of(context).textTheme.titleMedium),
+            Text('Diagnostics', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             _playServicesRow(),
             const SizedBox(height: 4),
@@ -676,13 +692,14 @@ class _DiagnosticsCard extends StatelessWidget {
     // non-Android (desktop) and shown in amber; all other states are red.
     final bool isSuccess =
         playServicesStatus == GooglePlayServicesAvailability.success;
-    final bool isNotAvailable = playServicesStatus ==
+    final bool isNotAvailable =
+        playServicesStatus ==
         GooglePlayServicesAvailability.notAvailableOnPlatform;
     final Color color = isSuccess
         ? Colors.green
         : (playServicesStatus == null || isNotAvailable)
-            ? Colors.amber
-            : Colors.red;
+        ? Colors.amber
+        : Colors.red;
 
     // Strip the class-name prefix, e.g. "GooglePlayServicesAvailability.success"
     // → "success", for a compact label.
@@ -708,8 +725,8 @@ class _DiagnosticsCard extends StatelessWidget {
     final Color color = hasWifi
         ? Colors.green
         : hasMobile
-            ? Colors.amber
-            : Colors.red;
+        ? Colors.amber
+        : Colors.red;
     final String label = connectivityResults == null
         ? 'checking…'
         : connectivityResults!.map((ConnectivityResult r) => r.name).join(', ');
@@ -759,8 +776,7 @@ class _ModelRow extends StatelessWidget {
         children: [
           Row(
             children: [
-              SizedBox(
-                  width: 32, child: Text(lang.toUpperCase())),
+              SizedBox(width: 32, child: Text(lang.toUpperCase())),
               const SizedBox(width: 8),
               _phaseIcon(),
               const Spacer(),
@@ -771,10 +787,7 @@ class _ModelRow extends StatelessWidget {
                 child: const Text('Download'),
               ),
               const SizedBox(width: 8),
-              ElevatedButton(
-                onPressed: onCheck,
-                child: const Text('Check'),
-              ),
+              ElevatedButton(onPressed: onCheck, child: const Text('Check')),
             ],
           ),
           if (state.errorText != null)

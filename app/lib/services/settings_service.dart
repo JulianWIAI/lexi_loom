@@ -122,8 +122,7 @@ class SettingsService {
   /// Returns whether the compare-mode similarity highlight is enabled.
   ///
   /// Defaults to true (highlight on by default per CLAUDE.md §10b).
-  bool getShowSimilarity() =>
-      _prefs.getBool(kPrefShowSimilarity) ?? true;
+  bool getShowSimilarity() => _prefs.getBool(kPrefShowSimilarity) ?? true;
 
   /// Persists [show] as the similarity-highlight toggle.
   Future<void> setShowSimilarity(bool show) =>
@@ -173,8 +172,7 @@ class SettingsService {
   /// Returns whether the slow-TTS toggle is active on the Translate screen.
   ///
   /// Defaults to false (normal rate).
-  bool getTranslateSlowTts() =>
-      _prefs.getBool(kPrefTranslateSlowTts) ?? false;
+  bool getTranslateSlowTts() => _prefs.getBool(kPrefTranslateSlowTts) ?? false;
 
   /// Persists the translate-screen slow-TTS toggle.
   Future<void> setTranslateSlowTts(bool slow) =>

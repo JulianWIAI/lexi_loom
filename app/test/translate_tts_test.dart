@@ -39,8 +39,9 @@ Future<FakeTtsService> _pumpTranslate(
   Set<String>? availableLanguages,
 }) async {
   SharedPreferences.setMockInitialValues({});
-  final FakeTtsService tts =
-      FakeTtsService(availableLanguages: availableLanguages);
+  final FakeTtsService tts = FakeTtsService(
+    availableLanguages: availableLanguages,
+  );
   final FakeTranslationService svc = FakeTranslationService();
 
   await tester.pumpWidget(
@@ -79,8 +80,7 @@ void main() {
 
       // The source speaker button is the first volume_up icon (before Translate).
       // Tap the first volume_up button.
-      final Finder volumeIcons =
-          find.byIcon(Icons.volume_up_outlined);
+      final Finder volumeIcons = find.byIcon(Icons.volume_up_outlined);
       expect(volumeIcons, findsWidgets);
       await tester.tap(volumeIcons.first);
       await tester.pump();
@@ -130,16 +130,21 @@ void main() {
         matching: find.byType(IconButton),
       );
       final IconButton btn = tester.widget<IconButton>(sourceBtn.first);
-      expect(btn.onPressed, isNull,
-          reason: 'source speaker must be disabled when no en voice');
+      expect(
+        btn.onPressed,
+        isNull,
+        reason: 'source speaker must be disabled when no en voice',
+      );
     });
 
     testWidgets('target speaker is disabled when target voice is missing', (
       tester,
     ) async {
       // No voice for 'de' (default target). Source 'en' is available.
-      final FakeTtsService tts =
-          await _pumpTranslate(tester, availableLanguages: {'en'});
+      final FakeTtsService tts = await _pumpTranslate(
+        tester,
+        availableLanguages: {'en'},
+      );
 
       // Translate to get the output row.
       await tester.enterText(find.byType(TextField), 'Hi');
@@ -159,11 +164,17 @@ void main() {
 
       expect(allVolumeBtns.length, greaterThanOrEqualTo(2));
       // Target (second) speaker must be disabled.
-      expect(allVolumeBtns[1].onPressed, isNull,
-          reason: 'target speaker must be disabled when no de voice');
+      expect(
+        allVolumeBtns[1].onPressed,
+        isNull,
+        reason: 'target speaker must be disabled when no de voice',
+      );
       // Source (first) speaker must still be enabled (en is available).
-      expect(allVolumeBtns[0].onPressed, isNotNull,
-          reason: 'source speaker must be enabled when en voice is available');
+      expect(
+        allVolumeBtns[0].onPressed,
+        isNotNull,
+        reason: 'source speaker must be enabled when en voice is available',
+      );
       // Verify speak was not called for the disabled button.
       expect(tts.speakCallCount, 0);
     });
@@ -207,16 +218,20 @@ void main() {
       showScreen.value = false;
       await tester.pumpAndSettle();
 
-      expect(tts.stopped, isTrue,
-          reason: 'TTS must be stopped when screen disposes');
+      expect(
+        tts.stopped,
+        isTrue,
+        reason: 'TTS must be stopped when screen disposes',
+      );
     });
   });
 
   // ── T6: Online setting defaults to OFF ─────────────────────────────────────
 
   group('T6 — online speech recognition is OFF by default', () {
-    testWidgets('mic button is disabled when no Vosk model and online is off',
-        (tester) async {
+    testWidgets('mic button is disabled when no Vosk model and online is off', (
+      tester,
+    ) async {
       // Default SharedPreferences: allowOnline is not set (defaults to false).
       // No Vosk models are present (speechModelManagerProvider uses real
       // notifier, which finds no downloaded models).
@@ -230,8 +245,11 @@ void main() {
           matching: find.byType(IconButton),
         ),
       );
-      expect(micBtn.onPressed, isNull,
-          reason: 'mic must be disabled when no Vosk and online consent is off');
+      expect(
+        micBtn.onPressed,
+        isNull,
+        reason: 'mic must be disabled when no Vosk and online consent is off',
+      );
     });
   });
 }

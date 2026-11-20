@@ -22,23 +22,16 @@ class HistoryRepository {
   final UserDatabase _db;
 
   /// Stream of all history entries, ordered most-recently-viewed first.
-  Stream<List<HistoryData>> watchAll() =>
-      (_db.select(_db.history)
-            ..orderBy([
-              (t) => OrderingTerm.desc(t.viewedAt),
-            ]))
-          .watch();
+  Stream<List<HistoryData>> watchAll() => (_db.select(
+    _db.history,
+  )..orderBy([(t) => OrderingTerm.desc(t.viewedAt)])).watch();
 
   /// Records a visit to [lemmaText]+[lang].
   ///
   /// If the same headword is already in history, its timestamp is updated and
   /// it moves to the top.  After the upsert, old entries beyond
   /// [kHistoryMaxEntries] are pruned.
-  Future<void> record(
-    String lemmaText,
-    String lang, {
-    int? lemmaId,
-  }) async {
+  Future<void> record(String lemmaText, String lang, {int? lemmaId}) async {
     await _db.transaction(() async {
       // Upsert: update viewedAt if the row exists, insert otherwise.
       await _db
@@ -53,16 +46,14 @@ class HistoryRepository {
           );
 
       // Prune: delete entries older than the kHistoryMaxEntries newest rows.
-      await _db.customStatement(
-        '''
+      await _db.customStatement('''
         DELETE FROM history
         WHERE id NOT IN (
           SELECT id FROM history
           ORDER BY viewed_at DESC
           LIMIT $kHistoryMaxEntries
         )
-        ''',
-      );
+        ''');
     });
   }
 

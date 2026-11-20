@@ -27,15 +27,19 @@ void main() {
 
     tearDown(() => db.close());
 
-    test('relationsFor run (id=38) returns sprint (syn) and walk (ant)',
-        () async {
-      final List<LemmaRelation> relations = await repo.relationsFor(38); // run
-      expect(relations, isNotEmpty);
-      final syns = relations.where((r) => r.relation == 'syn').toList();
-      final ants = relations.where((r) => r.relation == 'ant').toList();
-      expect(syns.map((r) => r.relatedText), contains('sprint'));
-      expect(ants.map((r) => r.relatedText), contains('walk'));
-    });
+    test(
+      'relationsFor run (id=38) returns sprint (syn) and walk (ant)',
+      () async {
+        final List<LemmaRelation> relations = await repo.relationsFor(
+          38,
+        ); // run
+        expect(relations, isNotEmpty);
+        final syns = relations.where((r) => r.relation == 'syn').toList();
+        final ants = relations.where((r) => r.relation == 'ant').toList();
+        expect(syns.map((r) => r.relatedText), contains('sprint'));
+        expect(ants.map((r) => r.relatedText), contains('walk'));
+      },
+    );
 
     test('relationsFor lemma with no relations returns empty', () async {
       // Lemma id 999 does not exist in the fixture.
@@ -82,10 +86,12 @@ void main() {
 
     tearDown(() => db.close());
 
-    test('relationsFor returns empty when lemma_relation table is absent',
-        () async {
-      final List<LemmaRelation> relations = await repo.relationsFor(1);
-      expect(relations, isEmpty);
-    });
+    test(
+      'relationsFor returns empty when lemma_relation table is absent',
+      () async {
+        final List<LemmaRelation> relations = await repo.relationsFor(1);
+        expect(relations, isEmpty);
+      },
+    );
   });
 }

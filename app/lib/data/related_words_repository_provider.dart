@@ -19,8 +19,5 @@ final relatedWordsRepositoryProvider =
       if (pm == null) return null;
       final packDb = pm.packFor(langCode);
       if (packDb == null) return null;
-      return SqliteRelatedWordsRepository(
-        baseDb: pm.baseDb,
-        packDb: packDb,
-      );
+      return SqliteRelatedWordsRepository(baseDb: pm.baseDb, packDb: packDb);
     });

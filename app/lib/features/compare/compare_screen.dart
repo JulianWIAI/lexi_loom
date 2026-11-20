@@ -138,9 +138,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                     _removeOverlay();
                     final bool added = ref
                         .read(compareTrayProvider.notifier)
-                        .add(
-                          CompareEntry(text: hw.text, dictLang: dictLang),
-                        );
+                        .add(CompareEntry(text: hw.text, dictLang: dictLang));
                     if (!added && mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
@@ -187,8 +185,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
         actions: [
           if (tray.entries.isNotEmpty)
             TextButton.icon(
-              onPressed: () =>
-                  ref.read(compareTrayProvider.notifier).clear(),
+              onPressed: () => ref.read(compareTrayProvider.notifier).clear(),
               icon: const Icon(Icons.clear_all),
               label: const Text('Clear all'),
             ),
@@ -289,11 +286,7 @@ class _CompareGrid extends ConsumerWidget {
           ),
 
           // Thin divider between lang col and word columns.
-          VerticalDivider(
-            thickness: 1,
-            width: 1,
-            color: colors.outlineVariant,
-          ),
+          VerticalDivider(thickness: 1, width: 1, color: colors.outlineVariant),
 
           // ── Scrollable word columns ───────────────────────────────────────
           Expanded(
@@ -337,9 +330,8 @@ class _LangCell extends StatelessWidget {
         padding: const EdgeInsets.all(8),
         child: Text(
           lang.toUpperCase(),
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+          style: Theme.of(context).textTheme.labelSmall
+              ?.copyWith(fontWeight: FontWeight.bold),
         ),
       ),
     );
@@ -447,9 +439,8 @@ class _WordHeader extends ConsumerWidget {
           ),
           Text(
             entry.dictLang.toUpperCase(),
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: colors.onSurfaceVariant),
           ),
         ],
       ),
@@ -479,25 +470,21 @@ class _TranslationCell extends StatelessWidget {
 
     return switch (detailAsync) {
       AsyncLoading() => _cellFrame(
-          context,
-          colors,
-          child: const Center(
-            child: SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+        context,
+        colors,
+        child: const Center(
+          child: SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(strokeWidth: 2),
           ),
         ),
+      ),
       AsyncError() => _cellFrame(
-          context,
-          colors,
-          child: Icon(
-            Icons.error_outline,
-            size: 20,
-            color: colors.error,
-          ),
-        ),
+        context,
+        colors,
+        child: Icon(Icons.error_outline, size: 20, color: colors.error),
+      ),
       AsyncData(:final value) => _buildDataCell(context, colors, value),
     };
   }
@@ -514,8 +501,9 @@ class _TranslationCell extends StatelessWidget {
         colors,
         child: _CellContent(
           primaryText: detail.text,
-          secondaryText:
-              detail.posSections.isNotEmpty ? detail.posSections.first.pos : '',
+          secondaryText: detail.posSections.isNotEmpty
+              ? detail.posSections.first.pos
+              : '',
           similarity: SimilarityResult.none, // reference word — no highlight
           colors: colors,
         ),
@@ -545,9 +533,8 @@ class _TranslationCell extends StatelessWidget {
         colors,
         child: Text(
           '—',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: colors.onSurfaceVariant),
         ),
       );
     }
@@ -636,7 +623,8 @@ class _CellContent extends StatelessWidget {
             // Similarity icon: shown alongside tint (never color alone).
             if (similarity.isSimilar)
               Tooltip(
-                message: 'Looks similar to the reference word '
+                message:
+                    'Looks similar to the reference word '
                     '(spelling only — not necessarily related)',
                 child: Semantics(
                   label: 'Looks similar',

@@ -87,11 +87,7 @@ void main() {
 
     test('romaji provided — uses romaji for comparison', () {
       // "水" display text would score 0; romaji "mizu" vs "water" should be none.
-      final r = WordSimilarity.compute(
-        '水',
-        'water',
-        romajiA: 'mizu',
-      );
+      final r = WordSimilarity.compute('水', 'water', romajiA: 'mizu');
       expect(r.level, SimilarityLevel.none);
     });
 

@@ -16,12 +16,12 @@ import 'package:lexi_loom/features/translate/translation_history_notifier.dart';
 /// Creates a [TranslationEntry] with the given [sourceText] and dummy values
 /// for the other fields, to keep test setup concise.
 TranslationEntry _entry(String sourceText) => TranslationEntry(
-      sourceText: sourceText,
-      translatedText: 'translated:$sourceText',
-      fromLang: 'en',
-      toLang: 'de',
-      timestamp: DateTime(2026, 1, 1),
-    );
+  sourceText: sourceText,
+  translatedText: 'translated:$sourceText',
+  fromLang: 'en',
+  toLang: 'de',
+  timestamp: DateTime(2026, 1, 1),
+);
 
 void main() {
   group('TranslationHistoryNotifier', () {
@@ -39,9 +39,7 @@ void main() {
       addTearDown(container.dispose);
 
       container.read(translationHistoryProvider.notifier).add(_entry('hello'));
-      container
-          .read(translationHistoryProvider.notifier)
-          .add(_entry('world'));
+      container.read(translationHistoryProvider.notifier).add(_entry('world'));
 
       final entries = container.read(translationHistoryProvider).entries;
       // Most-recently added entry is first.

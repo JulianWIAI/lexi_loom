@@ -126,50 +126,49 @@ void main() {
 
     // ── Guard 2: ModalRoute.isCurrent (post-push taps with pump) ────────────
 
-    testWidgets(
-      'G2 — 10 taps with pump between each push exactly one screen',
-      (tester) async {
-        // This is the original guard-2 test: pumping a frame between each
-        // tap lets Navigator update ModalRoute.isCurrent, so taps 2-10 are
-        // blocked by the isCurrent check even after _navigating is not yet
-        // reset (the route is still on top).
-        int callCount = 0;
+    testWidgets('G2 — 10 taps with pump between each push exactly one screen', (
+      tester,
+    ) async {
+      // This is the original guard-2 test: pumping a frame between each
+      // tap lets Navigator update ModalRoute.isCurrent, so taps 2-10 are
+      // blocked by the isCurrent check even after _navigating is not yet
+      // reset (the route is still on top).
+      int callCount = 0;
 
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Builder(
-              builder: (context) => Scaffold(
-                body: HeadwordTile(
-                  headword: const Headword(
-                    text: 'hand',
-                    textSort: 'hand',
-                    isCore: true,
-                    posList: ['noun'],
-                  ),
-                  onTap: () {
-                    callCount++;
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const Scaffold(body: SizedBox()),
-                      ),
-                    );
-                  },
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: HeadwordTile(
+                headword: const Headword(
+                  text: 'hand',
+                  textSort: 'hand',
+                  isCore: true,
+                  posList: ['noun'],
                 ),
+                onTap: () {
+                  callCount++;
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const Scaffold(body: SizedBox()),
+                    ),
+                  );
+                },
               ),
             ),
           ),
-        );
+        ),
+      );
 
-        // warnIfMissed: false because taps 2-10 intentionally land on the
-        // tile after it is obscured by the pushed route (expected misses).
-        for (int i = 0; i < 10; i++) {
-          await tester.tap(find.byType(ListTile), warnIfMissed: false);
-          await tester.pump(); // let navigator update isCurrent
-        }
+      // warnIfMissed: false because taps 2-10 intentionally land on the
+      // tile after it is obscured by the pushed route (expected misses).
+      for (int i = 0; i < 10; i++) {
+        await tester.tap(find.byType(ListTile), warnIfMissed: false);
+        await tester.pump(); // let navigator update isCurrent
+      }
 
-        expect(callCount, 1);
-      },
-    );
+      expect(callCount, 1);
+    });
 
     // ── Normal single-tap ────────────────────────────────────────────────────
 

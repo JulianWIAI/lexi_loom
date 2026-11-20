@@ -94,7 +94,8 @@ const Map<String, VoskModelInfo> kVoskModelCatalog = {
 /// State is a map from language code to [SpeechModelStatus].  Consumers watch
 /// this notifier to reflect live download progress and react to availability
 /// changes (e.g. enabling a mic button once a model is downloaded).
-class SpeechModelManagerNotifier extends Notifier<Map<String, SpeechModelStatus>> {
+class SpeechModelManagerNotifier
+    extends Notifier<Map<String, SpeechModelStatus>> {
   final Map<String, http.Client> _clients = {};
 
   @override
@@ -145,11 +146,14 @@ class SpeechModelManagerNotifier extends Notifier<Map<String, SpeechModelStatus>
       return;
     }
 
-    _applyStatus(lang, current.copyWith(
-      stage: SpeechModelStage.downloading,
-      progress: 0.0,
-      error: null,
-    ));
+    _applyStatus(
+      lang,
+      current.copyWith(
+        stage: SpeechModelStage.downloading,
+        progress: 0.0,
+        error: null,
+      ),
+    );
 
     final http.Client client = http.Client();
     _clients[lang] = client;
@@ -160,8 +164,9 @@ class SpeechModelManagerNotifier extends Notifier<Map<String, SpeechModelStatus>
       final String zipPath = p.join(slot, '_download.zip');
       final File zipFile = File(zipPath);
 
-      final http.StreamedResponse response =
-          await client.send(http.Request('GET', Uri.parse(info.url)));
+      final http.StreamedResponse response = await client.send(
+        http.Request('GET', Uri.parse(info.url)),
+      );
 
       final int total = response.contentLength ?? info.approxBytes;
       int received = 0;
@@ -170,15 +175,17 @@ class SpeechModelManagerNotifier extends Notifier<Map<String, SpeechModelStatus>
       await for (final List<int> chunk in response.stream) {
         sink.add(chunk);
         received += chunk.length;
-        _applyStatus(lang, state[lang]!.copyWith(
-          progress: (received / total).clamp(0.0, 1.0),
-        ));
+        _applyStatus(
+          lang,
+          state[lang]!.copyWith(progress: (received / total).clamp(0.0, 1.0)),
+        );
       }
       await sink.close();
 
-      _applyStatus(lang, state[lang]!.copyWith(
-        stage: SpeechModelStage.extracting,
-      ));
+      _applyStatus(
+        lang,
+        state[lang]!.copyWith(stage: SpeechModelStage.extracting),
+      );
 
       final Uint8List bytes = await zipFile.readAsBytes();
       final Archive archive = ZipDecoder().decodeBytes(bytes);
@@ -190,25 +197,34 @@ class SpeechModelManagerNotifier extends Notifier<Map<String, SpeechModelStatus>
       }
       await zipFile.delete();
 
-      _applyStatus(lang, state[lang]!.copyWith(
-        stage: SpeechModelStage.downloaded,
-        diskBytes: _dirSizeBytes(Directory(slot)),
-        progress: 1.0,
-      ));
+      _applyStatus(
+        lang,
+        state[lang]!.copyWith(
+          stage: SpeechModelStage.downloaded,
+          diskBytes: _dirSizeBytes(Directory(slot)),
+          progress: 1.0,
+        ),
+      );
     } on http.ClientException catch (e) {
       // Thrown when the client is closed during download (cancel tap).
       final SpeechModelStatus? s = state[lang];
       if (s != null && s.stage != SpeechModelStage.notDownloaded) {
-        _applyStatus(lang, s.copyWith(
-          stage: SpeechModelStage.error,
-          error: 'Download cancelled: $e',
-        ));
+        _applyStatus(
+          lang,
+          s.copyWith(
+            stage: SpeechModelStage.error,
+            error: 'Download cancelled: $e',
+          ),
+        );
       }
     } catch (e) {
-      _applyStatus(lang, state[lang]!.copyWith(
-        stage: SpeechModelStage.error,
-        error: e.toString(),
-      ));
+      _applyStatus(
+        lang,
+        state[lang]!.copyWith(
+          stage: SpeechModelStage.error,
+          error: e.toString(),
+        ),
+      );
     } finally {
       _clients.remove(lang);
     }
@@ -218,10 +234,13 @@ class SpeechModelManagerNotifier extends Notifier<Map<String, SpeechModelStatus>
   void cancel(String lang) {
     _clients[lang]?.close();
     _clients.remove(lang);
-    _applyStatus(lang, state[lang]!.copyWith(
-      stage: SpeechModelStage.notDownloaded,
-      progress: 0.0,
-    ));
+    _applyStatus(
+      lang,
+      state[lang]!.copyWith(
+        stage: SpeechModelStage.notDownloaded,
+        progress: 0.0,
+      ),
+    );
   }
 
   /// Deletes the downloaded model directory for [lang].
@@ -230,11 +249,14 @@ class SpeechModelManagerNotifier extends Notifier<Map<String, SpeechModelStatus>
     try {
       await Directory(slot).delete(recursive: true);
     } catch (_) {}
-    _applyStatus(lang, state[lang]!.copyWith(
-      stage: SpeechModelStage.notDownloaded,
-      diskBytes: 0,
-      error: null,
-    ));
+    _applyStatus(
+      lang,
+      state[lang]!.copyWith(
+        stage: SpeechModelStage.notDownloaded,
+        diskBytes: 0,
+        error: null,
+      ),
+    );
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────

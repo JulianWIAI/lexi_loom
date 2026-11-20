@@ -45,18 +45,42 @@ const Map<String, String> _hiragana = {
 ///
 /// Built from combinations of consonant kana + small-ya/yu/yo.
 const Map<String, String> _hiraganaDigraph = {
-  'きゃ': 'kya', 'きゅ': 'kyu', 'きょ': 'kyo',
-  'しゃ': 'sha', 'しゅ': 'shu', 'しょ': 'sho',
-  'ちゃ': 'cha', 'ちゅ': 'chu', 'ちょ': 'cho',
-  'にゃ': 'nya', 'にゅ': 'nyu', 'にょ': 'nyo',
-  'ひゃ': 'hya', 'ひゅ': 'hyu', 'ひょ': 'hyo',
-  'みゃ': 'mya', 'みゅ': 'myu', 'みょ': 'myo',
-  'りゃ': 'rya', 'りゅ': 'ryu', 'りょ': 'ryo',
-  'ぎゃ': 'gya', 'ぎゅ': 'gyu', 'ぎょ': 'gyo',
-  'じゃ': 'ja', 'じゅ': 'ju', 'じょ': 'jo',
-  'ぢゃ': 'ja', 'ぢゅ': 'ju', 'ぢょ': 'jo',
-  'びゃ': 'bya', 'びゅ': 'byu', 'びょ': 'byo',
-  'ぴゃ': 'pya', 'ぴゅ': 'pyu', 'ぴょ': 'pyo',
+  'きゃ': 'kya',
+  'きゅ': 'kyu',
+  'きょ': 'kyo',
+  'しゃ': 'sha',
+  'しゅ': 'shu',
+  'しょ': 'sho',
+  'ちゃ': 'cha',
+  'ちゅ': 'chu',
+  'ちょ': 'cho',
+  'にゃ': 'nya',
+  'にゅ': 'nyu',
+  'にょ': 'nyo',
+  'ひゃ': 'hya',
+  'ひゅ': 'hyu',
+  'ひょ': 'hyo',
+  'みゃ': 'mya',
+  'みゅ': 'myu',
+  'みょ': 'myo',
+  'りゃ': 'rya',
+  'りゅ': 'ryu',
+  'りょ': 'ryo',
+  'ぎゃ': 'gya',
+  'ぎゅ': 'gyu',
+  'ぎょ': 'gyo',
+  'じゃ': 'ja',
+  'じゅ': 'ju',
+  'じょ': 'jo',
+  'ぢゃ': 'ja',
+  'ぢゅ': 'ju',
+  'ぢょ': 'jo',
+  'びゃ': 'bya',
+  'びゅ': 'byu',
+  'びょ': 'byo',
+  'ぴゃ': 'pya',
+  'ぴゅ': 'pyu',
+  'ぴょ': 'pyo',
 };
 
 /// Katakana equivalents — built by shifting each hiragana code point by +96.
@@ -92,11 +116,9 @@ String kanaToRomaji(String input) {
   // Split into individual Unicode code points as single-character strings.
   // Each kana character is a single code point so rune-based splitting is
   // equivalent to grapheme-cluster splitting for the kana range.
-  final List<String> chars =
-      hira.runes.map(String.fromCharCode).toList();
+  final List<String> chars = hira.runes.map(String.fromCharCode).toList();
   // Keep the original (pre-normalised) characters for the ー check.
-  final List<String> origChars =
-      input.runes.map(String.fromCharCode).toList();
+  final List<String> origChars = input.runes.map(String.fromCharCode).toList();
 
   final StringBuffer result = StringBuffer();
   int i = 0;

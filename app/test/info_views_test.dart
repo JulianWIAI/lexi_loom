@@ -86,8 +86,9 @@ void main() {
       expect(find.text('Retry'), findsNothing);
     });
 
-    testWidgets('no action button when neither onRetry nor action is set',
-        (tester) async {
+    testWidgets('no action button when neither onRetry nor action is set', (
+      tester,
+    ) async {
       await tester.pumpWidget(_wrap(const ErrorView(message: 'x')));
       expect(find.byType(FilledButton), findsNothing);
       expect(find.byType(ElevatedButton), findsNothing);

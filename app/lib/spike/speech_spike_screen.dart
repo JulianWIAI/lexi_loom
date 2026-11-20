@@ -28,9 +28,9 @@ import 'package:speech_to_text/speech_to_text.dart';
 
 import '../services/platform_speech_recognition_service.dart';
 import '../services/speech_recognition_service.dart';
+import '../services/vosk_plugin_adapter.dart';
+import '../services/vosk_speech_controller.dart';
 import 'kana_to_romaji.dart';
-import 'vosk_plugin_adapter.dart';
-import 'vosk_speech_controller.dart';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -46,8 +46,7 @@ const List<String> _kAllLangs = ['en', 'de', 'es', 'fr', 'nl', 'it', 'ja'];
 const Map<String, _VoskModelInfo> _kVoskModels = {
   'en': _VoskModelInfo(
     name: 'vosk-model-small-en-us-0.15',
-    url:
-        'https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip',
+    url: 'https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip',
     approxBytes: 40 * 1024 * 1024,
   ),
   'de': _VoskModelInfo(
@@ -334,8 +333,9 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
 
   /// Serialises Vosk model switches to avoid "SpeechService instance already
   /// exists" PlatformExceptions when the user switches language quickly.
-  final VoskSpeechController _voskController =
-      VoskSpeechController(RealVoskPluginAdapter());
+  final VoskSpeechController _voskController = VoskSpeechController(
+    RealVoskPluginAdapter(),
+  );
 
   // ── Platform phrase testing ───────────────────────────────────────────────
 
@@ -343,7 +343,10 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
   String _selectedLang = 'en';
 
   /// Results indexed by phrase position (0–9).
-  final List<_PhraseResult> _results = List.generate(10, (_) => _PhraseResult());
+  final List<_PhraseResult> _results = List.generate(
+    10,
+    (_) => _PhraseResult(),
+  );
 
   /// Index of the phrase currently listened to by the platform engine, or null.
   int? _platformListeningIndex;
@@ -422,7 +425,9 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
     final Map<String, _PlatformAvail> avail = {};
     for (final String lang in _kAllLangs) {
       // Match our short codes against the full locale IDs (e.g. 'de-DE').
-      final bool found = locales.any((LocaleName l) => l.localeId.startsWith(lang));
+      final bool found = locales.any(
+        (LocaleName l) => l.localeId.startsWith(lang),
+      );
       avail[lang] = found ? _PlatformAvail.supported : _PlatformAvail.needsPack;
     }
 
@@ -550,8 +555,9 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
       final File zipFile = File(zipPath);
 
       // Streaming download — avoids holding the entire zip in memory.
-      final http.StreamedResponse response =
-          await client.send(http.Request('GET', Uri.parse(info.url)));
+      final http.StreamedResponse response = await client.send(
+        http.Request('GET', Uri.parse(info.url)),
+      );
 
       final int total = response.contentLength ?? info.approxBytes;
       int received = 0;
@@ -754,7 +760,8 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
     final int? idx = _voskListeningIndex;
     if (idx == null) return;
 
-    final VoskServiceHandle? service = _langStates[_selectedLang]?.speechService;
+    final VoskServiceHandle? service =
+        _langStates[_selectedLang]?.speechService;
     await service?.stop();
 
     // State update happens in the onResult listener above.
@@ -841,7 +848,8 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
     final ThemeData theme = Theme.of(context);
     final List<String> phrases = _kTestPhrases[_selectedLang] ?? [];
     final _LangState selectedState = _langStates[_selectedLang]!;
-    final bool voskReady = selectedState.stage == _VoskStage.loaded &&
+    final bool voskReady =
+        selectedState.stage == _VoskStage.loaded &&
         selectedState.speechService != null;
 
     return Scaffold(
@@ -891,17 +899,20 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
               index: i,
               phrase: phrases[i],
               result: _results[i],
-              platformEnabled: (_platformAvail[_selectedLang] ==
-                      _PlatformAvail.supported) &&
+              platformEnabled:
+                  (_platformAvail[_selectedLang] == _PlatformAvail.supported) &&
                   _platformListeningIndex == null,
               // Vosk mic disabled for 'ja' (no model) and when not loaded.
-              voskEnabled: voskReady &&
+              voskEnabled:
+                  voskReady &&
                   _voskListeningIndex == null &&
                   _kVoskModels.containsKey(_selectedLang),
               voskUnavailable: !_kVoskModels.containsKey(_selectedLang),
               lang: _selectedLang,
               onPlatformMic: () => _listenPlatform(i),
-              onPlatformStop: _results[i].platformListening ? _stopPlatform : null,
+              onPlatformStop: _results[i].platformListening
+                  ? _stopPlatform
+                  : null,
               onVoskMic: () => _startVoskListening(i),
               onVoskStop: _results[i].voskListening ? _stopVoskListening : null,
               theme: theme,
@@ -930,10 +941,7 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
                   isDense: true,
                   items: [
                     for (final String lang in _kTestPhrases.keys)
-                      DropdownMenuItem<String>(
-                        value: lang,
-                        child: Text(lang),
-                      ),
+                      DropdownMenuItem<String>(value: lang, child: Text(lang)),
                   ],
                   onChanged: (String? v) {
                     if (v != null) {
@@ -958,7 +966,10 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
             ),
           ),
           const SizedBox(width: 12),
-          _PlatformAvailChip(avail: _platformAvail[_selectedLang], theme: theme),
+          _PlatformAvailChip(
+            avail: _platformAvail[_selectedLang],
+            theme: theme,
+          ),
         ],
       ),
     );
@@ -1043,11 +1054,22 @@ class _VoskModelCard extends StatelessWidget {
             // Header row for the model table.
             Row(
               children: [
-                const SizedBox(width: 32, child: Text('Lang', style: TextStyle(fontSize: 11))),
+                const SizedBox(
+                  width: 32,
+                  child: Text('Lang', style: TextStyle(fontSize: 11)),
+                ),
                 const SizedBox(width: 16),
-                const Expanded(child: Text('Size / Status', style: TextStyle(fontSize: 11))),
-                const SizedBox(width: 60, child: Text('Platform', style: TextStyle(fontSize: 11))),
-                const SizedBox(width: 100, child: Text('Action', style: TextStyle(fontSize: 11))),
+                const Expanded(
+                  child: Text('Size / Status', style: TextStyle(fontSize: 11)),
+                ),
+                const SizedBox(
+                  width: 60,
+                  child: Text('Platform', style: TextStyle(fontSize: 11)),
+                ),
+                const SizedBox(
+                  width: 100,
+                  child: Text('Action', style: TextStyle(fontSize: 11)),
+                ),
               ],
             ),
             const Divider(height: 8),
@@ -1219,17 +1241,12 @@ class _VoskModelRow extends StatelessWidget {
     switch (state.stage) {
       case _VoskStage.notDownloaded:
       case _VoskStage.downloadError:
-        return TextButton(
-          onPressed: onDownload,
-          child: const Text('Download'),
-        );
+        return TextButton(onPressed: onDownload, child: const Text('Download'));
       case _VoskStage.downloading:
       case _VoskStage.extracting:
         return TextButton(
           onPressed: onCancel,
-          style: TextButton.styleFrom(
-            foregroundColor: theme.colorScheme.error,
-          ),
+          style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
           child: const Text('Cancel'),
         );
       case _VoskStage.downloaded:
@@ -1509,7 +1526,9 @@ class _PhraseTile extends StatelessWidget {
                 child: IconButton(
                   icon: Icon(micIcon),
                   iconSize: 20,
-                  tooltip: unavailable ? unavailableTooltip : 'Speak this phrase',
+                  tooltip: unavailable
+                      ? unavailableTooltip
+                      : 'Speak this phrase',
                   constraints: const BoxConstraints(),
                   padding: EdgeInsets.zero,
                   onPressed: (enabled && !unavailable) ? onMic : null,
@@ -1524,8 +1543,7 @@ class _PhraseTile extends StatelessWidget {
               color: isListening
                   ? activeColor
                   : theme.colorScheme.onSurfaceVariant,
-              fontFamily:
-                  text.startsWith('{') ? 'monospace' : null,
+              fontFamily: text.startsWith('{') ? 'monospace' : null,
             ),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,

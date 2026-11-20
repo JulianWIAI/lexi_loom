@@ -72,23 +72,23 @@ class CategoryHeadwordsArgs {
 /// disposal while the app is alive so navigation Back does not re-query.
 final categoryHeadwordsProvider = FutureProvider.autoDispose
     .family<List<Headword>, CategoryHeadwordsArgs>((ref, args) async {
-  // Persist the result even when no widgets are watching (e.g. user navigated
-  // to word detail and back).  Category lists are short; memory cost is trivial.
-  ref.keepAlive();
+      // Persist the result even when no widgets are watching (e.g. user navigated
+      // to word detail and back).  Category lists are short; memory cost is trivial.
+      ref.keepAlive();
 
-  final repo = ref.watch(categoryRepositoryProvider(args.dictLang));
-  if (repo == null) {
-    // Pack not yet open — return empty; screen shows loading indicator.
-    if (!kReleaseMode) {
-      debugPrint(
-        '[LexiLoom] categoryHeadwordsProvider: repo null for ${args.dictLang}',
+      final repo = ref.watch(categoryRepositoryProvider(args.dictLang));
+      if (repo == null) {
+        // Pack not yet open — return empty; screen shows loading indicator.
+        if (!kReleaseMode) {
+          debugPrint(
+            '[LexiLoom] categoryHeadwordsProvider: repo null for ${args.dictLang}',
+          );
+        }
+        return const [];
+      }
+
+      return repo.listHeadwordsForCategory(
+        categoryId: args.categoryId,
+        coreOnly: args.coreOnly,
       );
-    }
-    return const [];
-  }
-
-  return repo.listHeadwordsForCategory(
-    categoryId: args.categoryId,
-    coreOnly: args.coreOnly,
-  );
-});
+    });

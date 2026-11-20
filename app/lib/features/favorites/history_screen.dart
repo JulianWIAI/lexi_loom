@@ -31,10 +31,7 @@ class HistoryScreen extends ConsumerWidget {
       appBar: AppBar(title: Text(l10n.navHistory)),
       body: StreamBuilder<List<HistoryData>>(
         stream: repo.watchAll(),
-        builder: (
-          BuildContext context,
-          AsyncSnapshot<List<HistoryData>> snap,
-        ) {
+        builder: (BuildContext context, AsyncSnapshot<List<HistoryData>> snap) {
           if (!snap.hasData) {
             return const Center(child: CircularProgressIndicator());
           }

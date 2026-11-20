@@ -47,7 +47,9 @@ class MlKitTranslationService implements TranslationService {
     final TranslateLanguage? toLang = _langMap[to];
 
     if (fromLang == null) {
-      throw UnsupportedError('Translation source language not supported: $from');
+      throw UnsupportedError(
+        'Translation source language not supported: $from',
+      );
     }
     if (toLang == null) {
       throw UnsupportedError('Translation target language not supported: $to');

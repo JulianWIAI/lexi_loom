@@ -89,7 +89,11 @@ class SqliteWordDetailRepository implements WordDetailRepository {
       // Test fallback: synchronous queries on pre-opened in-memory databases.
       final Database? dictDb = _packManager.packFor(langCode);
       if (dictDb == null) {
-        return WordDetail(text: text, dictLang: langCode, posSections: const []);
+        return WordDetail(
+          text: text,
+          dictLang: langCode,
+          posSections: const [],
+        );
       }
       final Map<String, Database> targetDbs = {
         for (final String lang in targetLangCodes)
@@ -208,14 +212,11 @@ WordDetail _queryWordDetail({
 
   // ── Step 3: batch-fetch ConceptInfos from base.db ─────────────────────────
   final String placeholders = List.filled(allConceptIds.length, '?').join(', ');
-  final ResultSet conceptRows = baseDb.select(
-    '''
+  final ResultSet conceptRows = baseDb.select('''
     SELECT id, stable_key, gloss_en, pos
     FROM concept
     WHERE id IN ($placeholders)
-    ''',
-    allConceptIds.toList(),
-  );
+    ''', allConceptIds.toList());
   final Map<int, ConceptInfo> conceptById = {
     for (final Row r in conceptRows)
       (r['id'] as int): ConceptInfo(
@@ -235,30 +236,29 @@ WordDetail _queryWordDetail({
     final Database? targetDb = targetDbs[targetLang];
     if (targetDb == null) continue;
 
-    final ResultSet tRows = targetDb.select(
-      '''
+    final ResultSet tRows = targetDb.select('''
       SELECT l.id AS lemma_id, l.text, l.article, l.gender, l.ipa,
              l.reading, l.freq_rank, lc.concept_id
       FROM lemma l
       JOIN lemma_concept lc ON lc.lemma_id = l.id
       WHERE lc.concept_id IN ($placeholders)
-      ''',
-      allConceptIds.toList(),
-    );
+      ''', allConceptIds.toList());
     for (final Row r in tRows) {
       final int conceptId = r['concept_id'] as int;
-      translsByConceptId.putIfAbsent(conceptId, () => []).add(
-        Translation(
-          langCode: targetLang,
-          lemmaId: r['lemma_id'] as int?,
-          lemmaText: r['text'] as String,
-          freqRank: r['freq_rank'] as int?,
-          article: r['article'] as String?,
-          gender: r['gender'] as String?,
-          ipa: r['ipa'] as String?,
-          reading: r['reading'] as String?,
-        ),
-      );
+      translsByConceptId
+          .putIfAbsent(conceptId, () => [])
+          .add(
+            Translation(
+              langCode: targetLang,
+              lemmaId: r['lemma_id'] as int?,
+              lemmaText: r['text'] as String,
+              freqRank: r['freq_rank'] as int?,
+              article: r['article'] as String?,
+              gender: r['gender'] as String?,
+              ipa: r['ipa'] as String?,
+              reading: r['reading'] as String?,
+            ),
+          );
     }
   }
 
@@ -355,7 +355,9 @@ List<LemmaRow> _queryLemmaRows(
   String text, {
   required bool caseSensitive,
 }) {
-  final String whereClause = caseSensitive ? 'text = ?' : 'lower(text) = lower(?)';
+  final String whereClause = caseSensitive
+      ? 'text = ?'
+      : 'lower(text) = lower(?)';
   final ResultSet rows = db.select(
     '''
     SELECT *

@@ -25,10 +25,7 @@ class SqliteRelatedWordsRepository implements RelatedWordsRepository {
   ///
   /// [baseDb] is the open base.db that holds the concept_category table.
   /// [packDb] is the open pack database for the current dictionary language.
-  SqliteRelatedWordsRepository({
-    required this._baseDb,
-    required this._packDb,
-  });
+  SqliteRelatedWordsRepository({required this._baseDb, required this._packDb});
 
   final Database _baseDb;
   final Database _packDb;
@@ -48,25 +45,25 @@ class SqliteRelatedWordsRepository implements RelatedWordsRepository {
       'SELECT DISTINCT concept_id FROM lemma_concept WHERE lemma_id IN ($lemmaIn)',
     );
     if (conceptRows.isEmpty) return const [];
-    final List<int> myConceptIds =
-        conceptRows.map((r) => r['concept_id'] as int).toList();
+    final List<int> myConceptIds = conceptRows
+        .map((r) => r['concept_id'] as int)
+        .toList();
 
     // ── Step 2: related concept IDs in the same categories (base DB) ────────
     // Self-join on concept_category: concepts A and B are related when they
     // both appear in the same category row. Excludes the word's own concepts.
     final String conceptIn = myConceptIds.join(',');
-    final relatedConceptRows = _baseDb.select(
-      '''
+    final relatedConceptRows = _baseDb.select('''
       SELECT DISTINCT cc2.concept_id
       FROM concept_category cc1
       JOIN concept_category cc2 ON cc1.category_id = cc2.category_id
       WHERE cc1.concept_id IN ($conceptIn)
         AND cc2.concept_id NOT IN ($conceptIn)
-      ''',
-    );
+      ''');
     if (relatedConceptRows.isEmpty) return const [];
-    final List<int> relatedConceptIds =
-        relatedConceptRows.map((r) => r['concept_id'] as int).toList();
+    final List<int> relatedConceptIds = relatedConceptRows
+        .map((r) => r['concept_id'] as int)
+        .toList();
 
     // ── Step 3: distinct headword texts for those concepts (pack DB) ─────────
     // Groups by text so a word that appears as both noun and verb is returned
@@ -90,10 +87,7 @@ class SqliteRelatedWordsRepository implements RelatedWordsRepository {
 
     return [
       for (final r in rows)
-        RelatedWordItem(
-          text: r['text'] as String,
-          pos: r['pos'] as String?,
-        ),
+        RelatedWordItem(text: r['text'] as String, pos: r['pos'] as String?),
     ];
   }
 }

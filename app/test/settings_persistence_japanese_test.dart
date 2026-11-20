@@ -19,11 +19,13 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   group('Japanese display — default', () {
-    test('getJapaneseDisplay returns kana_romaji when nothing is stored',
-        () async {
-      final SettingsService svc = await SettingsService.create();
-      expect(svc.getJapaneseDisplay(), kJapaneseDisplayKanaRomaji);
-    });
+    test(
+      'getJapaneseDisplay returns kana_romaji when nothing is stored',
+      () async {
+        final SettingsService svc = await SettingsService.create();
+        expect(svc.getJapaneseDisplay(), kJapaneseDisplayKanaRomaji);
+      },
+    );
   });
 
   group('Japanese display — round-trips', () {

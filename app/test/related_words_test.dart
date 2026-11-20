@@ -80,7 +80,10 @@ void main() {
         headword: 'bank',
         coreOnly: false,
       );
-      expect(result, contains(const RelatedWordItem(text: 'money', pos: 'noun')));
+      expect(
+        result,
+        contains(const RelatedWordItem(text: 'money', pos: 'noun')),
+      );
     });
 
     test('excludes the headword itself from results', () async {
@@ -98,7 +101,10 @@ void main() {
         headword: 'bank',
         coreOnly: true,
       );
-      expect(result, contains(const RelatedWordItem(text: 'money', pos: 'noun')));
+      expect(
+        result,
+        contains(const RelatedWordItem(text: 'money', pos: 'noun')),
+      );
     });
 
     test('limit=0 returns empty list', () async {

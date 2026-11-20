@@ -8,7 +8,8 @@
 /// any widget that needs to trigger translation or model management.
 library;
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'ml_kit_translation_service.dart';

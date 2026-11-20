@@ -124,10 +124,7 @@ void main() {
 
       // First load of 'de' fails.
       adapter.failNextLang = 'de';
-      await expectLater(
-        ctrl.loadModel('de', 'de'),
-        throwsA(isA<Exception>()),
-      );
+      await expectLater(ctrl.loadModel('de', 'de'), throwsA(isA<Exception>()));
       // No active handle must remain after a failed load.
       expect(ctrl.activeLang, isNull);
       expect(adapter.created, isEmpty);
@@ -139,46 +136,50 @@ void main() {
       expect(h, isNotNull);
     });
 
-    test('double tap during switch — only the last language ends up active',
-        () async {
-      // Use a slow adapter so the first load is still in-flight when the
-      // second loadModel is called.
-      final FakeVoskPluginAdapter adapter = FakeVoskPluginAdapter(
-        loadDelay: const Duration(milliseconds: 20),
-      );
-      final VoskSpeechController ctrl = VoskSpeechController(adapter);
+    test(
+      'double tap during switch — only the last language ends up active',
+      () async {
+        // Use a slow adapter so the first load is still in-flight when the
+        // second loadModel is called.
+        final FakeVoskPluginAdapter adapter = FakeVoskPluginAdapter(
+          loadDelay: const Duration(milliseconds: 20),
+        );
+        final VoskSpeechController ctrl = VoskSpeechController(adapter);
 
-      // Fire both without awaiting the first.
-      final Future<VoskServiceHandle> f1 = ctrl.loadModel('de', 'de');
-      final Future<VoskServiceHandle> f2 = ctrl.loadModel('en', 'en');
+        // Fire both without awaiting the first.
+        final Future<VoskServiceHandle> f1 = ctrl.loadModel('de', 'de');
+        final Future<VoskServiceHandle> f2 = ctrl.loadModel('en', 'en');
 
-      await Future.wait(<Future<void>>[f1, f2]);
+        await Future.wait(<Future<void>>[f1, f2]);
 
-      // Only 'en' (the last) should be active.
-      expect(ctrl.activeLang, 'en');
-      // Both handles were created; 'de' was disposed when 'en' was loaded.
-      expect(adapter.created.length, 2);
-      expect((adapter.created[0].handle).stopCalls, 1);
-      expect((adapter.created[0].handle).disposeCalls, 1);
-      // 'en' handle is still alive.
-      expect((adapter.created[1].handle).disposeCalls, 0);
+        // Only 'en' (the last) should be active.
+        expect(ctrl.activeLang, 'en');
+        // Both handles were created; 'de' was disposed when 'en' was loaded.
+        expect(adapter.created.length, 2);
+        expect((adapter.created[0].handle).stopCalls, 1);
+        expect((adapter.created[0].handle).disposeCalls, 1);
+        // 'en' handle is still alive.
+        expect((adapter.created[1].handle).disposeCalls, 0);
 
-      await ctrl.dispose();
-    });
+        await ctrl.dispose();
+      },
+    );
 
-    test('same language twice returns the same handle without re-creating',
-        () async {
-      final FakeVoskPluginAdapter adapter = FakeVoskPluginAdapter();
-      final VoskSpeechController ctrl = VoskSpeechController(adapter);
+    test(
+      'same language twice returns the same handle without re-creating',
+      () async {
+        final FakeVoskPluginAdapter adapter = FakeVoskPluginAdapter();
+        final VoskSpeechController ctrl = VoskSpeechController(adapter);
 
-      final VoskServiceHandle h1 = await ctrl.loadModel('de', 'de');
-      final VoskServiceHandle h2 = await ctrl.loadModel('de', 'de');
+        final VoskServiceHandle h1 = await ctrl.loadModel('de', 'de');
+        final VoskServiceHandle h2 = await ctrl.loadModel('de', 'de');
 
-      expect(identical(h1, h2), isTrue);
-      // Only one handle was ever created.
-      expect(adapter.created.length, 1);
+        expect(identical(h1, h2), isTrue);
+        // Only one handle was ever created.
+        expect(adapter.created.length, 1);
 
-      await ctrl.dispose();
-    });
+        await ctrl.dispose();
+      },
+    );
   });
 }

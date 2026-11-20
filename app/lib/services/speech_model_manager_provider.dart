@@ -12,6 +12,7 @@ import 'speech_model_status.dart';
 ///
 /// Consumers watch this to react to download progress and availability changes.
 final speechModelManagerProvider =
-    NotifierProvider<SpeechModelManagerNotifier, Map<String, SpeechModelStatus>>(
-  SpeechModelManagerNotifier.new,
-);
+    NotifierProvider<
+      SpeechModelManagerNotifier,
+      Map<String, SpeechModelStatus>
+    >(SpeechModelManagerNotifier.new);

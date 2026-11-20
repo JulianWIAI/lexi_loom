@@ -25,12 +25,7 @@ class EmptyView extends StatelessWidget {
   /// [message] is the primary text explaining why there is nothing to show.
   /// [icon] when provided is rendered above the message in a muted color.
   /// [hint] when provided is rendered below the message as secondary text.
-  const EmptyView({
-    super.key,
-    required this.message,
-    this.icon,
-    this.hint,
-  });
+  const EmptyView({super.key, required this.message, this.icon, this.hint});
 
   /// Primary empty-state description.
   final String message;
@@ -53,11 +48,7 @@ class EmptyView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(
-                icon,
-                size: 40,
-                color: colors.onSurfaceVariant,
-              ),
+              Icon(icon, size: 40, color: colors.onSurfaceVariant),
               const SizedBox(height: 12),
             ],
             Text(

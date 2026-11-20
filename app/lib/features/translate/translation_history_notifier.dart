@@ -39,18 +39,14 @@ const int _kMaxHistory = 20;
 /// Extending [Notifier] rather than [StateNotifier] is the Riverpod 2+
 /// recommended style: [build] returns the initial state, and mutations call
 /// [state] setter directly.
-class TranslationHistoryNotifier
-    extends Notifier<TranslationHistoryState> {
+class TranslationHistoryNotifier extends Notifier<TranslationHistoryState> {
   @override
   TranslationHistoryState build() => const TranslationHistoryState();
 
   /// Prepends [entry] to the history, discarding the oldest entry when the
   /// list would exceed [_kMaxHistory] items.
   void add(TranslationEntry entry) {
-    final List<TranslationEntry> next = [
-      entry,
-      ...state.entries,
-    ];
+    final List<TranslationEntry> next = [entry, ...state.entries];
     // Cap the list to avoid unbounded memory growth within the session.
     state = TranslationHistoryState(
       entries: next.length > _kMaxHistory
@@ -71,5 +67,5 @@ class TranslationHistoryNotifier
 /// (via [ref.watch]) and call mutations (via [ref.read(...).notifier]).
 final translationHistoryProvider =
     NotifierProvider<TranslationHistoryNotifier, TranslationHistoryState>(
-  TranslationHistoryNotifier.new,
-);
+      TranslationHistoryNotifier.new,
+    );

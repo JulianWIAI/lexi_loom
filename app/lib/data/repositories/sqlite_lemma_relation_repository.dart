@@ -19,8 +19,8 @@ class SqliteLemmaRelationRepository implements LemmaRelationRepository {
   /// Checks for the lemma_relation table once at construction so repeated
   /// calls to [relationsFor] skip the sqlite_master probe.
   SqliteLemmaRelationRepository(Database packDb)
-      : _packDb = packDb,
-        _hasTable = _checkTable(packDb);
+    : _packDb = packDb,
+      _hasTable = _checkTable(packDb);
 
   final Database _packDb;
 
