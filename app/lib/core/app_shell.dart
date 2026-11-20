@@ -9,8 +9,11 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/compare/compare_tray_bar.dart';
+import '../features/compare/compare_tray_notifier.dart';
 import '../l10n/app_localizations.dart';
 import 'router.dart';
 
@@ -21,7 +24,11 @@ const double _kRailBreakpoint = 600.0;
 
 /// Shell widget that hosts the bottom [NavigationBar] or side [NavigationRail]
 /// and renders the active tab's content in [child].
-class AppShell extends StatelessWidget {
+///
+/// When the compare tray has at least one entry, a [CompareTrayBar] is shown
+/// above the [NavigationBar] (narrow layout) or below the content area (wide
+/// layout) so the user can open the compare screen at any time.
+class AppShell extends ConsumerWidget {
   /// Creates the navigation shell.
   ///
   /// [child] is supplied automatically by go_router's [ShellRoute] and
@@ -52,11 +59,15 @@ class AppShell extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final String location = GoRouterState.of(context).uri.toString();
     final int selectedIndex = _locationToIndex(location);
     final AppLocalizations l10n = AppLocalizations.of(context)!;
     final double width = MediaQuery.sizeOf(context).width;
+
+    // Show the tray bar only when there is at least one entry.
+    final bool hasTray =
+        ref.watch(compareTrayProvider).entries.isNotEmpty;
 
     // Build the shared list of navigation destinations once so both widgets
     // (bar and rail) use identical labels and icons.
@@ -79,25 +90,32 @@ class AppShell extends StatelessWidget {
     ];
 
     if (width < _kRailBreakpoint) {
-      // Narrow layout: bottom navigation bar.
+      // Narrow layout: bottom navigation bar; tray bar sits above it.
       return Scaffold(
         body: child,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: selectedIndex,
-          onDestinationSelected: (int i) => _navigate(context, i),
-          destinations: [
-            for (final _Destination d in destinations)
-              NavigationDestination(
-                icon: d.icon,
-                selectedIcon: d.selectedIcon,
-                label: d.label,
-              ),
+        bottomNavigationBar: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (hasTray) const CompareTrayBar(),
+            NavigationBar(
+              selectedIndex: selectedIndex,
+              onDestinationSelected: (int i) => _navigate(context, i),
+              destinations: [
+                for (final _Destination d in destinations)
+                  NavigationDestination(
+                    icon: d.icon,
+                    selectedIcon: d.selectedIcon,
+                    label: d.label,
+                  ),
+              ],
+            ),
           ],
         ),
       );
     }
 
-    // Wide layout: navigation rail on the leading side.
+    // Wide layout: navigation rail on the leading side; tray bar at the bottom
+    // of the content area.
     return Scaffold(
       body: Row(
         children: [
@@ -116,7 +134,14 @@ class AppShell extends StatelessWidget {
           ),
           const VerticalDivider(thickness: 1, width: 1),
           // The child expands to fill the remaining horizontal space.
-          Expanded(child: child),
+          Expanded(
+            child: Column(
+              children: [
+                Expanded(child: child),
+                if (hasTray) const CompareTrayBar(),
+              ],
+            ),
+          ),
         ],
       ),
     );

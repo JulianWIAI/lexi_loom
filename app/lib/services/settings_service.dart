@@ -117,6 +117,18 @@ class SettingsService {
   Future<void> setSpeechRate(double rate) =>
       _prefs.setDouble(kPrefSpeechRate, rate);
 
+  // ── Similarity highlight ─────────────────────────────────────────────────────
+
+  /// Returns whether the compare-mode similarity highlight is enabled.
+  ///
+  /// Defaults to true (highlight on by default per CLAUDE.md §10b).
+  bool getShowSimilarity() =>
+      _prefs.getBool(kPrefShowSimilarity) ?? true;
+
+  /// Persists [show] as the similarity-highlight toggle.
+  Future<void> setShowSimilarity(bool show) =>
+      _prefs.setBool(kPrefShowSimilarity, show);
+
   // ── Theme mode ───────────────────────────────────────────────────────────────
 
   /// Returns the saved theme mode string ('system', 'light', or 'dark').

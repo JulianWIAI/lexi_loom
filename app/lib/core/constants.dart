@@ -85,6 +85,28 @@ const double kFontScaleMax = 1.6;
 /// Default font scale factor (normal / 1× text size).
 const double kFontScaleDefault = 1.0;
 
+// ── Compare mode ─────────────────────────────────────────────────────────────
+
+/// Maximum number of words that can be held in the compare tray simultaneously.
+const int kCompareMaxWords = 4;
+
+/// SharedPreferences key for the "show similarity highlight" toggle (bool).
+const String kPrefShowSimilarity = 'show_similarity';
+
+/// Levenshtein-ratio threshold above which two words are considered similar.
+///
+/// Both words are normalized (lowercase, diacritics stripped, articles removed)
+/// before comparison. Set to 0.70 so the Familie/family/famille/familia cluster
+/// (ratio ≈ 0.714) scores "high". Negative example house/maison (ratio ≈ 0.17)
+/// stays at "none" with margin to spare.
+const double kSimilarityThresholdHigh = 0.70;
+
+/// Levenshtein-ratio threshold above which two words are "maybe similar".
+///
+/// Words between [kSimilarityThresholdMaybe] and [kSimilarityThresholdHigh]
+/// receive a lighter highlight.
+const double kSimilarityThresholdMaybe = 0.60;
+
 // ── Speech-rate bounds ────────────────────────────────────────────────────────
 
 /// Minimum TTS speech rate exposed in Settings (slow).

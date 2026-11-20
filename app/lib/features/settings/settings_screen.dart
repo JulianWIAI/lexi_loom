@@ -58,6 +58,8 @@ class SettingsScreen extends ConsumerWidget {
         ref.watch(themeModeProvider).asData?.value ?? ThemeMode.system;
     final double speechRate =
         ref.watch(speechRateProvider).asData?.value ?? kSpeechRateDefault;
+    final bool showSimilarity =
+        ref.watch(showSimilarityProvider).asData?.value ?? true;
 
     // Available languages come from the language table in base.db.
     final AsyncValue<PackManager> pmAsync = ref.watch(packManagerProvider);
@@ -180,6 +182,22 @@ class SettingsScreen extends ConsumerWidget {
             value: speechRate,
             onChanged: (double v) =>
                 ref.read(speechRateProvider.notifier).set(v),
+          ),
+
+          const Divider(),
+
+          // ── Compare ──────────────────────────────────────────────────────────
+          _SectionHeader(label: 'Compare'),
+
+          SwitchListTile(
+            title: const Text('Show similarity highlight'),
+            subtitle: const Text(
+              'Tints words that look similar to the reference '
+              '(spelling only — not necessarily related)',
+            ),
+            value: showSimilarity,
+            onChanged: (bool v) =>
+                ref.read(showSimilarityProvider.notifier).set(v),
           ),
 
           const SizedBox(height: 24),

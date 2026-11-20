@@ -215,3 +215,27 @@ class SpeechRateNotifier extends AsyncNotifier<double> {
 final speechRateProvider = AsyncNotifierProvider<SpeechRateNotifier, double>(
   SpeechRateNotifier.new,
 );
+
+// ── Similarity highlight ──────────────────────────────────────────────────────
+
+/// Notifier for the compare-mode "show similarity highlight" toggle.
+class ShowSimilarityNotifier extends AsyncNotifier<bool> {
+  @override
+  Future<bool> build() async {
+    final SettingsService svc = await ref.watch(settingsServiceProvider.future);
+    return svc.getShowSimilarity();
+  }
+
+  /// Persists [show] and rebuilds any watching widgets.
+  Future<void> set(bool show) async {
+    final SettingsService svc = await ref.read(settingsServiceProvider.future);
+    await svc.setShowSimilarity(show);
+    state = AsyncData(show);
+  }
+}
+
+/// Provider for the similarity-highlight toggle.
+final showSimilarityProvider =
+    AsyncNotifierProvider<ShowSimilarityNotifier, bool>(
+      ShowSimilarityNotifier.new,
+    );

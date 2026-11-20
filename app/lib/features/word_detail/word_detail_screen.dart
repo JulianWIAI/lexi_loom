@@ -12,6 +12,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/word_detail.dart';
+import '../compare/compare_entry.dart';
+import '../compare/compare_tray_notifier.dart';
 import 'pos_section_widget.dart';
 import 'speaker_button.dart';
 import 'word_detail_args.dart';
@@ -60,19 +62,55 @@ class WordDetailScreen extends ConsumerWidget {
 }
 
 /// Scaffold rendered once the [WordDetail] data has loaded successfully.
-class _WordDetailScaffold extends StatelessWidget {
+class _WordDetailScaffold extends ConsumerWidget {
   const _WordDetailScaffold({required this.args, required this.detail});
 
   final WordDetailArgs args;
   final WordDetail detail;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final CompareTrayState tray = ref.watch(compareTrayProvider);
+    final bool inTray = tray.contains(detail.text, detail.dictLang);
+
     return Scaffold(
       appBar: AppBar(
         title: Text(detail.text),
-        // Speaker button for the headword in its dictionary language.
         actions: [
+          // Compare button: adds this word to the compare tray.
+          // Icon changes to indicate whether the word is already in the tray.
+          Tooltip(
+            message: inTray
+                ? 'Remove from compare'
+                : tray.isFull
+                    ? 'Compare tray full (${tray.entries.length} words)'
+                    : 'Add to compare',
+            child: IconButton(
+              icon: Icon(
+                inTray ? Icons.compare_arrows : Icons.add_chart_outlined,
+              ),
+              onPressed: inTray
+                  ? () => ref
+                        .read(compareTrayProvider.notifier)
+                        .remove(
+                          CompareEntry(
+                            text: detail.text,
+                            dictLang: detail.dictLang,
+                          ),
+                        )
+                  : tray.isFull
+                      ? null
+                      : () => ref
+                            .read(compareTrayProvider.notifier)
+                            .add(
+                              CompareEntry(
+                                text: detail.text,
+                                dictLang: detail.dictLang,
+                              ),
+                            ),
+            ),
+          ),
+          // Speaker button for the headword in its dictionary language.
           SpeakerButton(
             text: detail.text,
             langCode: detail.dictLang,

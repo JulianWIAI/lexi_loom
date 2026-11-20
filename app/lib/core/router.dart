@@ -22,6 +22,7 @@ import '../features/browse/browse_screen.dart';
 import '../features/categories/categories_screen.dart';
 import '../features/categories/category_detail_args.dart';
 import '../features/categories/category_detail_screen.dart';
+import '../features/compare/compare_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/splash/splash_screen.dart';
 import '../features/word_detail/word_detail_args.dart';
@@ -48,6 +49,9 @@ const String kRouteWordDetail = 'word-detail';
 
 /// Route name for the category detail screen (headword list for one category).
 const String kRouteCategoryDetail = 'category-detail';
+
+/// Route name for the compare screen (side-by-side word grid).
+const String kRouteCompare = 'compare';
 
 // ── Router instance ────────────────────────────────────────────────────────────
 
@@ -85,6 +89,15 @@ final GoRouter appRouter = GoRouter(
         final CategoryDetailArgs args = state.extra! as CategoryDetailArgs;
         return CategoryDetailScreen(args: args);
       },
+    ),
+
+    // Compare screen is outside the shell — it has its own AppBar and no
+    // bottom navigation bar, matching word detail and category detail.
+    GoRoute(
+      path: '/compare',
+      name: kRouteCompare,
+      builder: (BuildContext context, GoRouterState state) =>
+          const CompareScreen(),
     ),
 
     // Shell route: owns the NavigationBar / NavigationRail and renders its
