@@ -148,3 +148,68 @@ const String kPrefTranslateSlowTts = 'translate_slow_tts';
 
 /// TTS rate used when the slow-speed toggle is active on the Translate screen.
 const double kTranslateSlowTtsRate = 0.5;
+
+// ── Practice / SRS ────────────────────────────────────────────────────────────
+
+/// Leitner-box review intervals in days.  Index 0 = box 1, index 4 = box 5.
+const List<int> kSrsIntervalDays = [1, 2, 4, 7, 14];
+
+/// Consecutive-correct-answer count required to master an entry.
+const int kSrsMasteredStreak = 5;
+
+/// SharedPreferences key for the daily-session cap (int).
+const String kPrefPracticeCap = 'practice_cap';
+
+/// Default maximum number of cards per daily session.
+const int kPracticeCapDefault = 20;
+
+/// Available cap options shown in Settings.
+const List<int> kPracticeCapOptions = [10, 20, 30, 50];
+
+/// SharedPreferences key for the practice mode string.
+const String kPrefPracticeMode = 'practice_mode';
+
+/// Flashcard flip mode (front = word, back = gloss + speaker).
+const String kPracticeModeFlashcard = 'flashcard';
+
+/// Multiple-choice mode (4 options from the user's own vocabulary).
+const String kPracticeModeChoice = 'choice';
+
+/// Typing mode (show gloss, type the word).
+const String kPracticeModeTyping = 'typing';
+
+/// Default practice mode.
+const String kPracticeModeDefault = kPracticeModeFlashcard;
+
+/// SharedPreferences key for the practice direction string.
+const String kPrefPracticeDirection = 'practice_direction';
+
+/// Show foreign word first, ask for English meaning (default).
+const String kPracticeDirectionForeignFirst = 'foreign_first';
+
+/// Show English meaning first, ask for the foreign word.
+const String kPracticeDirectionEnFirst = 'en_first';
+
+/// Default practice direction.
+const String kPracticeDirectionDefault = kPracticeDirectionForeignFirst;
+
+/// SharedPreferences key for the daily-reminder enabled flag (bool).
+const String kPrefReminderEnabled = 'reminder_enabled';
+
+/// SharedPreferences key for the reminder hour (int, 0–23).
+const String kPrefReminderHour = 'reminder_hour';
+
+/// SharedPreferences key for the reminder minute (int, 0–59).
+const String kPrefReminderMinute = 'reminder_minute';
+
+/// Default reminder hour (20:00).
+const int kPracticeReminderHourDefault = 20;
+
+/// Default reminder minute.
+const int kPracticeReminderMinuteDefault = 0;
+
+/// Local-notification ID reserved for the daily practice reminder.
+const int kPracticeNotificationId = 1001;
+
+/// SharedPreferences key for debug clock offset in days (int, debug only).
+const String kPrefDebugClockOffsetDays = 'debug_clock_offset_days';
