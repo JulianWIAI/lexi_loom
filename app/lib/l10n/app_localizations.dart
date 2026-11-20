@@ -535,6 +535,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Kana + kanji (full)'**
   String get settingsJpKanaKanji;
+
+  /// Nav label for the Favorites tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get navFavorites;
+
+  /// Nav label for the History tab (recently viewed).
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get navHistory;
+
+  /// Placeholder shown on the Favorites screen when the list is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'No starred words yet.\nTap the star on any word to save it here.'**
+  String get favoritesEmpty;
+
+  /// Placeholder shown on the History screen when the list is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'No recently viewed words yet.'**
+  String get historyEmpty;
+
+  /// Settings action that deletes all recently-viewed words.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear history'**
+  String get settingsClearHistory;
+
+  /// Confirmation dialog title for clearing history.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all history?'**
+  String get settingsClearHistoryConfirm;
+
+  /// Confirmation dialog body for clearing history.
+  ///
+  /// In en, this message translates to:
+  /// **'This will permanently delete all recently viewed words.'**
+  String get settingsClearHistoryConfirmBody;
+
+  /// Generic cancel label for confirmation dialogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get dialogCancel;
+
+  /// Generic clear/confirm label for destructive dialogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get dialogClear;
 }
 
 class _AppLocalizationsDelegate

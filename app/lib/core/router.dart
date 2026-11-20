@@ -24,12 +24,14 @@ import '../features/categories/categories_screen.dart';
 import '../features/categories/category_detail_args.dart';
 import '../features/categories/category_detail_screen.dart';
 import '../features/compare/compare_screen.dart';
+import '../features/favorites/favorites_screen.dart';
+import '../features/favorites/history_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/settings/speech_models_screen.dart';
 import '../features/splash/splash_screen.dart';
 import '../features/translate/translate_screen.dart';
 import '../features/word_detail/word_detail_args.dart';
 import '../features/word_detail/word_detail_screen.dart';
-import '../features/settings/speech_models_screen.dart';
 import '../spike/speech_spike_screen.dart';
 import '../spike/translation_spike_screen.dart';
 import 'app_shell.dart';
@@ -69,6 +71,12 @@ const String kRouteSpeechSpike = 'speech-spike';
 
 /// Route name for the speech models settings screen.
 const String kRouteSpeechModels = 'speech-models';
+
+/// Route name for the favorites screen (starred words).
+const String kRouteFavorites = 'favorites';
+
+/// Route name for the history screen (recently viewed words).
+const String kRouteHistory = 'history';
 
 // ── Router instance ────────────────────────────────────────────────────────────
 
@@ -167,6 +175,18 @@ final GoRouter appRouter = GoRouter(
           name: kRouteTranslate,
           builder: (BuildContext context, GoRouterState state) =>
               const TranslateScreen(),
+        ),
+        GoRoute(
+          path: '/favorites',
+          name: kRouteFavorites,
+          builder: (BuildContext context, GoRouterState state) =>
+              const FavoritesScreen(),
+        ),
+        GoRoute(
+          path: '/history',
+          name: kRouteHistory,
+          builder: (BuildContext context, GoRouterState state) =>
+              const HistoryScreen(),
         ),
         GoRoute(
           path: '/settings',

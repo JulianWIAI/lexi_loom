@@ -12,6 +12,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/word_detail.dart';
+import '../../data/repositories/favorites_repository.dart';
+import '../../data/user_database_provider.dart';
 import '../compare/compare_entry.dart';
 import '../compare/compare_tray_notifier.dart';
 import 'pos_section_widget.dart';
@@ -62,20 +64,45 @@ class WordDetailScreen extends ConsumerWidget {
 }
 
 /// Scaffold rendered once the [WordDetail] data has loaded successfully.
-class _WordDetailScaffold extends ConsumerWidget {
+///
+/// Records the headword in the history table on first build (via
+/// [addPostFrameCallback] so the DB write does not block the frame).
+class _WordDetailScaffold extends ConsumerStatefulWidget {
   const _WordDetailScaffold({required this.args, required this.detail});
 
   final WordDetailArgs args;
   final WordDetail detail;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_WordDetailScaffold> createState() =>
+      _WordDetailScaffoldState();
+}
+
+class _WordDetailScaffoldState extends ConsumerState<_WordDetailScaffold> {
+  @override
+  void initState() {
+    super.initState();
+    // Record this visit once the first frame has rendered, so the DB write
+    // does not delay the UI.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(historyRepositoryProvider).record(
+        widget.detail.text,
+        widget.detail.dictLang,
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final CompareTrayState tray = ref.watch(compareTrayProvider);
-    final bool inTray = tray.contains(detail.text, detail.dictLang);
+    final bool inTray =
+        tray.contains(widget.detail.text, widget.detail.dictLang);
+    final FavoritesRepository favRepo =
+        ref.watch(favoritesRepositoryProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(detail.text),
+        title: Text(widget.detail.text),
         actions: [
           // Compare button: adds this word to the compare tray.
           // Icon changes to indicate whether the word is already in the tray.
@@ -94,8 +121,8 @@ class _WordDetailScaffold extends ConsumerWidget {
                         .read(compareTrayProvider.notifier)
                         .remove(
                           CompareEntry(
-                            text: detail.text,
-                            dictLang: detail.dictLang,
+                            text: widget.detail.text,
+                            dictLang: widget.detail.dictLang,
                           ),
                         )
                   : tray.isFull
@@ -104,28 +131,46 @@ class _WordDetailScaffold extends ConsumerWidget {
                             .read(compareTrayProvider.notifier)
                             .add(
                               CompareEntry(
-                                text: detail.text,
-                                dictLang: detail.dictLang,
+                                text: widget.detail.text,
+                                dictLang: widget.detail.dictLang,
                               ),
                             ),
             ),
           ),
+          // Star button: toggles the word in the favorites list.
+          StreamBuilder<bool>(
+            stream: favRepo.watchIsFavorite(
+              widget.detail.text,
+              widget.detail.dictLang,
+            ),
+            builder: (BuildContext context, AsyncSnapshot<bool> snap) {
+              final bool isFav = snap.data ?? false;
+              return IconButton(
+                tooltip: isFav ? 'Remove from favorites' : 'Add to favorites',
+                icon: Icon(isFav ? Icons.star : Icons.star_outline),
+                onPressed: () => favRepo.toggle(
+                  widget.detail.text,
+                  widget.detail.dictLang,
+                ),
+              );
+            },
+          ),
           // Speaker button for the headword in its dictionary language.
           SpeakerButton(
-            text: detail.text,
-            langCode: detail.dictLang,
+            text: widget.detail.text,
+            langCode: widget.detail.dictLang,
             semanticsLabel: 'Speak headword',
           ),
         ],
       ),
-      body: detail.posSections.isEmpty
+      body: widget.detail.posSections.isEmpty
           ? Center(
               child: Text(
-                'No entry found for "${detail.text}"',
+                'No entry found for "${widget.detail.text}"',
                 style: Theme.of(context).textTheme.bodyLarge,
               ),
             )
-          : _WordDetailBody(detail: detail),
+          : _WordDetailBody(detail: widget.detail),
     );
   }
 }

@@ -31,6 +31,7 @@ import 'package:lexi_loom/features/word_detail/word_detail_screen.dart';
 import 'package:lexi_loom/l10n/app_localizations.dart';
 
 import 'fixtures/db_builder.dart';
+import 'fixtures/fake_user_repositories.dart';
 import 'fixtures/stub_pack_manager.dart';
 
 // ── Helper ────────────────────────────────────────────────────────────────────
@@ -154,6 +155,7 @@ void main() {
         ProviderScope(
           overrides: [
             packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
+            ...fakeUserRepoOverrides(),
           ],
           child: _at16x(WordDetailScreen(args: args)),
         ),
@@ -181,6 +183,7 @@ void main() {
         ProviderScope(
           overrides: [
             packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
+            ...fakeUserRepoOverrides(),
           ],
           child: _at16x(WordDetailScreen(args: args)),
         ),
@@ -199,6 +202,7 @@ void main() {
         ProviderScope(
           overrides: [
             packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
+            ...fakeUserRepoOverrides(),
           ],
           child: _at16x(WordDetailScreen(args: args)),
         ),
@@ -269,6 +273,7 @@ void main() {
         ProviderScope(
           overrides: [
             packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
+            ...fakeUserRepoOverrides(),
           ],
           child: _at16x(WordDetailScreen(args: args)),
         ),
@@ -302,6 +307,7 @@ void main() {
         ProviderScope(
           overrides: [
             packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
+            ...fakeUserRepoOverrides(),
           ],
           child: _at16x(WordDetailScreen(args: args)),
         ),

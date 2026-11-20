@@ -28,6 +28,7 @@ import '../../core/router.dart';
 import '../../data/pack_manager.dart';
 import '../../data/pack_manager_provider.dart';
 import '../../data/settings_providers.dart';
+import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
 
 /// Language codes for which an ARB file exists.
@@ -230,6 +231,40 @@ class SettingsScreen extends ConsumerWidget {
             value: showSimilarity,
             onChanged: (bool v) =>
                 ref.read(showSimilarityProvider.notifier).set(v),
+          ),
+
+          const Divider(),
+
+          // ── History ──────────────────────────────────────────────────────────
+          _SectionHeader(label: l10n.settingsClearHistory),
+
+          ListTile(
+            leading: const Icon(Icons.delete_outline),
+            title: Text(l10n.settingsClearHistory),
+            onTap: () async {
+              final bool confirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (BuildContext ctx) => AlertDialog(
+                      title: Text(l10n.settingsClearHistoryConfirm),
+                      content: Text(l10n.settingsClearHistoryConfirmBody),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(ctx).pop(false),
+                          child: Text(l10n.dialogCancel),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.of(ctx).pop(true),
+                          child: Text(l10n.dialogClear),
+                        ),
+                      ],
+                    ),
+                  ) ??
+                  false;
+              if (confirmed) {
+                // ignore: use_build_context_synchronously — context checked via mounted below
+                await ref.read(historyRepositoryProvider).clearAll();
+              }
+            },
           ),
 
           // ── Developer ────────────────────────────────────────────────────

@@ -352,5 +352,32 @@
   "settingsJpKanaKanji": "Kana + kanji (full)",
   "@settingsJpKanaKanji": {
     "description": "Japanese display option: show kanji text with kana reading below."
-  }
+  },
+
+  "navFavorites": "Favorites",
+  "@navFavorites": {"description": "Nav label for the Favorites tab."},
+
+  "navHistory": "History",
+  "@navHistory": {"description": "Nav label for the History tab (recently viewed)."},
+
+  "favoritesEmpty": "No starred words yet.\nTap the star on any word to save it here.",
+  "@favoritesEmpty": {"description": "Placeholder shown on the Favorites screen when the list is empty."},
+
+  "historyEmpty": "No recently viewed words yet.",
+  "@historyEmpty": {"description": "Placeholder shown on the History screen when the list is empty."},
+
+  "settingsClearHistory": "Clear history",
+  "@settingsClearHistory": {"description": "Settings action that deletes all recently-viewed words."},
+
+  "settingsClearHistoryConfirm": "Clear all history?",
+  "@settingsClearHistoryConfirm": {"description": "Confirmation dialog title for clearing history."},
+
+  "settingsClearHistoryConfirmBody": "This will permanently delete all recently viewed words.",
+  "@settingsClearHistoryConfirmBody": {"description": "Confirmation dialog body for clearing history."},
+
+  "dialogCancel": "Cancel",
+  "@dialogCancel": {"description": "Generic cancel label for confirmation dialogs."},
+
+  "dialogClear": "Clear",
+  "@dialogClear": {"description": "Generic clear/confirm label for destructive dialogs."}
 }

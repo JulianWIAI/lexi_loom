@@ -246,4 +246,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsJpKanaKanji => 'Kana + kanji (full)';
+
+  @override
+  String get navFavorites => 'Favorites';
+
+  @override
+  String get navHistory => 'History';
+
+  @override
+  String get favoritesEmpty =>
+      'No starred words yet.\nTap the star on any word to save it here.';
+
+  @override
+  String get historyEmpty => 'No recently viewed words yet.';
+
+  @override
+  String get settingsClearHistory => 'Clear history';
+
+  @override
+  String get settingsClearHistoryConfirm => 'Clear all history?';
+
+  @override
+  String get settingsClearHistoryConfirmBody =>
+      'This will permanently delete all recently viewed words.';
+
+  @override
+  String get dialogCancel => 'Cancel';
+
+  @override
+  String get dialogClear => 'Clear';
 }
