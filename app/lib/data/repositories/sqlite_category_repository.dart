@@ -13,6 +13,7 @@
 /// [categoryRepositoryProvider].
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../models/category_info.dart';
@@ -66,6 +67,8 @@ class SqliteCategoryRepository implements CategoryRepository {
     required int categoryId,
     required bool coreOnly,
   }) async {
+    final Stopwatch? sw = kDebugMode ? (Stopwatch()..start()) : null;
+
     // Step 1: collect concept IDs for this category from base.db.
     final ResultSet conceptRows = _baseDb.select(
       'SELECT concept_id FROM concept_category WHERE category_id = ?',
@@ -100,7 +103,7 @@ class SqliteCategoryRepository implements CategoryRepository {
     ''';
 
     final ResultSet lemmaRows = _packDb.select(sql, conceptIds);
-    return lemmaRows.map((row) {
+    final List<Headword> result = lemmaRows.map((row) {
       final String posRaw = row['pos_list'] as String? ?? '';
       final List<String> posList =
           posRaw.isEmpty ? const [] : posRaw.split(',').toSet().toList()
@@ -112,5 +115,13 @@ class SqliteCategoryRepository implements CategoryRepository {
         posList: posList,
       );
     }).toList();
+
+    if (kDebugMode) {
+      debugPrint(
+        '[LexiLoom] listHeadwordsForCategory(id=$categoryId, coreOnly=$coreOnly): '
+        '${sw!.elapsedMilliseconds} ms  (${result.length} headwords)',
+      );
+    }
+    return result;
   }
 }

@@ -8,6 +8,7 @@
 /// [wordDetailRepositoryProvider], never touched directly by UI code.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../models/concept_info.dart';
@@ -46,6 +47,9 @@ class SqliteWordDetailRepository implements WordDetailRepository {
     required String langCode,
     required List<String> targetLangCodes,
   }) async {
+    // Time the full fetch in debug mode so we can spot UI-thread SQLite cost.
+    final Stopwatch? sw = kDebugMode ? (Stopwatch()..start()) : null;
+
     // ── Step 1: get the dict pack ──────────────────────────────────────────
     final Database? dictDb = _packManager.packFor(langCode);
     if (dictDb == null) {
@@ -237,6 +241,13 @@ class SqliteWordDetailRepository implements WordDetailRepository {
       );
     }
 
+    if (kDebugMode) {
+      debugPrint(
+        '[LexiLoom] fetchWordDetail "$text" ($langCode): '
+        '${sw!.elapsedMilliseconds} ms  '
+        '(${sections.length} pos sections)',
+      );
+    }
     return WordDetail(text: text, dictLang: langCode, posSections: sections);
   }
 

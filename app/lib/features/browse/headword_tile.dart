@@ -62,7 +62,13 @@ class HeadwordTile extends StatelessWidget {
         // ListTile guarantees a minimum 48 dp touch target.
         title: Text(headword.text, style: textTheme.bodyLarge),
         subtitle: subtitle,
-        onTap: onTap,
+        onTap: () {
+          // Ignore taps that arrive while a route is being pushed above this
+          // one. ModalRoute.isCurrent becomes false as soon as the navigator
+          // adds a new route, preventing double-navigation on rapid taps.
+          if (ModalRoute.of(context)?.isCurrent == false) return;
+          onTap();
+        },
         dense: false,
       ),
     );
