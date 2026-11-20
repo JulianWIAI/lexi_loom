@@ -20,6 +20,7 @@ import '../../l10n/app_localizations.dart';
 import '../compare/compare_entry.dart';
 import '../compare/compare_tray_notifier.dart';
 import 'pos_section_widget.dart';
+import 'related_words_section.dart';
 import 'speaker_button.dart';
 import 'word_detail_args.dart';
 import 'word_detail_providers.dart';
@@ -187,6 +188,10 @@ class _WordDetailBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool multiSection = detail.posSections.length > 1;
+    final WordDetailArgs args = WordDetailArgs(
+      text: detail.text,
+      dictLang: detail.dictLang,
+    );
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -204,6 +209,8 @@ class _WordDetailBody extends StatelessWidget {
             ),
             if (i < detail.posSections.length - 1) const Divider(),
           ],
+          // Related words section — hidden automatically when the list is empty.
+          RelatedWordsSection(args: args),
         ],
       ),
     );
