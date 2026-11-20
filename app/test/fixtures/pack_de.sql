@@ -57,6 +57,29 @@ CREATE VIRTUAL TABLE lemma_fts USING fts5(
   content='lemma', content_rowid='id', prefix='2 3 4'
 );
 
+-- Optional table: inflected surface forms → headword lemmas (schema v2+).
+-- Absent in v1 packs; SqliteLemmaRepository checks sqlite_master before querying.
+CREATE TABLE form_index(
+  form      TEXT    NOT NULL,
+  lemma_id  INTEGER NOT NULL,
+  pos       TEXT,
+  features  TEXT,
+  PRIMARY KEY(form, lemma_id)
+);
+CREATE INDEX idx_form_index_form ON form_index(form);
+
+-- Optional v3 table: synonym / antonym links between lemmas.
+-- Absent in v1/v2 packs; SqliteLemmaRelationRepository checks sqlite_master.
+CREATE TABLE lemma_relation(
+  lemma_id         INTEGER NOT NULL,
+  relation         TEXT    NOT NULL,  -- 'syn' | 'ant'
+  related_text     TEXT    NOT NULL,
+  related_lemma_id INTEGER,
+  sense_hint       TEXT,
+  PRIMARY KEY(lemma_id, related_lemma_id, relation)
+);
+CREATE INDEX idx_lemma_relation_lemma ON lemma_relation(lemma_id);
+
 CREATE INDEX idx_lemma_sort      ON lemma(is_core, text_sort);
 CREATE INDEX idx_lemma_text      ON lemma(text);
 CREATE INDEX idx_lemma_concept_c ON lemma_concept(concept_id);
@@ -65,8 +88,9 @@ CREATE INDEX idx_example_lemma   ON example(lemma_id);
 -- ── Meta ─────────────────────────────────────────────────────────────────────
 
 INSERT INTO meta VALUES('lang',           'de');
-INSERT INTO meta VALUES('schema_version', '2');
+INSERT INTO meta VALUES('schema_version', '3');
 INSERT INTO meta VALUES('build_date',     '2026-11-18');
+INSERT INTO meta VALUES('build_id',       'fixture-2026-11-20');
 INSERT INTO meta VALUES('mode',           'full');
 INSERT INTO meta VALUES('sources',        'fixture');
 
@@ -169,6 +193,9 @@ INSERT INTO lemma VALUES(149, 'über',       'ueber',     'uber',      NULL,NULL
 -- Ä range
 INSERT INTO lemma VALUES(150, 'Ärger',      'aerger',    'arger',     NULL,NULL,'ˈɛʁɡɐ',   'noun','m','der',  380, 1);
 
+-- S range extra: "sein" (to be) — for form_index ist/sind test
+INSERT INTO lemma VALUES(151, 'sein',       'sein',      'sein',      NULL,NULL,'zaɪ̯n',   'verb',NULL,NULL,  1,   1);
+
 -- ── Lemma–concept links ───────────────────────────────────────────────────────
 
 INSERT INTO lemma_concept VALUES(101, 19, 1);  -- Auge  → eye.noun
@@ -207,6 +234,7 @@ INSERT INTO lemma_concept VALUES(142, 5,  1);  -- Wasser → water.noun
 INSERT INTO lemma_concept VALUES(143, 22, 1);  -- wissen → know.verb
 INSERT INTO lemma_concept VALUES(145, 32, 1);  -- Weg   → road.noun (secondary)
 INSERT INTO lemma_concept VALUES(146, 13, 1);  -- Zeit  → time.noun
+INSERT INTO lemma_concept VALUES(151, 53, 1);  -- sein  → be.verb (concept 53 shared with EN "be")
 -- Concept 50 (quaint.adj) intentionally NOT linked here → no de translation
 
 -- ── Examples ─────────────────────────────────────────────────────────────────
@@ -233,3 +261,10 @@ INSERT INTO example_translation VALUES(202, 'es', 'La casa está al final de la 
 
 INSERT INTO lemma_fts(rowid, text, text_unaccented, reading, romaji)
   SELECT id, text, text_unaccented, reading, romaji FROM lemma;
+
+-- ── Form index ────────────────────────────────────────────────────────────────
+-- Common irregular German forms:
+--   "ist"  → lemma 151 (sein, verb, 3rd person singular present)
+--   "sind" → lemma 151 (sein, verb, 3rd person plural present)
+INSERT INTO form_index VALUES('ist',  151, 'verb', '3rd person singular present');
+INSERT INTO form_index VALUES('sind', 151, 'verb', '3rd person plural present');

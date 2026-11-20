@@ -54,6 +54,27 @@ CREATE VIRTUAL TABLE lemma_fts USING fts5(
   content='lemma', content_rowid='id', prefix='2 3 4'
 );
 
+-- Optional table: inflected surface forms → headword lemmas (schema v2+).
+CREATE TABLE form_index(
+  form      TEXT    NOT NULL,
+  lemma_id  INTEGER NOT NULL,
+  pos       TEXT,
+  features  TEXT,
+  PRIMARY KEY(form, lemma_id)
+);
+CREATE INDEX idx_form_index_form ON form_index(form);
+
+-- Optional v3 table: synonym / antonym links between lemmas.
+CREATE TABLE lemma_relation(
+  lemma_id         INTEGER NOT NULL,
+  relation         TEXT    NOT NULL,  -- 'syn' | 'ant'
+  related_text     TEXT    NOT NULL,
+  related_lemma_id INTEGER,
+  sense_hint       TEXT,
+  PRIMARY KEY(lemma_id, related_lemma_id, relation)
+);
+CREATE INDEX idx_lemma_relation_lemma ON lemma_relation(lemma_id);
+
 CREATE INDEX idx_lemma_sort      ON lemma(is_core, text_sort);
 CREATE INDEX idx_lemma_text      ON lemma(text);
 CREATE INDEX idx_lemma_concept_c ON lemma_concept(concept_id);
@@ -62,8 +83,9 @@ CREATE INDEX idx_example_lemma   ON example(lemma_id);
 -- ── Meta ─────────────────────────────────────────────────────────────────────
 
 INSERT INTO meta VALUES('lang',           'es');
-INSERT INTO meta VALUES('schema_version', '2');
+INSERT INTO meta VALUES('schema_version', '3');
 INSERT INTO meta VALUES('build_date',     '2026-11-18');
+INSERT INTO meta VALUES('build_id',       'fixture-2026-11-20');
 INSERT INTO meta VALUES('mode',           'full');
 INSERT INTO meta VALUES('sources',        'fixture');
 
@@ -154,6 +176,9 @@ INSERT INTO lemma VALUES(241, 'yo',         'yo',        'yo',        NULL,NULL,
 -- Z range
 INSERT INTO lemma VALUES(242, 'zapato',     'zapato',    'zapato',    NULL,NULL,'θaˈpato', 'noun','m','el',   430, 1);
 
+-- E range extra: "estar" (to be, state/location) — for form_index está test
+INSERT INTO lemma VALUES(243, 'estar',      'estar',     'estar',     NULL,NULL,'esˈtaɾ',  'verb',NULL,NULL,  4,   1);
+
 -- ── Lemma–concept links ───────────────────────────────────────────────────────
 
 INSERT INTO lemma_concept VALUES(201, 5,  1);  -- agua → water.noun
@@ -189,6 +214,7 @@ INSERT INTO lemma_concept VALUES(236, 16, 1);  -- trabajo → work.noun
 INSERT INTO lemma_concept VALUES(237, 39, 1);  -- ventana → window.noun
 INSERT INTO lemma_concept VALUES(238, 24, 1);  -- ver → see.verb
 INSERT INTO lemma_concept VALUES(239, 25, 1);  -- venir → come.verb
+INSERT INTO lemma_concept VALUES(243, 57, 1);  -- estar → estar.verb
 -- Concept 50 (quaint.adj) intentionally NOT linked here
 
 -- ── Examples ─────────────────────────────────────────────────────────────────
@@ -211,3 +237,8 @@ INSERT INTO example_translation VALUES(302, 'en', 'My house is near the school.'
 
 INSERT INTO lemma_fts(rowid, text, text_unaccented, reading, romaji)
   SELECT id, text, text_unaccented, reading, romaji FROM lemma;
+
+-- ── Form index ────────────────────────────────────────────────────────────────
+-- Common irregular Spanish forms:
+--   "está" → lemma 243 (estar, verb, 3rd person singular present)
+INSERT INTO form_index VALUES('está', 243, 'verb', '3rd person singular present');

@@ -52,6 +52,7 @@ CREATE INDEX idx_concept_category_cat ON concept_category(category_id);
 
 INSERT INTO meta VALUES('schema_version', '2');
 INSERT INTO meta VALUES('build_date',     '2026-11-18');
+INSERT INTO meta VALUES('build_id',       'fixture-2026-11-20');
 
 -- ── Languages ────────────────────────────────────────────────────────────────
 
@@ -152,6 +153,13 @@ INSERT INTO concept VALUES(50, 'quaint.adj',         'attractively unusual',    
 -- edge case: word with many senses (5 concepts for "light")
 INSERT INTO concept VALUES(51, 'light.verb',         'to ignite or illuminate',     'verb');
 INSERT INTO concept VALUES(52, 'light.noun.weight',  'not heavy (noun use)',        'noun');
+
+-- v3 fixture additions: concepts for new lemmas across packs
+INSERT INTO concept VALUES(53, 'be.verb',            'to exist',                    'verb');
+INSERT INTO concept VALUES(54, 'etre.verb',           'to be (French)',              'verb');
+INSERT INTO concept VALUES(55, 'kunnen.verb',         'to be able to (Dutch)',       'verb');
+INSERT INTO concept VALUES(56, 'kan.noun.nl',         'a can or jug (Dutch)',        'noun');
+INSERT INTO concept VALUES(57, 'estar.verb',          'to be (state/location, Spanish)', 'verb');
 
 -- ── Category assignments ──────────────────────────────────────────────────────
 

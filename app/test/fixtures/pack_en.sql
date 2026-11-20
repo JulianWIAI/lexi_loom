@@ -66,6 +66,18 @@ CREATE TABLE form_index(
 );
 CREATE INDEX idx_form_index_form ON form_index(form);
 
+-- Optional v3 table: synonym / antonym links between lemmas.
+-- Absent in v1/v2 packs; SqliteLemmaRelationRepository checks sqlite_master.
+CREATE TABLE lemma_relation(
+  lemma_id         INTEGER NOT NULL,
+  relation         TEXT    NOT NULL,  -- 'syn' | 'ant'
+  related_text     TEXT    NOT NULL,
+  related_lemma_id INTEGER,
+  sense_hint       TEXT,
+  PRIMARY KEY(lemma_id, related_lemma_id, relation)
+);
+CREATE INDEX idx_lemma_relation_lemma ON lemma_relation(lemma_id);
+
 CREATE INDEX idx_lemma_sort      ON lemma(is_core, text_sort);
 CREATE INDEX idx_lemma_text      ON lemma(text);
 CREATE INDEX idx_lemma_concept_c ON lemma_concept(concept_id);
@@ -74,8 +86,9 @@ CREATE INDEX idx_example_lemma   ON example(lemma_id);
 -- ── Meta ─────────────────────────────────────────────────────────────────────
 
 INSERT INTO meta VALUES('lang',           'en');
-INSERT INTO meta VALUES('schema_version', '2');
+INSERT INTO meta VALUES('schema_version', '3');
 INSERT INTO meta VALUES('build_date',     '2026-11-18');
+INSERT INTO meta VALUES('build_id',       'fixture-2026-11-20');
 INSERT INTO meta VALUES('mode',           'full');
 INSERT INTO meta VALUES('sources',        'fixture');
 
@@ -169,6 +182,9 @@ INSERT INTO lemma VALUES(49, 'work',     'work',     'work',     NULL,NULL,'wɜ�
 -- Y range
 INSERT INTO lemma VALUES(50, 'year',     'year',     'year',     NULL,NULL,'jɪə',        'noun',NULL,NULL, 70,  1);
 
+-- B range extra: "be" verb (for form_index "were" test)
+INSERT INTO lemma VALUES(51, 'be', 'be', 'be', NULL,NULL,'biː', 'verb',NULL,NULL, 3, 1);
+
 -- ── Lemma–concept links ───────────────────────────────────────────────────────
 
 INSERT INTO lemma_concept VALUES(1,  1,  1);  -- animal → concept 1 (animal; concept reused as animal.noun in a moment)
@@ -236,6 +252,7 @@ INSERT INTO lemma_concept VALUES(47, 39, 1);  -- window → window.noun
 INSERT INTO lemma_concept VALUES(48, 16, 1);  -- work (noun) → work.noun
 INSERT INTO lemma_concept VALUES(49, 17, 1);  -- work (verb) → work.verb
 INSERT INTO lemma_concept VALUES(50, 46, 1);  -- year → year.noun
+INSERT INTO lemma_concept VALUES(51, 53, 1);  -- be → be.verb
 
 -- ── Examples ─────────────────────────────────────────────────────────────────
 -- Edge case A: example WITH a translation (bank, finance sense)
@@ -272,10 +289,17 @@ INSERT INTO lemma_fts(rowid, text, text_unaccented, reading, romaji)
   SELECT id, text, text_unaccented, reading, romaji FROM lemma;
 
 -- ── Form index ────────────────────────────────────────────────────────────────
--- Three common irregular English forms covering the searchForms test cases:
+-- Irregular English forms covering the searchForms test cases:
 --   "ran"   → lemma 38 (run, verb, past tense)
 --   "went"  → lemma 22 (go,  verb, past tense)
 --   "banks" → lemma 3  (bank, noun, plural)
+--   "were"  → lemma 51 (be,  verb, past tense plural)
 INSERT INTO form_index VALUES('ran',   38, 'verb', 'past tense');
 INSERT INTO form_index VALUES('went',  22, 'verb', 'past tense');
 INSERT INTO form_index VALUES('banks',  3, 'noun', 'plural');
+INSERT INTO form_index VALUES('were',  51, 'verb', 'past tense plural');
+
+-- ── Lemma relations (synonyms/antonyms) ───────────────────────────────────────
+INSERT INTO lemma_relation VALUES(38, 'syn', 'sprint', NULL, NULL);     -- run → sprint
+INSERT INTO lemma_relation VALUES(38, 'ant', 'walk',   NULL, NULL);     -- run → walk (ant)
+INSERT INTO lemma_relation VALUES(44, 'syn', 'consider', NULL, NULL);   -- think → consider

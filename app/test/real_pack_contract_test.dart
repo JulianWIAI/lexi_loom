@@ -278,4 +278,64 @@ void main() {
       });
     });
   }
+
+  // ── v3-specific contracts ─────────────────────────────────────────────────────
+
+  group('v3 packs: form_index, lemma_relation, build_id', () {
+    for (final String lang in ['en', 'de', 'es']) {
+      final String filename = 'pack_$lang.db';
+      group(filename, () {
+        late Database db;
+        setUp(() => db = openDb(filename));
+        tearDown(() => db.close());
+
+        test('meta has build_id', () {
+          final metaMap = {
+            for (final r in db.select('SELECT key, value FROM meta'))
+              r['key'] as String: r['value'] as String,
+          };
+          final int version = int.parse(metaMap['schema_version']!);
+          if (version >= 3) {
+            expect(
+              metaMap.containsKey('build_id'),
+              isTrue,
+              reason: 'v3 pack must have meta.build_id',
+            );
+          }
+        });
+
+        test('form_index table present and queryable', () {
+          final hasFi = db.select(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='form_index'",
+          );
+          expect(hasFi, isNotEmpty, reason: '$filename must have form_index');
+          expect(
+            columns(db, 'form_index'),
+            containsAll(['form', 'lemma_id', 'pos', 'features']),
+          );
+        });
+
+        test('lemma_relation table present', () {
+          final hasLr = db.select(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='lemma_relation'",
+          );
+          expect(
+            hasLr,
+            isNotEmpty,
+            reason: '$filename must have lemma_relation',
+          );
+          expect(
+            columns(db, 'lemma_relation'),
+            containsAll([
+              'lemma_id',
+              'relation',
+              'related_text',
+              'related_lemma_id',
+              'sense_hint',
+            ]),
+          );
+        });
+      });
+    }
+  });
 }
