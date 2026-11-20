@@ -1,17 +1,28 @@
-// SPIKE: throwaway development screen — delete after Phase 4A decision
+// SPIKE: throwaway development screen — delete after Phase 4A decision.
 //
-// Enhanced speech spike screen. Shows:
-//   1. Platform STT diagnostics (initialize result, available locales, offline)
-//   2. Vosk STT section with adb sideload commands and model discovery
-//   3. Per-phrase test with platform recognizer AND Vosk (10 phrases × 7 languages)
+// Fully-functional Phase 4A diagnostics screen. Shows:
+//   1. Per-language Vosk model management (download with progress, cancel,
+//      delete, load, load timing, full error text).
+//   2. Per-language platform availability chip (Supported / Needs offline pack
+//      / Not available).
+//   3. Per-phrase test with platform recognizer AND Vosk — partial results live,
+//      final result with timing.
+//
+// Downloads are made directly into getApplicationDocumentsDirectory()/vosk_models/
+// so they survive app restarts without adb. Models are detected on startup.
 //
 // Architecture position: spike/ layer — not part of the production feature set.
 library;
 
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:archive/archive_io.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:vosk_flutter/vosk_flutter.dart';
@@ -23,70 +34,47 @@ import '../services/speech_recognition_service.dart';
 // Constants
 // ---------------------------------------------------------------------------
 
-/// Expected subdirectory (inside app external files dir) where Vosk models live.
-///
-/// Models are sideloaded via adb — see [_kAdbCommands].
-const String _kVoskModelSubdir = 'vosk_models';
+/// All seven app language codes in display order.
+const List<String> _kAllLangs = ['en', 'de', 'es', 'fr', 'nl', 'it', 'ja'];
 
 /// Vosk small-model details per language code.
 ///
-/// Models are downloaded from alphacephei.com, extracted on the PC, and pushed
-/// to the device with adb. The spike reads them from [_kVoskModelSubdir].
+/// Japanese has no small Vosk model from alphacephei — the 'ja' key is absent
+/// intentionally. The UI shows "no model available" for 'ja'.
 const Map<String, _VoskModelInfo> _kVoskModels = {
   'en': _VoskModelInfo(
-    modelName: 'vosk-model-small-en-us-0.15',
-    sizeBytes: 40 * 1024 * 1024,
-    url: 'https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip',
+    name: 'vosk-model-small-en-us-0.15',
+    url:
+        'https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip',
+    approxBytes: 40 * 1024 * 1024,
   ),
   'de': _VoskModelInfo(
-    modelName: 'vosk-model-small-de-0.15',
-    sizeBytes: 45 * 1024 * 1024,
+    name: 'vosk-model-small-de-0.15',
     url: 'https://alphacephei.com/vosk/models/vosk-model-small-de-0.15.zip',
-  ),
-  'fr': _VoskModelInfo(
-    modelName: 'vosk-model-small-fr-0.22',
-    sizeBytes: 41 * 1024 * 1024,
-    url: 'https://alphacephei.com/vosk/models/vosk-model-small-fr-0.22.zip',
+    approxBytes: 45 * 1024 * 1024,
   ),
   'es': _VoskModelInfo(
-    modelName: 'vosk-model-small-es-0.42',
-    sizeBytes: 39 * 1024 * 1024,
+    name: 'vosk-model-small-es-0.42',
     url: 'https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip',
+    approxBytes: 39 * 1024 * 1024,
+  ),
+  'fr': _VoskModelInfo(
+    name: 'vosk-model-small-fr-0.22',
+    url: 'https://alphacephei.com/vosk/models/vosk-model-small-fr-0.22.zip',
+    approxBytes: 41 * 1024 * 1024,
   ),
   'nl': _VoskModelInfo(
-    modelName: 'vosk-model-small-nl-0.22',
-    sizeBytes: 38 * 1024 * 1024,
+    name: 'vosk-model-small-nl-0.22',
     url: 'https://alphacephei.com/vosk/models/vosk-model-small-nl-0.22.zip',
+    approxBytes: 38 * 1024 * 1024,
   ),
   'it': _VoskModelInfo(
-    modelName: 'vosk-model-small-it-0.22',
-    sizeBytes: 48 * 1024 * 1024,
+    name: 'vosk-model-small-it-0.22',
     url: 'https://alphacephei.com/vosk/models/vosk-model-small-it-0.22.zip',
+    approxBytes: 48 * 1024 * 1024,
   ),
+  // 'ja' is intentionally absent — no small Vosk model available.
 };
-
-/// Exact adb commands to sideload Vosk models onto the test device.
-///
-/// Run these on a PC with adb in PATH and the device connected via USB.
-/// Models are placed in app external storage where the spike can read them.
-const String _kAdbCommands = '''
-# 1. Download model zip on PC (PowerShell example):
-Invoke-WebRequest -Uri "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip" -OutFile vosk-en.zip
-Expand-Archive vosk-en.zip -DestinationPath .
-
-# 2. Create app external storage directory on device:
-adb shell mkdir -p "/sdcard/Android/data/com.julianwiai.lexiloom/files/vosk_models/en"
-
-# 3. Push extracted model directory:
-adb push vosk-model-small-en-us-0.15 "/sdcard/Android/data/com.julianwiai.lexiloom/files/vosk_models/en/"
-
-# Repeat for other languages:
-adb shell mkdir -p "/sdcard/Android/data/com.julianwiai.lexiloom/files/vosk_models/de"
-adb push vosk-model-small-de-0.15 "/sdcard/Android/data/com.julianwiai.lexiloom/files/vosk_models/de/"
-
-# After pushing, tap "Scan models" in the spike to detect them.
-# Expected path: <externalFilesDir>/vosk_models/<lang>/<modelName>/
-''';
 
 /// Hardcoded test phrases per language for the Phase 4A accuracy measurement.
 ///
@@ -116,18 +104,6 @@ const Map<String, List<String>> _kTestPhrases = {
     'ich brauche Hilfe',
     'guten Morgen alle zusammen',
   ],
-  'fr': [
-    'bonjour le monde',
-    'le chat est assis sur le tapis',
-    'je voudrais un café',
-    "comment allez-vous aujourd'hui",
-    'le temps est beau',
-    "ouvrez la fenêtre s'il vous plaît",
-    'éteignez la lumière',
-    'quelle heure est-il',
-    "j'ai besoin d'aide",
-    'bonjour tout le monde',
-  ],
   'es': [
     'hola mundo',
     'el gato se sentó en la alfombra',
@@ -139,6 +115,18 @@ const Map<String, List<String>> _kTestPhrases = {
     'qué hora es',
     'necesito ayuda',
     'buenos días a todos',
+  ],
+  'fr': [
+    'bonjour le monde',
+    'le chat est assis sur le tapis',
+    'je voudrais un café',
+    "comment allez-vous aujourd'hui",
+    'le temps est beau',
+    "ouvrez la fenêtre s'il vous plaît",
+    'éteignez la lumière',
+    'quelle heure est-il',
+    "j'ai besoin d'aide",
+    'bonjour tout le monde',
   ],
   'nl': [
     'hallo wereld',
@@ -182,74 +170,134 @@ const Map<String, List<String>> _kTestPhrases = {
 // Data classes
 // ---------------------------------------------------------------------------
 
-/// Metadata for a Vosk small model (name, download URL, approximate size).
+/// Metadata for a downloadable Vosk small model.
 class _VoskModelInfo {
+  /// Creates immutable model metadata.
   const _VoskModelInfo({
-    required this.modelName,
-    required this.sizeBytes,
+    required this.name,
     required this.url,
+    required this.approxBytes,
   });
 
   /// Directory name of the extracted model (matches the zip base name).
-  final String modelName;
-
-  /// Approximate download size in bytes.
-  final int sizeBytes;
+  final String name;
 
   /// Download URL for the zip archive.
   final String url;
 
+  /// Approximate download+extract size in bytes; used as the progress denominator
+  /// when the server does not return Content-Length.
+  final int approxBytes;
+
   /// Human-readable size string (e.g. "40 MB").
-  String get sizeMb => '${(sizeBytes / 1024 / 1024).round()} MB';
+  String get sizeMb => '${(approxBytes / 1024 / 1024).round()} MB';
 }
 
-/// Runtime state of one Vosk model (found on disk, loaded into memory, etc.).
-class _VoskModelState {
-  /// True when the model directory was found in [_kVoskModelSubdir].
-  bool found = false;
+/// Stage of a Vosk model's lifecycle for one language.
+enum _VoskStage {
+  /// No model directory present on disk.
+  notDownloaded,
 
-  /// Full path to the model directory when [found] is true.
-  String? modelPath;
+  /// HTTP download in progress.
+  downloading,
 
-  /// Load time in milliseconds after [VoskFlutterPlugin.createModel] completes.
+  /// Zip extraction in progress (download done, writing files).
+  extracting,
+
+  /// Download or extraction failed — [_LangState.error] holds the message.
+  downloadError,
+
+  /// Model directory present on disk and ready to load.
+  downloaded,
+
+  /// [VoskFlutterPlugin.createModel] running.
+  loading,
+
+  /// [VoskFlutterPlugin.createModel] threw — [_LangState.error] holds the text.
+  loadError,
+
+  /// Model loaded and [_LangState.speechService] is ready to use.
+  loaded,
+}
+
+/// Runtime state for one language in the spike screen.
+///
+/// Mutable — the [_SpeechSpikeScreenState] holds one instance per language and
+/// calls [setState] after each mutation.
+class _LangState {
+  /// Creates default state (not downloaded).
+  _LangState();
+
+  /// Current lifecycle stage.
+  _VoskStage stage = _VoskStage.notDownloaded;
+
+  /// Download progress from 0.0 to 1.0; only meaningful during [_VoskStage.downloading].
+  double downloadProgress = 0.0;
+
+  /// Bytes of the model directory on disk after a successful download/extract.
+  int diskBytes = 0;
+
+  /// Full error message (download failure or Vosk load exception).
+  String? error;
+
+  /// Load time in milliseconds from [VoskFlutterPlugin.createModel].
   int? loadMs;
 
-  /// True when the model has been loaded into the Vosk engine.
-  bool loaded = false;
+  /// Active Vosk speech service after a successful load, used for recognition.
+  SpeechService? speechService;
 
-  /// Error message if loading failed, otherwise null.
-  String? loadError;
+  /// Vosk recognizer held alongside [speechService] so it can be reused.
+  Recognizer? recognizer;
+
+  /// Vosk model held so it is not garbage-collected before recognition ends.
+  Model? model;
 }
 
-/// Holds results for one test phrase (platform STT and Vosk STT side by side).
+/// Availability of the platform STT engine for one language.
+enum _PlatformAvail {
+  /// Platform engine initialized and the language locale is listed.
+  supported,
+
+  /// Platform engine works but this language is not in the locale list —
+  /// the user needs to install the offline speech pack.
+  needsPack,
+
+  /// Platform engine failed to initialize (no recognizer on the device).
+  notAvailable,
+}
+
+/// Holds partial and final results for one test phrase.
+///
+/// Both platform and Vosk columns share this object so the tile can render both.
 class _PhraseResult {
-  /// Text returned by the platform recognizer.
+  /// Current platform STT text (partial while listening, final afterwards).
   String platform = '';
 
-  /// Raw JSON string returned by [Recognizer.getFinalResult].
+  /// Current Vosk STT text (partial while listening, final afterwards).
   String vosk = '';
 
-  /// Wall-clock ms for the platform recognition (from start to final result).
+  /// Wall-clock ms for platform recognition (start → final result).
   int? platformMs;
 
-  /// Wall-clock ms for the Vosk recognition (from waveform feed to result).
+  /// Wall-clock ms for Vosk recognition (start → final result via onResult).
   int? voskMs;
 
   /// True while the platform engine is listening for this phrase.
   bool platformListening = false;
 
-  /// True while audio is being recorded for Vosk for this phrase.
-  bool voskRecording = false;
+  /// True while Vosk is listening for this phrase.
+  bool voskListening = false;
 }
 
 // ---------------------------------------------------------------------------
-// Widget
+// Main widget
 // ---------------------------------------------------------------------------
 
-/// Spike screen for the Phase 4A speech engine evaluation.
+/// Phase 4A spike screen: model management, platform diagnostics, phrase tests.
 ///
-/// Shows platform STT diagnostics, Vosk model discovery and loading, and a
-/// per-phrase table where both engines can be tested side by side.
+/// Reached via Settings → Developer in the production navigation shell.
+/// Self-contained: instantiates services directly (not via providers) since
+/// this is a temporary evaluation tool.
 class SpeechSpikeScreen extends StatefulWidget {
   /// Creates the speech spike screen.
   const SpeechSpikeScreen({super.key});
@@ -261,191 +309,395 @@ class SpeechSpikeScreen extends StatefulWidget {
 class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
   // ── Platform STT diagnostics ──────────────────────────────────────────────
 
-  /// null = still checking; true/false = result of initialize().
-  bool? _platformAvailable;
+  /// null = still running initialize(); non-null = done.
+  bool? _platformInitOk;
 
   /// Total number of locales returned by speech_to_text.locales().
   int _platformLocaleCount = 0;
 
-  /// Which of our 7 app language codes were matched in the platform locale list.
-  List<String> _matchedLocales = [];
+  /// Per-language platform availability, populated after [_initPlatform].
+  final Map<String, _PlatformAvail> _platformAvail = {};
 
-  // ── Vosk model discovery and loading ─────────────────────────────────────
-
-  /// Base directory path for Vosk models (from getExternalStorageDirectory).
-  String? _voskBasePath;
+  // ── Vosk state ────────────────────────────────────────────────────────────
 
   /// Runtime state per language code.
-  final Map<String, _VoskModelState> _voskModelStates = {
-    for (final String k in _kVoskModels.keys) k: _VoskModelState(),
+  final Map<String, _LangState> _langStates = {
+    for (final String k in _kAllLangs) k: _LangState(),
   };
 
-  /// Vosk plugin singleton, created lazily when the first model is loaded.
+  /// Active HTTP clients keyed by language code, used to cancel in-flight
+  /// downloads when the user taps "Cancel" or the screen is disposed.
+  final Map<String, http.Client> _downloadClients = {};
+
+  /// Vosk plugin singleton; created lazily when the first model is loaded.
   VoskFlutterPlugin? _vosk;
-
-  /// The currently loaded Vosk model, or null.
-  // ignore: unused_field — will be used again once record package is re-added.
-  Model? _loadedVoskModel;
-
-  /// Language code of [_loadedVoskModel], or null.
-  String? _loadedVoskLang;
 
   // ── Platform phrase testing ───────────────────────────────────────────────
 
-  /// Currently selected language code.
+  /// Currently selected language code for the phrase test section.
   String _selectedLang = 'en';
 
-  /// Whether the platform recognizer supports [_selectedLang].
-  bool _langAvailable = false;
-
   /// Results indexed by phrase position (0–9).
-  final List<_PhraseResult> _results = List.generate(
-    10,
-    (_) => _PhraseResult(),
-  );
+  final List<_PhraseResult> _results = List.generate(10, (_) => _PhraseResult());
 
   /// Index of the phrase currently listened to by the platform engine, or null.
-  int? _listeningIndex;
+  int? _platformListeningIndex;
 
-  /// Stopwatch shared by both platform and Vosk timing.
+  /// Index of the phrase currently listened to by Vosk, or null.
+  int? _voskListeningIndex;
+
+  /// Stopwatch reused for timing both platform and Vosk sessions.
   final Stopwatch _sw = Stopwatch();
 
-  // The platform service wraps speech_to_text. This is a spike — direct
-  // instantiation (not a provider) is intentional.
+  // The platform service wraps speech_to_text. Direct instantiation is
+  // intentional: this is a spike, not production code.
   final SpeechRecognitionService _service = PlatformSpeechRecognitionService();
 
-  // ── Vosk recording ────────────────────────────────────────────────────────
+  // ── Vosk recognition subscriptions ───────────────────────────────────────
 
-  // Audio capture is not wired yet: the `record` package (record ^5.1.1)
-  // has a platform-interface version mismatch with record_linux that breaks
-  // the Android build on the current Flutter 3.47 toolchain.
-  // TODO(Phase4A): re-add `record: ^5.1.1` once upstream fixes the mismatch
-  // and replace _voskRecognize with the 5-second PCM capture implementation.
+  /// Subscription to the active Vosk partial-result stream.
+  StreamSubscription<String>? _voskPartialSub;
 
-  /// Index of the phrase currently being recorded for Vosk, or null.
-  int? _voskRecordingPhraseIndex;
+  /// Subscription to the active Vosk final-result stream.
+  StreamSubscription<String>? _voskResultSub;
 
   // ── Lifecycle ─────────────────────────────────────────────────────────────
 
   @override
   void initState() {
     super.initState();
-    // Kick off diagnostics after the first frame so the UI renders immediately.
+    // Run diagnostics after first frame so the UI renders immediately.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _initPlatform();
-      _scanVoskModels();
+      _scanAllModels();
     });
   }
 
   @override
   void dispose() {
+    // Cancel any in-flight downloads so we don't leak HTTP connections.
+    for (final http.Client c in _downloadClients.values) {
+      c.close();
+    }
+    _downloadClients.clear();
+
+    // Cancel Vosk stream subscriptions.
+    _voskPartialSub?.cancel();
+    _voskResultSub?.cancel();
+
+    // Dispose all loaded Vosk speech services.
+    for (final _LangState s in _langStates.values) {
+      s.speechService?.dispose();
+    }
+
     _service.cancel();
-    // Vosk Model has no dispose(); the Vosk plugin manages native lifetime.
     super.dispose();
   }
 
   // ── Platform diagnostics ─────────────────────────────────────────────────
 
-  /// Initializes speech_to_text and counts matching locales.
-  ///
-  /// Updates [_platformAvailable], [_platformLocaleCount] and [_matchedLocales].
+  /// Initializes speech_to_text and fills [_platformAvail] for all 7 languages.
   Future<void> _initPlatform() async {
     final SpeechToText speech = SpeechToText();
     // onError suppresses uncaught error logs; we capture the bool return value.
     final bool ok = await speech.initialize(onError: (_) {});
     if (!mounted) return;
-    if (ok) {
-      final List<LocaleName> locales = await speech.locales();
-      // Match each of our 7 language short codes against the locale list.
-      final List<String> matched = [];
-      for (final String code in ['en', 'de', 'fr', 'es', 'nl', 'it', 'ja']) {
-        if (locales.any((LocaleName l) => l.localeId.startsWith(code))) {
-          matched.add(code);
+
+    if (!ok) {
+      setState(() {
+        _platformInitOk = false;
+        for (final String lang in _kAllLangs) {
+          _platformAvail[lang] = _PlatformAvail.notAvailable;
         }
-      }
-      if (mounted) {
-        setState(() {
-          _platformAvailable = true;
-          _platformLocaleCount = locales.length;
-          _matchedLocales = matched;
-        });
-      }
-    } else {
-      if (mounted) {
-        setState(() {
-          _platformAvailable = false;
-          _platformLocaleCount = 0;
-        });
-      }
+      });
+      return;
     }
-    // Also check if the initially selected language is available.
-    _checkLanguage();
+
+    final List<LocaleName> locales = await speech.locales();
+    if (!mounted) return;
+
+    final Map<String, _PlatformAvail> avail = {};
+    for (final String lang in _kAllLangs) {
+      // Match our short codes against the full locale IDs (e.g. 'de-DE').
+      final bool found = locales.any((LocaleName l) => l.localeId.startsWith(lang));
+      avail[lang] = found ? _PlatformAvail.supported : _PlatformAvail.needsPack;
+    }
+
+    setState(() {
+      _platformInitOk = true;
+      _platformLocaleCount = locales.length;
+      _platformAvail.addAll(avail);
+    });
   }
 
-  /// Checks whether [_selectedLang] is available on the platform recognizer.
-  Future<void> _checkLanguage() async {
-    final bool available = await _service.isLanguageAvailable(_selectedLang);
-    if (mounted) setState(() => _langAvailable = available);
-  }
+  // ── Vosk model directory helpers ─────────────────────────────────────────
 
-  // ── Vosk model discovery ─────────────────────────────────────────────────
-
-  /// Scans [_kVoskModelSubdir] in external storage for installed models.
+  /// Returns the base directory for all Vosk models in app documents storage.
   ///
-  /// Updates [_voskBasePath] and each entry in [_voskModelStates].
-  Future<void> _scanVoskModels() async {
+  /// Uses [getApplicationDocumentsDirectory] so the directory persists across
+  /// restarts and is accessible without adb.
+  Future<String> _voskBaseDir() async {
+    final Directory docs = await getApplicationDocumentsDirectory();
+    return p.join(docs.path, 'vosk_models');
+  }
+
+  /// Returns the absolute path to the language-specific model slot directory.
+  ///
+  /// The zip contents land inside a named sub-folder (e.g. `vosk-model-small-en-us-0.15/`).
+  /// [_findModelDir] walks one level to find the directory that contains `am/` or `graph/`.
+  Future<String> _slotDir(String lang) async {
+    final String base = await _voskBaseDir();
+    return p.join(base, lang);
+  }
+
+  /// Walks [base] one level deep to find the Vosk model directory.
+  ///
+  /// A Vosk model directory always contains either an `am/` or a `graph/`
+  /// subdirectory. The zip creates one child directory (the model name), so we
+  /// check the base itself first, then its direct children.
+  ///
+  /// Returns null when no model directory is found.
+  String? _findModelDir(String base) {
+    final Directory d = Directory(base);
+    if (!d.existsSync()) return null;
+
+    // Check whether the base itself is a model directory.
+    if (_isModelDir(base)) return base;
+
+    // Otherwise walk one level of children.
+    for (final FileSystemEntity e in d.listSync()) {
+      if (e is Directory && _isModelDir(e.path)) return e.path;
+    }
+    return null;
+  }
+
+  /// Returns true when [path] contains an `am/` or `graph/` subdirectory,
+  /// which are the canonical markers of a Vosk model directory.
+  bool _isModelDir(String path) =>
+      Directory(p.join(path, 'am')).existsSync() ||
+      Directory(p.join(path, 'graph')).existsSync();
+
+  /// Recursively sums the byte sizes of all files under [dir].
+  int _dirSizeBytes(Directory dir) {
+    if (!dir.existsSync()) return 0;
+    int total = 0;
+    for (final FileSystemEntity e in dir.listSync(recursive: true)) {
+      if (e is File) total += e.lengthSync();
+    }
+    return total;
+  }
+
+  // ── Vosk model scan ───────────────────────────────────────────────────────
+
+  /// Scans the documents directory for already-downloaded models on startup.
+  ///
+  /// Updates the [_VoskStage.downloaded] state for each language that already
+  /// has a valid model directory, so previous downloads survive restarts.
+  Future<void> _scanAllModels() async {
+    for (final String lang in _kVoskModels.keys) {
+      await _scanModel(lang);
+    }
+  }
+
+  /// Checks whether lang's model slot already contains a valid model directory
+  /// and updates [_langStates] accordingly.
+  Future<void> _scanModel(String lang) async {
+    final String slot = await _slotDir(lang);
+    final String? modelDir = _findModelDir(slot);
+
+    if (!mounted) return;
+    setState(() {
+      final _LangState s = _langStates[lang]!;
+      if (modelDir != null) {
+        // Only update stage when it is not already further along (loaded, etc.).
+        if (s.stage == _VoskStage.notDownloaded ||
+            s.stage == _VoskStage.downloadError) {
+          s.stage = _VoskStage.downloaded;
+        }
+        s.diskBytes = _dirSizeBytes(Directory(slot));
+      }
+    });
+  }
+
+  // ── Vosk model download ───────────────────────────────────────────────────
+
+  /// Downloads and extracts the Vosk model for [lang].
+  ///
+  /// Uses streaming HTTP so progress can be reported; writes the zip to a temp
+  /// file, extracts it to the slot directory, then deletes the zip.
+  /// Cancellation is supported by calling [_cancelDownload].
+  Future<void> _downloadModel(String lang) async {
+    final _VoskModelInfo info = _kVoskModels[lang]!;
+    final _LangState state = _langStates[lang]!;
+
+    setState(() {
+      state.stage = _VoskStage.downloading;
+      state.downloadProgress = 0.0;
+      state.error = null;
+    });
+
+    final http.Client client = http.Client();
+    _downloadClients[lang] = client;
+
     try {
-      final Directory? extDir = await getExternalStorageDirectory();
-      if (extDir == null) return;
-      final String base = '${extDir.path}/$_kVoskModelSubdir';
-      if (!mounted) return;
-      setState(() => _voskBasePath = base);
-      for (final String lang in _kVoskModels.keys) {
-        final _VoskModelInfo info = _kVoskModels[lang]!;
-        // Expected directory: <base>/<lang>/<modelName>/
-        final String modelDir = '$base/$lang/${info.modelName}';
-        final bool exists = Directory(modelDir).existsSync();
+      final String slot = await _slotDir(lang);
+      Directory(slot).createSync(recursive: true);
+
+      final String zipPath = p.join(slot, '_download.zip');
+      final File zipFile = File(zipPath);
+
+      // Streaming download — avoids holding the entire zip in memory.
+      final http.StreamedResponse response =
+          await client.send(http.Request('GET', Uri.parse(info.url)));
+
+      final int total = response.contentLength ?? info.approxBytes;
+      int received = 0;
+      final IOSink sink = zipFile.openWrite();
+
+      await for (final List<int> chunk in response.stream) {
+        sink.add(chunk);
+        received += chunk.length;
         if (mounted) {
+          // Update progress bar; clamp to 1.0 when Content-Length was an estimate.
           setState(() {
-            _voskModelStates[lang]!.found = exists;
-            if (exists) {
-              _voskModelStates[lang]!.modelPath = modelDir;
-            }
+            state.downloadProgress = (received / total).clamp(0.0, 1.0);
           });
         }
       }
-    } catch (_) {
-      // External storage is not available on this platform (e.g. desktop).
+      await sink.close();
+
+      // Switch to extracting stage while we write files to disk.
+      if (mounted) setState(() => state.stage = _VoskStage.extracting);
+
+      // Decode the zip and write each file to the slot directory.
+      final Uint8List bytes = await zipFile.readAsBytes();
+      final Archive archive = ZipDecoder().decodeBytes(bytes);
+      for (final ArchiveFile file in archive.files) {
+        if (!file.isFile) continue;
+        final String outPath = p.join(slot, file.name);
+        Directory(p.dirname(outPath)).createSync(recursive: true);
+        File(outPath).writeAsBytesSync(file.content as List<int>);
+      }
+
+      // Delete the temporary zip to free disk space.
+      await zipFile.delete();
+
+      // Record final disk usage and mark as downloaded.
+      if (mounted) {
+        setState(() {
+          state.stage = _VoskStage.downloaded;
+          state.diskBytes = _dirSizeBytes(Directory(slot));
+          state.downloadProgress = 1.0;
+        });
+      }
+    } on http.ClientException catch (e) {
+      // Client.close() during a download throws ClientException — treat as cancel.
+      if (mounted && state.stage != _VoskStage.notDownloaded) {
+        setState(() {
+          state.stage = _VoskStage.downloadError;
+          state.error = 'Download cancelled or connection error: $e';
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          state.stage = _VoskStage.downloadError;
+          state.error = e.toString();
+        });
+      }
+    } finally {
+      _downloadClients.remove(lang);
     }
   }
 
+  /// Cancels an in-flight download for [lang] by closing its HTTP client.
+  ///
+  /// Resets the stage to [_VoskStage.notDownloaded] so the user can retry.
+  void _cancelDownload(String lang) {
+    _downloadClients[lang]?.close();
+    _downloadClients.remove(lang);
+    if (mounted) {
+      setState(() {
+        _langStates[lang]!.stage = _VoskStage.notDownloaded;
+        _langStates[lang]!.downloadProgress = 0.0;
+      });
+    }
+  }
+
+  /// Deletes the downloaded model directory for [lang] and resets state.
+  Future<void> _deleteModel(String lang) async {
+    final String slot = await _slotDir(lang);
+    try {
+      await Directory(slot).delete(recursive: true);
+    } catch (_) {
+      // Ignore if directory didn't exist.
+    }
+    if (mounted) {
+      setState(() {
+        final _LangState s = _langStates[lang]!;
+        s.stage = _VoskStage.notDownloaded;
+        s.diskBytes = 0;
+        s.loadMs = null;
+        s.error = null;
+        s.model = null;
+        s.recognizer = null;
+        s.speechService = null;
+      });
+    }
+  }
+
+  // ── Vosk model load ───────────────────────────────────────────────────────
+
   /// Loads the Vosk model for [lang] using [VoskFlutterPlugin.createModel].
   ///
-  /// Updates [_loadedVoskModel], [_loadedVoskLang] and the model's load timing.
+  /// On success, creates a recognizer and speech service so the Vosk mic
+  /// button for that language becomes enabled. On failure, records the full
+  /// exception text in [_LangState.error].
   Future<void> _loadVoskModel(String lang) async {
-    final _VoskModelState state = _voskModelStates[lang]!;
-    if (!state.found || state.modelPath == null) return;
-    setState(() => state.loadError = null);
+    final _LangState state = _langStates[lang]!;
+    final String slot = await _slotDir(lang);
+    final String? modelDir = _findModelDir(slot);
+    if (modelDir == null) return;
+
+    setState(() {
+      state.stage = _VoskStage.loading;
+      state.error = null;
+    });
+
     final Stopwatch sw = Stopwatch()..start();
     try {
-      // Lazily create the Vosk plugin singleton on first use.
+      // Lazily create the plugin singleton on first use.
       _vosk ??= VoskFlutterPlugin.instance();
-      // createModel returns a future that completes via a native callback.
-      final Model model = await _vosk!.createModel(state.modelPath!);
+
+      // createModel completes via a native callback; may take several seconds.
+      final Model model = await _vosk!.createModel(modelDir);
+
+      // 16 kHz is the standard sample rate for all small Vosk models.
+      final Recognizer recognizer = await _vosk!.createRecognizer(
+        model: model,
+        sampleRate: 16000,
+      );
+
+      // initSpeechService requests microphone permission; may throw
+      // MicrophoneAccessDeniedException if the user denies.
+      final SpeechService service = await _vosk!.initSpeechService(recognizer);
       sw.stop();
+
       if (mounted) {
         setState(() {
-          _loadedVoskModel = model;
-          _loadedVoskLang = lang;
+          state.stage = _VoskStage.loaded;
+          state.model = model;
+          state.recognizer = recognizer;
+          state.speechService = service;
           state.loadMs = sw.elapsedMilliseconds;
-          state.loaded = true;
         });
       }
     } catch (e) {
       sw.stop();
       if (mounted) {
         setState(() {
-          state.loadError = e.toString();
+          state.stage = _VoskStage.loadError;
+          state.error = e.toString();
           state.loadMs = sw.elapsedMilliseconds;
         });
       }
@@ -454,41 +706,94 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
 
   // ── Vosk recognition ─────────────────────────────────────────────────────
 
-  /// Records 5 seconds of audio and feeds it to the loaded Vosk model.
+  /// Starts Vosk recognition for the phrase at [index] using [_selectedLang].
   ///
-  /// Results are stored in [_results[phraseIndex].vosk] as the raw JSON string
-  /// from [Recognizer.getFinalResult]. Requires [_loadedVoskModel] to be loaded
-  /// for [_selectedLang].
-  /// Stub — audio capture not wired yet.
+  /// Subscribes to onPartial() and onResult() streams, updates [_results] live,
+  /// and records timing when the final result arrives.
+  Future<void> _startVoskListening(int index) async {
+    final _LangState state = _langStates[_selectedLang]!;
+    final SpeechService? service = state.speechService;
+    if (service == null) return;
+
+    // Cancel any previous subscriptions before starting a new session.
+    await _voskPartialSub?.cancel();
+    await _voskResultSub?.cancel();
+
+    setState(() {
+      _results[index].vosk = '';
+      _results[index].voskMs = null;
+      _results[index].voskListening = true;
+      _voskListeningIndex = index;
+    });
+
+    _sw
+      ..reset()
+      ..start();
+
+    // onPartial emits JSON like {"partial":"hello wor"} — extract the text.
+    _voskPartialSub = service.onPartial().listen((String json) {
+      final String partial = _extractVoskText(json, 'partial');
+      if (mounted && _voskListeningIndex == index) {
+        setState(() => _results[index].vosk = partial);
+      }
+    });
+
+    // onResult emits JSON like {"text":"hello world"} after stop().
+    _voskResultSub = service.onResult().listen((String json) {
+      _sw.stop();
+      final String text = _extractVoskText(json, 'text');
+      if (mounted) {
+        setState(() {
+          _results[index].vosk = text;
+          _results[index].voskMs = _sw.elapsedMilliseconds;
+          _results[index].voskListening = false;
+          _voskListeningIndex = null;
+        });
+      }
+    });
+
+    await service.start();
+  }
+
+  /// Stops Vosk recognition for the current session, flushing the final result.
   ///
-  /// The `record` package (^5.1.1) has a `record_linux`/`record_platform_interface`
-  /// version mismatch that breaks the Android build on Flutter 3.47. Once the
-  /// upstream package releases a fix, re-add `record: ^5.1.1` to pubspec and
-  /// replace this stub with the 5-second PCM capture + Vosk feed-through.
-  Future<void> _voskRecognize(int phraseIndex) async {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Vosk recording not available yet — '
-          'record package has a platform-interface mismatch. '
-          'Model load/scan still works.',
-        ),
-        duration: Duration(seconds: 4),
-      ),
-    );
+  /// [SpeechService.stop] causes the final result to be emitted on [onResult()].
+  Future<void> _stopVoskListening() async {
+    final int? idx = _voskListeningIndex;
+    if (idx == null) return;
+
+    final SpeechService? service = _langStates[_selectedLang]?.speechService;
+    await service?.stop();
+
+    // State update happens in the onResult listener above.
+  }
+
+  /// Extracts a text value from a Vosk JSON result string.
+  ///
+  /// Vosk emits either `{"partial":"…"}` or `{"text":"…"}`.
+  /// Returns an empty string if parsing fails (defensive — the stream
+  /// should always be valid JSON in practice).
+  String _extractVoskText(String json, String key) {
+    try {
+      final dynamic decoded = jsonDecode(json);
+      if (decoded is Map) return (decoded[key] as String?) ?? '';
+    } catch (_) {
+      // Fall through to return empty string.
+    }
+    return '';
   }
 
   // ── Platform phrase listening ─────────────────────────────────────────────
 
   /// Starts platform STT listening for the phrase at [index].
   Future<void> _listenPlatform(int index) async {
-    if (_listeningIndex != null) {
+    // Cancel any active session before starting a new one.
+    if (_platformListeningIndex != null) {
       await _service.cancel();
       if (mounted) {
         setState(() {
-          _results[_listeningIndex!].platformListening = false;
-          _listeningIndex = null;
+          _results[_platformListeningIndex!].platformListening = false;
+          _platformListeningIndex = null;
         });
       }
     }
@@ -497,7 +802,7 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
       _results[index].platform = '';
       _results[index].platformMs = null;
       _results[index].platformListening = true;
-      _listeningIndex = index;
+      _platformListeningIndex = index;
     });
 
     _sw
@@ -507,7 +812,7 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
     await _service.startListening(
       _selectedLang,
       onPartial: (SpeechResult r) {
-        if (mounted && _listeningIndex == index) {
+        if (mounted && _platformListeningIndex == index) {
           setState(() => _results[index].platform = r.text);
         }
       },
@@ -518,21 +823,21 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
             _results[index].platform = r.text;
             _results[index].platformMs = _sw.elapsedMilliseconds;
             _results[index].platformListening = false;
-            _listeningIndex = null;
+            _platformListeningIndex = null;
           });
         }
       },
     );
   }
 
-  /// Stops any in-progress platform recognition.
+  /// Stops any in-progress platform recognition early.
   Future<void> _stopPlatform() async {
-    if (_listeningIndex == null) return;
+    if (_platformListeningIndex == null) return;
     await _service.stopListening();
     if (mounted) {
       setState(() {
-        _results[_listeningIndex!].platformListening = false;
-        _listeningIndex = null;
+        _results[_platformListeningIndex!].platformListening = false;
+        _platformListeningIndex = null;
       });
     }
   }
@@ -543,50 +848,69 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final List<String> phrases = _kTestPhrases[_selectedLang] ?? [];
+    final _LangState selectedState = _langStates[_selectedLang]!;
+    final bool voskReady = selectedState.stage == _VoskStage.loaded &&
+        selectedState.speechService != null;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Speech Spike (4A)'),
         actions: [
-          if (_listeningIndex != null)
+          // Global stop button visible while any recognizer is running.
+          if (_platformListeningIndex != null)
             IconButton(
               icon: const Icon(Icons.stop_circle_outlined),
               tooltip: 'Stop platform listening',
               onPressed: _stopPlatform,
+            ),
+          if (_voskListeningIndex != null)
+            IconButton(
+              icon: const Icon(Icons.stop_circle),
+              tooltip: 'Stop Vosk listening',
+              onPressed: _stopVoskListening,
             ),
         ],
       ),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 32),
         children: [
-          // ── 1. Platform STT diagnostics ──────────────────────────────────
-          _buildPlatformDiagnosticsCard(theme),
+          // ── 1. Vosk model management table ──────────────────────────────
+          _VoskModelCard(
+            langStates: _langStates,
+            platformAvail: _platformAvail,
+            platformInitOk: _platformInitOk,
+            platformLocaleCount: _platformLocaleCount,
+            onDownload: _downloadModel,
+            onCancel: _cancelDownload,
+            onDelete: _deleteModel,
+            onLoad: _loadVoskModel,
+          ),
 
-          // ── 2. Vosk STT section ──────────────────────────────────────────
-          _buildVoskCard(theme),
+          const Divider(height: 24),
 
-          const Divider(height: 32),
-
-          // ── 3. Language picker ───────────────────────────────────────────
+          // ── 2. Language picker for phrase test ───────────────────────────
           _buildLanguagePicker(theme),
 
-          const Divider(),
+          const Divider(height: 8),
 
-          // ── 4. Phrase list (platform + Vosk columns) ─────────────────────
+          // ── 3. Phrase list (platform + Vosk columns) ─────────────────────
           for (int i = 0; i < phrases.length; i++)
             _PhraseTile(
               index: i,
               phrase: phrases[i],
               result: _results[i],
-              platformEnabled: _langAvailable && _listeningIndex == null,
-              voskEnabled:
-                  _loadedVoskLang == _selectedLang &&
-                  _voskRecordingPhraseIndex == null,
+              platformEnabled: (_platformAvail[_selectedLang] ==
+                      _PlatformAvail.supported) &&
+                  _platformListeningIndex == null,
+              // Vosk mic disabled for 'ja' (no model) and when not loaded.
+              voskEnabled: voskReady &&
+                  _voskListeningIndex == null &&
+                  _kVoskModels.containsKey(_selectedLang),
+              voskUnavailable: !_kVoskModels.containsKey(_selectedLang),
               onPlatformMic: () => _listenPlatform(i),
-              onPlatformStop: _results[i].platformListening
-                  ? _stopPlatform
-                  : null,
-              onVoskMic: () => _voskRecognize(i),
+              onPlatformStop: _results[i].platformListening ? _stopPlatform : null,
+              onVoskMic: () => _startVoskListening(i),
+              onVoskStop: _results[i].voskListening ? _stopVoskListening : null,
               theme: theme,
             ),
         ],
@@ -594,18 +918,112 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
     );
   }
 
-  /// Builds the platform STT diagnostics card.
-  Widget _buildPlatformDiagnosticsCard(ThemeData theme) {
-    final String initText = _platformAvailable == null
-        ? 'checking…'
-        : _platformAvailable!
-        ? '✓ yes'
-        : '✗ no';
+  /// Builds the language picker dropdown with per-language platform availability.
+  Widget _buildLanguagePicker(ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: InputDecorator(
+              decoration: const InputDecoration(
+                labelText: 'Test language',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: _selectedLang,
+                  isDense: true,
+                  items: [
+                    for (final String lang in _kTestPhrases.keys)
+                      DropdownMenuItem<String>(
+                        value: lang,
+                        child: Text(lang),
+                      ),
+                  ],
+                  onChanged: (String? v) {
+                    if (v != null) {
+                      setState(() {
+                        _selectedLang = v;
+                        // Clear results when switching language.
+                        for (final _PhraseResult r in _results) {
+                          r.platform = '';
+                          r.vosk = '';
+                          r.platformMs = null;
+                          r.voskMs = null;
+                          r.platformListening = false;
+                          r.voskListening = false;
+                        }
+                        _platformListeningIndex = null;
+                        _voskListeningIndex = null;
+                      });
+                    }
+                  },
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          _PlatformAvailChip(avail: _platformAvail[_selectedLang], theme: theme),
+        ],
+      ),
+    );
+  }
+}
 
-    final String localesText = _matchedLocales.isEmpty
-        ? 'none — offline packs may not be installed'
-        : _matchedLocales.join(', ');
+// ---------------------------------------------------------------------------
+// Vosk model card
+// ---------------------------------------------------------------------------
 
+/// Card showing the per-language Vosk model management table.
+///
+/// One row per language: lang code, disk size or "not downloaded", download/
+/// cancel/delete button, load button, load time, error text.
+/// A linear progress bar replaces the size cell during download.
+///
+/// Extracted as a [StatelessWidget] to keep [_SpeechSpikeScreenState.build]
+/// readable. Receives callbacks rather than a reference to the parent state.
+class _VoskModelCard extends StatelessWidget {
+  /// Creates the Vosk model management card.
+  const _VoskModelCard({
+    required this.langStates,
+    required this.platformAvail,
+    required this.platformInitOk,
+    required this.platformLocaleCount,
+    required this.onDownload,
+    required this.onCancel,
+    required this.onDelete,
+    required this.onLoad,
+  });
+
+  /// Runtime state for every language.
+  final Map<String, _LangState> langStates;
+
+  /// Platform availability per language (may be empty while checking).
+  final Map<String, _PlatformAvail> platformAvail;
+
+  /// Whether platform STT initialized successfully; null while checking.
+  final bool? platformInitOk;
+
+  /// Total locale count reported by speech_to_text.
+  final int platformLocaleCount;
+
+  /// Called when the user taps "Download" for a language.
+  final void Function(String lang) onDownload;
+
+  /// Called when the user taps "Cancel" during a download.
+  final void Function(String lang) onCancel;
+
+  /// Called when the user taps "Delete" for a downloaded model.
+  final void Function(String lang) onDelete;
+
+  /// Called when the user taps "Load" for a downloaded model.
+  final void Function(String lang) onLoad;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
     return Card(
       margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
       child: Padding(
@@ -613,143 +1031,136 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Platform STT Diagnostics',
-              style: theme.textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            Text('Initialized: $initText'),
-            Text('Total locales available: $_platformLocaleCount'),
-            Text('Matched app languages: $localesText'),
-            if (_platformAvailable == false)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  'No platform recognizer — install Google app or offline voice packs.',
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Builds the Vosk model discovery and loading card.
-  Widget _buildVoskCard(ThemeData theme) {
-    return Card(
-      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Vosk STT', style: theme.textTheme.titleMedium),
+            Text('Vosk Model Manager', style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
+            // Brief platform STT summary.
             Text(
-              'Model directory: ${_voskBasePath ?? "scanning…"}',
+              platformInitOk == null
+                  ? 'Platform STT: checking…'
+                  : platformInitOk!
+                  ? 'Platform STT: OK — $platformLocaleCount locales'
+                  : 'Platform STT: failed to initialize',
               style: theme.textTheme.bodySmall?.copyWith(
-                fontFamily: 'monospace',
+                color: platformInitOk == false
+                    ? theme.colorScheme.error
+                    : theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 8),
-            ElevatedButton.icon(
-              icon: const Icon(Icons.refresh),
-              label: const Text('Scan models'),
-              onPressed: _scanVoskModels,
-            ),
-            const SizedBox(height: 8),
-            // Model table (one row per language).
-            for (final String lang in _kVoskModels.keys)
-              _buildVoskModelRow(lang, theme),
-            const SizedBox(height: 8),
-            // ADB setup commands in a collapsible tile.
-            ExpansionTile(
-              title: const Text('ADB setup commands'),
-              tilePadding: EdgeInsets.zero,
+            const SizedBox(height: 10),
+            // Header row for the model table.
+            Row(
               children: [
-                SelectableText(
-                  _kAdbCommands,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontFamily: 'monospace',
-                  ),
-                ),
-                const SizedBox(height: 8),
-                ElevatedButton.icon(
-                  icon: const Icon(Icons.copy),
-                  label: const Text('Copy adb commands'),
-                  onPressed: () async {
-                    await Clipboard.setData(
-                      const ClipboardData(text: _kAdbCommands),
-                    );
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Copied to clipboard')),
-                      );
-                    }
-                  },
-                ),
+                const SizedBox(width: 32, child: Text('Lang', style: TextStyle(fontSize: 11))),
+                const SizedBox(width: 16),
+                const Expanded(child: Text('Size / Status', style: TextStyle(fontSize: 11))),
+                const SizedBox(width: 60, child: Text('Platform', style: TextStyle(fontSize: 11))),
+                const SizedBox(width: 100, child: Text('Action', style: TextStyle(fontSize: 11))),
               ],
             ),
+            const Divider(height: 8),
+            // One row per language.
+            for (final String lang in _kAllLangs)
+              _VoskModelRow(
+                lang: lang,
+                state: langStates[lang]!,
+                avail: platformAvail[lang],
+                hasModel: _kVoskModels.containsKey(lang),
+                onDownload: () => onDownload(lang),
+                onCancel: () => onCancel(lang),
+                onDelete: () => onDelete(lang),
+                onLoad: () => onLoad(lang),
+                theme: theme,
+              ),
           ],
         ),
       ),
     );
   }
+}
 
-  /// Builds one row in the Vosk model table for [lang].
-  Widget _buildVoskModelRow(String lang, ThemeData theme) {
-    final _VoskModelInfo info = _kVoskModels[lang]!;
-    final _VoskModelState state = _voskModelStates[lang]!;
+// ---------------------------------------------------------------------------
+// Vosk model row
+// ---------------------------------------------------------------------------
 
+/// One row in the Vosk model table for a single language.
+///
+/// Shows: lang code, disk size or progress bar, platform availability chip,
+/// and an action button appropriate for the current [_VoskStage].
+class _VoskModelRow extends StatelessWidget {
+  /// Creates a single model-table row.
+  const _VoskModelRow({
+    required this.lang,
+    required this.state,
+    required this.avail,
+    required this.hasModel,
+    required this.onDownload,
+    required this.onCancel,
+    required this.onDelete,
+    required this.onLoad,
+    required this.theme,
+  });
+
+  /// The two-letter language code.
+  final String lang;
+
+  /// Runtime state for this language.
+  final _LangState state;
+
+  /// Platform availability (null while platform check is running).
+  final _PlatformAvail? avail;
+
+  /// True when a Vosk model URL exists for this language ('ja' returns false).
+  final bool hasModel;
+
+  /// Called when the user taps "Download".
+  final VoidCallback onDownload;
+
+  /// Called when the user taps "Cancel" during a download.
+  final VoidCallback onCancel;
+
+  /// Called when the user taps "Delete".
+  final VoidCallback onDelete;
+
+  /// Called when the user taps "Load".
+  final VoidCallback onLoad;
+
+  final ThemeData theme;
+
+  @override
+  Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Language code.
-          SizedBox(
-            width: 32,
-            child: Text(lang, style: theme.textTheme.bodyMedium),
-          ),
-          // Approximate size.
-          SizedBox(
-            width: 50,
-            child: Text(info.sizeMb, style: theme.textTheme.bodySmall),
-          ),
-          // Found on disk indicator.
-          Icon(
-            state.found ? Icons.check_circle : Icons.cancel_outlined,
-            size: 16,
-            color: state.found
-                ? theme.colorScheme.primary
-                : theme.colorScheme.onSurfaceVariant,
-            semanticLabel: state.found ? 'Model found' : 'Model not found',
-          ),
-          const SizedBox(width: 8),
-          // Load button or loaded status.
-          if (state.found && !state.loaded)
-            TextButton(
-              onPressed: () => _loadVoskModel(lang),
-              child: const Text('Load'),
-            )
-          else if (state.loaded)
-            Text(
-              'Loaded ${state.loadMs} ms',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.primary,
+          Row(
+            children: [
+              // Language code.
+              SizedBox(
+                width: 32,
+                child: Text(lang, style: theme.textTheme.bodyMedium),
               ),
-            )
-          else
-            const SizedBox.shrink(),
-          // Error message if loading failed.
-          if (state.loadError != null)
-            Flexible(
+              const SizedBox(width: 4),
+              // Size cell or progress bar.
+              Expanded(child: _buildSizeOrProgress()),
+              // Platform availability chip.
+              SizedBox(
+                width: 60,
+                child: _PlatformAvailChip(avail: avail, theme: theme),
+              ),
+              // Action button.
+              SizedBox(width: 100, child: _buildAction()),
+            ],
+          ),
+          // Error text below the row (full text, not ellipsized).
+          if (state.error != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 36, top: 2, bottom: 2),
               child: Text(
-                state.loadError!,
+                state.error!,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.error,
                 ),
-                overflow: TextOverflow.ellipsis,
               ),
             ),
         ],
@@ -757,83 +1168,186 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
     );
   }
 
-  /// Builds the language picker row with platform availability indicator.
-  Widget _buildLanguagePicker(ThemeData theme) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: InputDecorator(
-                  decoration: const InputDecoration(
-                    labelText: 'Language',
-                    border: OutlineInputBorder(),
-                    isDense: true,
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: _selectedLang,
-                      isDense: true,
-                      items: [
-                        for (final String lang in _kTestPhrases.keys)
-                          DropdownMenuItem<String>(
-                            value: lang,
-                            child: Text(lang),
-                          ),
-                      ],
-                      onChanged: (String? v) {
-                        if (v != null) {
-                          setState(() {
-                            _selectedLang = v;
-                            _langAvailable = false;
-                            for (final _PhraseResult r in _results) {
-                              r.platform = '';
-                              r.vosk = '';
-                              r.platformMs = null;
-                              r.voskMs = null;
-                              r.platformListening = false;
-                              r.voskRecording = false;
-                            }
-                            _listeningIndex = null;
-                          });
-                          _checkLanguage();
-                        }
-                      },
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Icon(
-                _langAvailable ? Icons.check_circle : Icons.cancel_outlined,
-                color: _langAvailable
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.error,
-                semanticLabel: _langAvailable
-                    ? 'Platform: language available'
-                    : 'Platform: language unavailable',
-              ),
-              const SizedBox(width: 4),
-              Text(
-                _langAvailable ? 'Platform OK' : 'Platform N/A',
-                style: theme.textTheme.bodySmall,
-              ),
-            ],
+  /// Renders the disk size, download progress, or "no model" message.
+  Widget _buildSizeOrProgress() {
+    if (!hasModel) {
+      return Text(
+        'no model available',
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+          fontStyle: FontStyle.italic,
+        ),
+      );
+    }
+    switch (state.stage) {
+      case _VoskStage.downloading:
+        // Show a progress bar replacing the size text while downloading.
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            LinearProgressIndicator(value: state.downloadProgress),
+            Text(
+              '${(state.downloadProgress * 100).toStringAsFixed(0)} %',
+              style: theme.textTheme.labelSmall,
+            ),
+          ],
+        );
+      case _VoskStage.extracting:
+        return const LinearProgressIndicator();
+      case _VoskStage.notDownloaded:
+      case _VoskStage.downloadError:
+        return Text(
+          _kVoskModels[lang]?.sizeMb ?? '—',
+          style: theme.textTheme.bodySmall,
+        );
+      case _VoskStage.downloaded:
+      case _VoskStage.loading:
+      case _VoskStage.loadError:
+      case _VoskStage.loaded:
+        final int mb = (state.diskBytes / 1024 / 1024).round();
+        final String loadInfo = state.loadMs != null
+            ? '  ${state.loadMs} ms'
+            : '';
+        return Text(
+          '$mb MB$loadInfo',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: state.stage == _VoskStage.loaded
+                ? theme.colorScheme.primary
+                : null,
           ),
-          if (!_langAvailable)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                'Install the "$_selectedLang" offline pack in system Settings → '
-                'Language & Input → Offline speech recognition.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.error,
-                ),
+        );
+    }
+  }
+
+  /// Renders the action button for the current stage.
+  Widget _buildAction() {
+    if (!hasModel) return const SizedBox.shrink();
+
+    switch (state.stage) {
+      case _VoskStage.notDownloaded:
+      case _VoskStage.downloadError:
+        return TextButton(
+          onPressed: onDownload,
+          child: const Text('Download'),
+        );
+      case _VoskStage.downloading:
+      case _VoskStage.extracting:
+        return TextButton(
+          onPressed: onCancel,
+          style: TextButton.styleFrom(
+            foregroundColor: theme.colorScheme.error,
+          ),
+          child: const Text('Cancel'),
+        );
+      case _VoskStage.downloaded:
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextButton(onPressed: onLoad, child: const Text('Load')),
+            IconButton(
+              icon: const Icon(Icons.delete_outline, size: 18),
+              tooltip: 'Delete model',
+              onPressed: onDelete,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ],
+        );
+      case _VoskStage.loading:
+        return const SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        );
+      case _VoskStage.loadError:
+        return TextButton(onPressed: onLoad, child: const Text('Retry'));
+      case _VoskStage.loaded:
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.check_circle,
+              size: 16,
+              color: theme.colorScheme.primary,
+              semanticLabel: 'Model loaded',
+            ),
+            const SizedBox(width: 4),
+            Text(
+              'Ready',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.primary,
               ),
             ),
+          ],
+        );
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Platform availability chip
+// ---------------------------------------------------------------------------
+
+/// Small chip showing whether the platform STT engine supports a language.
+///
+/// Three states, each with a distinct icon and label so they are
+/// distinguishable at a glance and without color alone:
+///   ✓ Supported, ○ Needs pack, ✗ Not available.
+class _PlatformAvailChip extends StatelessWidget {
+  /// Creates a platform availability chip.
+  const _PlatformAvailChip({required this.avail, required this.theme});
+
+  /// Availability value; null renders a "checking…" indicator.
+  final _PlatformAvail? avail;
+
+  final ThemeData theme;
+
+  @override
+  Widget build(BuildContext context) {
+    if (avail == null) {
+      return Text(
+        '…',
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      );
+    }
+    final (IconData icon, String label, Color color) = switch (avail!) {
+      _PlatformAvail.supported => (
+        Icons.check_circle,
+        'Supported',
+        theme.colorScheme.primary,
+      ),
+      _PlatformAvail.needsPack => (
+        Icons.radio_button_unchecked,
+        'Needs pack',
+        theme.colorScheme.secondary,
+      ),
+      _PlatformAvail.notAvailable => (
+        Icons.cancel_outlined,
+        'N/A',
+        theme.colorScheme.error,
+      ),
+    };
+    return Tooltip(
+      message: switch (avail!) {
+        _PlatformAvail.supported => 'Platform STT supports this language',
+        _PlatformAvail.needsPack =>
+          'Install offline speech pack in system Settings',
+        _PlatformAvail.notAvailable =>
+          'Platform STT not available on this device',
+      },
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: color, semanticLabel: label),
+          const SizedBox(width: 2),
+          Flexible(
+            child: Text(
+              label,
+              style: theme.textTheme.labelSmall?.copyWith(color: color),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
     );
@@ -844,44 +1358,55 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
 // Phrase tile
 // ---------------------------------------------------------------------------
 
-/// A single row showing one test phrase with side-by-side platform and Vosk
-/// mic buttons, recognized text, and timing badges.
+/// One row in the phrase test list.
+///
+/// Shows the expected phrase, side-by-side platform and Vosk mic buttons,
+/// recognized text (live partial while listening), and timing badges.
 class _PhraseTile extends StatelessWidget {
+  /// Creates a phrase tile.
   const _PhraseTile({
     required this.index,
     required this.phrase,
     required this.result,
     required this.platformEnabled,
     required this.voskEnabled,
+    required this.voskUnavailable,
     required this.onPlatformMic,
     required this.onVoskMic,
     required this.theme,
     this.onPlatformStop,
+    this.onVoskStop,
   });
 
-  /// Zero-based index of this phrase in the list.
+  /// Zero-based index of this phrase.
   final int index;
 
-  /// The expected phrase text.
+  /// The expected phrase text shown above the buttons.
   final String phrase;
 
   /// Current recognition state for this phrase.
   final _PhraseResult result;
 
-  /// Whether the platform mic button should be enabled.
+  /// Whether the platform mic button should be tappable.
   final bool platformEnabled;
 
-  /// Whether the Vosk mic button should be enabled.
+  /// Whether the Vosk mic button should be tappable.
   final bool voskEnabled;
+
+  /// True for 'ja' where no Vosk model exists — renders a disabled button with tooltip.
+  final bool voskUnavailable;
 
   /// Called when the platform mic button is tapped.
   final VoidCallback onPlatformMic;
 
-  /// Called when the platform stop button is tapped, or null if not listening.
+  /// Called when the platform stop button is tapped, or null when not listening.
   final VoidCallback? onPlatformStop;
 
-  /// Called when the Vosk mic button is tapped (records 5 seconds).
+  /// Called when the Vosk mic button is tapped.
   final VoidCallback onVoskMic;
+
+  /// Called when the Vosk stop button is tapped, or null when not listening.
+  final VoidCallback? onVoskStop;
 
   final ThemeData theme;
 
@@ -892,107 +1417,110 @@ class _PhraseTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Phrase text ──────────────────────────────────────────────────
+          // Phrase heading.
           Text('${index + 1}. $phrase', style: theme.textTheme.bodyMedium),
           const SizedBox(height: 4),
-          // ── Platform column ──────────────────────────────────────────────
-          Row(
-            children: [
-              const SizedBox(
-                width: 60,
-                child: Text('Platform', style: TextStyle(fontSize: 11)),
-              ),
-              result.platformListening
-                  ? IconButton(
-                      icon: const Icon(Icons.stop_circle),
-                      color: Colors.red,
-                      iconSize: 20,
-                      tooltip: 'Stop',
-                      constraints: const BoxConstraints(),
-                      padding: EdgeInsets.zero,
-                      onPressed: onPlatformStop,
-                    )
-                  : IconButton(
-                      icon: const Icon(Icons.mic),
-                      iconSize: 20,
-                      tooltip: 'Speak this phrase (platform)',
-                      constraints: const BoxConstraints(),
-                      padding: EdgeInsets.zero,
-                      onPressed: platformEnabled ? onPlatformMic : null,
-                    ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  result.platformListening && result.platform.isEmpty
-                      ? '…'
-                      : result.platform,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: result.platformListening
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurfaceVariant,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (result.platformMs != null)
-                Text(
-                  '${result.platformMs} ms',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
-            ],
+          // Platform row.
+          _buildEngineRow(
+            label: 'Platform',
+            isListening: result.platformListening,
+            text: result.platform,
+            ms: result.platformMs,
+            micIcon: Icons.mic,
+            stopIcon: Icons.stop_circle,
+            enabled: platformEnabled,
+            onMic: onPlatformMic,
+            onStop: onPlatformStop,
+            activeColor: theme.colorScheme.primary,
+            unavailable: false,
+            unavailableTooltip: '',
           ),
-          // ── Vosk column ──────────────────────────────────────────────────
-          Row(
-            children: [
-              const SizedBox(
-                width: 60,
-                child: Text('Vosk (5 s)', style: TextStyle(fontSize: 11)),
-              ),
-              result.voskRecording
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : IconButton(
-                      icon: const Icon(Icons.mic_external_on),
-                      iconSize: 20,
-                      tooltip: 'Record 5 s for Vosk',
-                      constraints: const BoxConstraints(),
-                      padding: EdgeInsets.zero,
-                      onPressed: voskEnabled ? onVoskMic : null,
-                    ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  result.voskRecording ? 'recording…' : result.vosk,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: result.voskRecording
-                        ? theme.colorScheme.tertiary
-                        : theme.colorScheme.onSurfaceVariant,
-                    fontFamily: result.vosk.startsWith('{')
-                        ? 'monospace'
-                        : null,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (result.voskMs != null)
-                Text(
-                  '${result.voskMs} ms',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.tertiary,
-                  ),
-                ),
-            ],
+          // Vosk row.
+          _buildEngineRow(
+            label: 'Vosk',
+            isListening: result.voskListening,
+            text: result.vosk,
+            ms: result.voskMs,
+            micIcon: Icons.mic_external_on,
+            stopIcon: Icons.stop_circle_outlined,
+            enabled: voskEnabled,
+            onMic: onVoskMic,
+            onStop: onVoskStop,
+            activeColor: theme.colorScheme.tertiary,
+            unavailable: voskUnavailable,
+            unavailableTooltip: 'No Vosk model available for Japanese',
           ),
           const Divider(height: 8),
         ],
       ),
+    );
+  }
+
+  /// Builds one engine row (platform or Vosk) with mic/stop button and result.
+  Widget _buildEngineRow({
+    required String label,
+    required bool isListening,
+    required String text,
+    required int? ms,
+    required IconData micIcon,
+    required IconData stopIcon,
+    required bool enabled,
+    required VoidCallback onMic,
+    required VoidCallback? onStop,
+    required Color activeColor,
+    required bool unavailable,
+    required String unavailableTooltip,
+  }) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 60,
+          child: Text(label, style: const TextStyle(fontSize: 11)),
+        ),
+        // Mic or stop button.
+        isListening
+            ? IconButton(
+                icon: Icon(stopIcon, color: activeColor),
+                iconSize: 20,
+                tooltip: 'Stop',
+                constraints: const BoxConstraints(),
+                padding: EdgeInsets.zero,
+                onPressed: onStop,
+              )
+            : Tooltip(
+                message: unavailable ? unavailableTooltip : '',
+                child: IconButton(
+                  icon: Icon(micIcon),
+                  iconSize: 20,
+                  tooltip: unavailable ? unavailableTooltip : 'Speak this phrase',
+                  constraints: const BoxConstraints(),
+                  padding: EdgeInsets.zero,
+                  onPressed: (enabled && !unavailable) ? onMic : null,
+                ),
+              ),
+        const SizedBox(width: 8),
+        // Recognized text (shows partial live, final when done).
+        Expanded(
+          child: Text(
+            isListening && text.isEmpty ? '…' : text,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: isListening
+                  ? activeColor
+                  : theme.colorScheme.onSurfaceVariant,
+              fontFamily:
+                  text.startsWith('{') ? 'monospace' : null,
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        // Timing badge.
+        if (ms != null)
+          Text(
+            '$ms ms',
+            style: theme.textTheme.labelSmall?.copyWith(color: activeColor),
+          ),
+      ],
     );
   }
 }

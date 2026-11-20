@@ -69,6 +69,15 @@ dependencies:
   intl: ^0.20.3
   crypto: ^3.0.8
 
+  # HTTP client used in the Phase 4A spike for streaming Vosk model downloads.
+  # Already a transitive dependency (via vosk_flutter); made explicit so the
+  # import in spike/speech_spike_screen.dart is not flagged by the analyzer.
+  http: ^0.13.5
+
+  # Zip extraction used in the Phase 4A spike to unpack downloaded Vosk models.
+  # Already a transitive dependency; made explicit for the same reason as http.
+  archive: ^3.1.8
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
