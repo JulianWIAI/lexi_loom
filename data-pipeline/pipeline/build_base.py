@@ -23,6 +23,7 @@ from pathlib import Path
 from pipeline.category_mapper import get_all_categories, map_topics
 from pipeline.db_schema import SCHEMA_VERSION, create_base_db
 from pipeline.entry_filter import EntryFilter
+from pipeline.entry_utils import stable_entry_key
 
 # Languages we build packs for.  Only translation targets in this set get
 # pending_link rows, so adding a language here and rebuilding base.db is the
@@ -67,11 +68,14 @@ _PROGRESS_INTERVAL: int = 10_000
 
 
 def _stable_key(word: str, pos: str, gloss: str) -> str:
-    """Generate a rebuild-stable concept identifier.
+    """Generate a rebuild-stable concept identifier stored in concept.stable_key.
 
     Uses a SHA-256 hash of the English gloss truncated to 8 hex characters.
     This keeps the key short while making accidental collisions extremely
     unlikely across the ~1 M entries in English Wiktionary.
+
+    Not to be confused with entry_utils.stable_entry_key(), which produces the
+    per-entry key stored in pending_link.entry_key.
 
     Args:
         word:  English headword, e.g. 'bank'.
@@ -230,13 +234,8 @@ def run_build_base(raw_dir: Path, out_dir: Path) -> None:
         # Collect concept_category pairs here and batch-insert every N concepts
         # to avoid holding a huge list in memory.
         cc_buffer: list[tuple[int, int]] = []
-        # link_buffer holds (lang_code, word_lower, pos, entry_idx, concept_id).
-        link_buffer: list[tuple[str, str, str, int, int]] = []
-
-        # entry_counters tracks how many times we have seen each (word_lower, pos)
-        # pair so that EN pending links carry a per-entry index.  This allows
-        # build_pack.py to give noun rows noun concepts and verb rows verb concepts.
-        entry_counters: dict[tuple[str, str], int] = {}
+        # link_buffer holds (lang_code, word_lower, pos, entry_key, concept_id).
+        link_buffer: list[tuple[str, str, str, str, int]] = []
 
         for entry in _stream_jsonl_gz(en_dump):
             # We only use entries from English Wiktionary for the concept pivot.
@@ -256,16 +255,22 @@ def run_build_base(raw_dir: Path, out_dir: Path) -> None:
                 skipped += 1
                 continue
 
-            # Determine the 0-based entry index for this (word_lower, pos) pair.
-            # EN entries of the same (word, pos) are numbered by dump order.
-            entry_key = (word.lower(), pos)
-            entry_idx = entry_counters.get(entry_key, 0)
-            entry_counters[entry_key] = entry_idx + 1
+            # Compute a stable entry key from (word, pos, first non-empty gloss).
+            # This replaces the previous ordinal entry_idx so that changes to the
+            # form-of detector do not shift concept assignments between builds.
+            first_gloss = ""
+            for s in entry.get('senses', []):
+                gs = s.get('glosses', [])
+                if gs and gs[0].strip():
+                    first_gloss = gs[0].strip()
+                    break
+            entry_key = stable_entry_key(word, pos, first_gloss)
 
             # Translations in Wiktextract are at the ENTRY level, not per-sense.
             # Collect them once and attach to every concept from this entry.
-            # DE/ES translation targets always use entry_idx=0 because the
-            # target-language dump order is independent of the English dump order.
+            # Non-EN translation targets use the sentinel entry_key="0" because
+            # the target-language dump order is independent of the English dump;
+            # only one entry per (word, pos) is expected for those languages.
             entry_trans: list[tuple[str, str]] = []  # [(lang_code, word_lower), ...]
             for trans in entry.get('translations', []):
                 lang = trans.get('code', '')
@@ -306,14 +311,14 @@ def run_build_base(raw_dir: Path, out_dir: Path) -> None:
                     if cat_id is not None:
                         cc_buffer.append((concept_id, cat_id))
 
-                # Pending link for English itself: include pos and entry_idx so that
-                # build_pack.py can match the exact entry when streaming the EN dump.
-                link_buffer.append(('en', word.lower(), pos, entry_idx, concept_id))
+                # Pending link for English itself: include pos and stable entry_key
+                # so that build_pack.py can match the exact entry when streaming.
+                link_buffer.append(('en', word.lower(), pos, entry_key, concept_id))
 
                 # Attach entry-level translations to every sense/concept.
-                # Translation targets use entry_idx=0 (see comment above).
+                # Translation targets use the sentinel "0" (see comment above).
                 for lang, trans_word in entry_trans:
-                    link_buffer.append((lang, trans_word, pos, 0, concept_id))
+                    link_buffer.append((lang, trans_word, pos, '0', concept_id))
                     link_count += 1
 
                 # Batch flush every _PROGRESS_INTERVAL concepts to bound memory use.
@@ -340,7 +345,7 @@ def run_build_base(raw_dir: Path, out_dir: Path) -> None:
 def _flush_buffers(
     cur: sqlite3.Cursor,
     cc_buffer: list[tuple[int, int]],
-    link_buffer: list[tuple[str, str, str, int, int]],
+    link_buffer: list[tuple[str, str, str, str, int]],
 ) -> None:
     """Batch-insert buffered concept_category and pending_link rows.
 
@@ -350,7 +355,7 @@ def _flush_buffers(
     Args:
         cur:         SQLite cursor.
         cc_buffer:   List of (concept_id, category_id) tuples.
-        link_buffer: List of (lang_code, word_lower, pos, entry_idx, concept_id) tuples.
+        link_buffer: List of (lang_code, word_lower, pos, entry_key, concept_id) tuples.
     """
     if cc_buffer:
         cur.executemany(
@@ -360,8 +365,8 @@ def _flush_buffers(
         )
     if link_buffer:
         cur.executemany(
-            # Insert pending translation links with per-entry granularity.
+            # Insert pending translation links; entry_key is a stable content hash.
             "INSERT OR IGNORE INTO pending_link"
-            "(lang_code, word_lower, pos, entry_idx, concept_id) VALUES (?, ?, ?, ?, ?)",
+            "(lang_code, word_lower, pos, entry_key, concept_id) VALUES (?, ?, ?, ?, ?)",
             link_buffer,
         )

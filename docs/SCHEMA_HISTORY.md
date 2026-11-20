@@ -131,16 +131,100 @@ sources = "kaikki_<lang>.jsonl.gz; tatoeba; freq_<lang>.txt"
 
 ---
 
-## Version 3  (not yet assigned)
+## Version 3  (Phase 0C Round 5b quality pass — 2026-11-20)
 
-Candidate changes that would trigger v3:
-- Adding the `related` table (Phase 2 related-words feature, see CLAUDE.md 10b).
-- Any Japanese-specific column additions (reading/romaji are already present
-  as nullable columns in the v2 `lemma` table, so simply shipping `pack_ja.db`
-  does **not** require a schema bump).
+Applies to: `base.db`, `pack_<lang>.db`.  All files must be rebuilt together;
+mixing v2 and v3 files is not supported.
 
-No v3 changes have been made yet.  This section will be updated before any v3
-pack is released.
+### base.db — changes from v2
+
+**`pending_link` table: `entry_idx INTEGER` replaced by `entry_key TEXT`**
+
+The previous ordinal `entry_idx` (count of entries seen so far for a given
+`(word_lower, pos)` pair) was fragile: any change to the form-of detector that
+caused entries to be skipped differently would shift the index and misroute
+concepts to the wrong lemma rows.  The new `entry_key` is a stable 12-hex-char
+SHA-256 hash of `(word + pos + first_sense_gloss)` computed by
+`entry_utils.stable_entry_key()`.  It is content-addressed rather than
+positional, so concept assignments survive rebuild changes.
+
+```sql
+-- v2
+CREATE TABLE pending_link (
+    lang_code  TEXT NOT NULL,
+    word_lower TEXT NOT NULL,
+    pos        TEXT NOT NULL,
+    entry_idx  INTEGER NOT NULL,   -- REMOVED: positional, unstable
+    concept_id INTEGER NOT NULL,
+    PRIMARY KEY (lang_code, word_lower, pos, entry_idx, concept_id)
+);
+
+-- v3
+CREATE TABLE pending_link (
+    lang_code  TEXT NOT NULL,
+    word_lower TEXT NOT NULL,
+    pos        TEXT NOT NULL,
+    entry_key  TEXT NOT NULL,      -- NEW: stable hash of (word, pos, first_gloss)
+    concept_id INTEGER NOT NULL,
+    PRIMARY KEY (lang_code, word_lower, pos, entry_key, concept_id)
+);
+```
+
+`pending_link` is a **pipeline-only staging table** — it is dropped from
+`base_app.db` by `export-app` and is never read by the app.  The app does not
+need to handle this change.
+
+### pack_`<lang>`.db — changes from v2
+
+**1. `form_index` table added** (new in v3)
+
+Stores inflected and variant forms of core lemmas for app-side morphological
+lookup.  Populated with all `forms[]` entries from core lemma Wiktextract
+entries, plus the top-20k frequency strings that map to any core lemma.
+
+```sql
+CREATE TABLE form_index (
+    form            TEXT NOT NULL,
+    form_unaccented TEXT NOT NULL,
+    lemma_id        INTEGER NOT NULL,
+    pos             TEXT,     -- POS tag of this form (from Wiktextract forms[].tags)
+    features        TEXT,     -- comma-separated morphological tags
+    PRIMARY KEY (form, lemma_id),
+    FOREIGN KEY (lemma_id) REFERENCES lemma(id)
+);
+CREATE INDEX idx_form_index_unaccented ON form_index(form_unaccented);
+```
+
+**App impact:** to find a lemma from an inflected form, query:
+```sql
+SELECT lemma_id FROM form_index
+WHERE form_unaccented = text_unaccented(search_string)
+```
+
+**2. `lemma_relation` table added** (new in v3)
+
+Stores synonym and antonym links extracted from Wiktionary sense data.
+`related_lemma_id` is set to the matching `lemma.id` when found in this pack,
+or `NULL` when the related word is not present.
+
+```sql
+CREATE TABLE lemma_relation (
+    lemma_id         INTEGER NOT NULL,
+    relation         TEXT NOT NULL,     -- 'syn' or 'ant'
+    related_text     TEXT NOT NULL,
+    related_lemma_id INTEGER,           -- NULL if not found in this pack
+    sense_hint       TEXT,
+    PRIMARY KEY (lemma_id, relation, related_text),
+    FOREIGN KEY (lemma_id) REFERENCES lemma(id)
+);
+CREATE INDEX idx_lemma_relation_lemma ON lemma_relation(lemma_id, relation);
+```
+
+**App impact:** to show synonyms for a lemma:
+```sql
+SELECT related_text, related_lemma_id FROM lemma_relation
+WHERE lemma_id = ? AND relation = 'syn'
+```
 
 ---
 
