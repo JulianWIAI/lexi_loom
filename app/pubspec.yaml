@@ -39,6 +39,10 @@ dependencies:
   # On-device translation via ML Kit (Android only, requires Google Play Services).
   google_mlkit_translation: ^0.11.0
 
+  # Platform speech-to-text for the Phase 4A spike and eventual Phase 4 features.
+  # Wraps the device's built-in recognizer (Google on-device voice on Android).
+  speech_to_text: ^7.0.0
+
   # Cross-platform paths to documents, support, and cache directories.
   path_provider: ^2.1.6
 

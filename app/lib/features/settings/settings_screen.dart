@@ -217,6 +217,14 @@ class SettingsScreen extends ConsumerWidget {
               ),
               onTap: () => context.goNamed(kRouteTranslationSpike),
             ),
+            ListTile(
+              leading: const Icon(Icons.mic_none),
+              title: const Text('Speech spike (4A)'),
+              subtitle: const Text(
+                'speech_to_text — accuracy measurement',
+              ),
+              onTap: () => context.goNamed(kRouteSpeechSpike),
+            ),
           ],
 
           const SizedBox(height: 24),

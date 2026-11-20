@@ -29,6 +29,7 @@ import '../features/splash/splash_screen.dart';
 import '../features/translate/translate_screen.dart';
 import '../features/word_detail/word_detail_args.dart';
 import '../features/word_detail/word_detail_screen.dart';
+import '../spike/speech_spike_screen.dart';
 import '../spike/translation_spike_screen.dart';
 import 'app_shell.dart';
 
@@ -61,6 +62,9 @@ const String kRouteTranslate = 'translate';
 
 /// Route name for the Phase 3A translation spike screen (debug only).
 const String kRouteTranslationSpike = 'translation-spike';
+
+/// Route name for the Phase 4A speech recognition spike screen (debug only).
+const String kRouteSpeechSpike = 'speech-spike';
 
 // ── Router instance ────────────────────────────────────────────────────────────
 
@@ -116,6 +120,15 @@ final GoRouter appRouter = GoRouter(
       name: kRouteTranslationSpike,
       builder: (BuildContext context, GoRouterState state) =>
           const TranslationSpikeScreen(),
+    ),
+
+    // Speech spike screen (Phase 4A) — debug-only, outside the shell.
+    // Remove after the Phase 4A spike report is recorded in DECISIONS.md.
+    GoRoute(
+      path: '/spike/speech',
+      name: kRouteSpeechSpike,
+      builder: (BuildContext context, GoRouterState state) =>
+          const SpeechSpikeScreen(),
     ),
 
     // Shell route: owns the NavigationBar / NavigationRail and renders its
