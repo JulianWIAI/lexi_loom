@@ -25,10 +25,11 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:speech_to_text/speech_to_text.dart';
-import 'package:vosk_flutter/vosk_flutter.dart';
 
 import '../services/platform_speech_recognition_service.dart';
 import '../services/speech_recognition_service.dart';
+import 'vosk_plugin_adapter.dart';
+import 'vosk_speech_controller.dart';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -243,14 +244,11 @@ class _LangState {
   /// Load time in milliseconds from [VoskFlutterPlugin.createModel].
   int? loadMs;
 
-  /// Active Vosk speech service after a successful load, used for recognition.
-  SpeechService? speechService;
-
-  /// Vosk recognizer held alongside [speechService] so it can be reused.
-  Recognizer? recognizer;
-
-  /// Vosk model held so it is not garbage-collected before recognition ends.
-  Model? model;
+  /// Active Vosk service handle after a successful load, used for recognition.
+  ///
+  /// The underlying Model/Recognizer/SpeechService are owned by
+  /// [VoskSpeechController]; we only hold the handle here.
+  VoskServiceHandle? speechService;
 }
 
 /// Availability of the platform STT engine for one language.
@@ -329,8 +327,10 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
   /// downloads when the user taps "Cancel" or the screen is disposed.
   final Map<String, http.Client> _downloadClients = {};
 
-  /// Vosk plugin singleton; created lazily when the first model is loaded.
-  VoskFlutterPlugin? _vosk;
+  /// Serialises Vosk model switches to avoid "SpeechService instance already
+  /// exists" PlatformExceptions when the user switches language quickly.
+  final VoskSpeechController _voskController =
+      VoskSpeechController(RealVoskPluginAdapter());
 
   // ── Platform phrase testing ───────────────────────────────────────────────
 
@@ -385,10 +385,8 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
     _voskPartialSub?.cancel();
     _voskResultSub?.cancel();
 
-    // Dispose all loaded Vosk speech services.
-    for (final _LangState s in _langStates.values) {
-      s.speechService?.dispose();
-    }
+    // Dispose the active Vosk model/service through the controller.
+    _voskController.dispose();
 
     _service.cancel();
     super.dispose();
@@ -639,8 +637,6 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
         s.diskBytes = 0;
         s.loadMs = null;
         s.error = null;
-        s.model = null;
-        s.recognizer = null;
         s.speechService = null;
       });
     }
@@ -648,11 +644,13 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
 
   // ── Vosk model load ───────────────────────────────────────────────────────
 
-  /// Loads the Vosk model for [lang] using [VoskFlutterPlugin.createModel].
+  /// Loads the Vosk model for [lang] via [VoskSpeechController].
   ///
-  /// On success, creates a recognizer and speech service so the Vosk mic
-  /// button for that language becomes enabled. On failure, records the full
-  /// exception text in [_LangState.error].
+  /// The controller serialises requests so rapid taps cannot create two
+  /// concurrent SpeechService instances (which would throw
+  /// PlatformException(INITIALIZE_FAIL, "SpeechService instance already
+  /// exists")).  On success the returned [VoskServiceHandle] is stored in
+  /// [_LangState.speechService] so the Vosk mic button becomes enabled.
   Future<void> _loadVoskModel(String lang) async {
     final _LangState state = _langStates[lang]!;
     final String slot = await _slotDir(lang);
@@ -666,29 +664,18 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
 
     final Stopwatch sw = Stopwatch()..start();
     try {
-      // Lazily create the plugin singleton on first use.
-      _vosk ??= VoskFlutterPlugin.instance();
-
-      // createModel completes via a native callback; may take several seconds.
-      final Model model = await _vosk!.createModel(modelDir);
-
-      // 16 kHz is the standard sample rate for all small Vosk models.
-      final Recognizer recognizer = await _vosk!.createRecognizer(
-        model: model,
-        sampleRate: 16000,
+      // loadModel disposes any previously active model before loading the new
+      // one, and queues concurrent calls so they never overlap.
+      final VoskServiceHandle handle = await _voskController.loadModel(
+        modelDir,
+        lang,
       );
-
-      // initSpeechService requests microphone permission; may throw
-      // MicrophoneAccessDeniedException if the user denies.
-      final SpeechService service = await _vosk!.initSpeechService(recognizer);
       sw.stop();
 
       if (mounted) {
         setState(() {
           state.stage = _VoskStage.loaded;
-          state.model = model;
-          state.recognizer = recognizer;
-          state.speechService = service;
+          state.speechService = handle;
           state.loadMs = sw.elapsedMilliseconds;
         });
       }
@@ -712,7 +699,7 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
   /// and records timing when the final result arrives.
   Future<void> _startVoskListening(int index) async {
     final _LangState state = _langStates[_selectedLang]!;
-    final SpeechService? service = state.speechService;
+    final VoskServiceHandle? service = state.speechService;
     if (service == null) return;
 
     // Cancel any previous subscriptions before starting a new session.
@@ -762,7 +749,7 @@ class _SpeechSpikeScreenState extends State<SpeechSpikeScreen> {
     final int? idx = _voskListeningIndex;
     if (idx == null) return;
 
-    final SpeechService? service = _langStates[_selectedLang]?.speechService;
+    final VoskServiceHandle? service = _langStates[_selectedLang]?.speechService;
     await service?.stop();
 
     // State update happens in the onResult listener above.
