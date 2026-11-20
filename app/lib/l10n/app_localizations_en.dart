@@ -181,4 +181,54 @@ class AppLocalizationsEn extends AppLocalizations {
   String ttsVoiceNotAvailable(String langCode) {
     return 'No voice installed for $langCode. Install it in Settings > Accessibility > Text-to-speech.';
   }
+
+  @override
+  String get navTranslate => 'Translate';
+
+  @override
+  String get translateTitle => 'Translate';
+
+  @override
+  String get translateBeta => 'Beta';
+
+  @override
+  String get translateSourceLang => 'Source language';
+
+  @override
+  String get translateTargetLang => 'Target language';
+
+  @override
+  String get translateInputHint => 'Enter text to translate…';
+
+  @override
+  String get translateButton => 'Translate';
+
+  @override
+  String get translateCopy => 'Copy';
+
+  @override
+  String translateModelNotInstalled(String lang) {
+    return 'Model for $lang is not installed';
+  }
+
+  @override
+  String get translateDownload => 'Download';
+
+  @override
+  String get translateDownloading => 'Downloading…';
+
+  @override
+  String translateHistory(int count) {
+    return 'History ($count)';
+  }
+
+  @override
+  String get translateHistoryClear => 'Clear history';
+
+  @override
+  String get translateHistoryEmpty => 'No translations yet.';
+
+  @override
+  String get translateNotAvailablePlatform =>
+      'Translation is not available on this platform.';
 }

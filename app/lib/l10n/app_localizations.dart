@@ -415,6 +415,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No voice installed for {langCode}. Install it in Settings > Accessibility > Text-to-speech.'**
   String ttsVoiceNotAvailable(String langCode);
+
+  /// Nav label for the Translate tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate'**
+  String get navTranslate;
+
+  /// AppBar title for the translate screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate'**
+  String get translateTitle;
+
+  /// Chip label marking the translate feature as Beta.
+  ///
+  /// In en, this message translates to:
+  /// **'Beta'**
+  String get translateBeta;
+
+  /// Dropdown label for source language picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Source language'**
+  String get translateSourceLang;
+
+  /// Dropdown label for target language picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Target language'**
+  String get translateTargetLang;
+
+  /// Hint text for the source text input field.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter text to translate…'**
+  String get translateInputHint;
+
+  /// Button label that triggers translation.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate'**
+  String get translateButton;
+
+  /// Tooltip for the copy button on translation output.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get translateCopy;
+
+  /// Banner text shown when the ML Kit model for the target language is missing.
+  ///
+  /// In en, this message translates to:
+  /// **'Model for {lang} is not installed'**
+  String translateModelNotInstalled(String lang);
+
+  /// Button label to download a missing ML Kit model.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get translateDownload;
+
+  /// In-progress state text for model download.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading…'**
+  String get translateDownloading;
+
+  /// Expansion tile header showing number of history entries.
+  ///
+  /// In en, this message translates to:
+  /// **'History ({count})'**
+  String translateHistory(int count);
+
+  /// Button to clear all translation history.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear history'**
+  String get translateHistoryClear;
+
+  /// Empty state text for the history list.
+  ///
+  /// In en, this message translates to:
+  /// **'No translations yet.'**
+  String get translateHistoryEmpty;
+
+  /// Shown when ML Kit is unavailable on the current platform.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation is not available on this platform.'**
+  String get translateNotAvailablePlatform;
 }
 
 class _AppLocalizationsDelegate

@@ -2,14 +2,15 @@
 ///
 /// Declares all named routes and exports [appRouter] — a [GoRouter] instance
 /// consumed by [LexiLoomApp] in app.dart. The shell route wraps Browse,
-/// Categories and Settings inside [AppShell], which provides the responsive
-/// bottom navigation bar or navigation rail depending on screen width.
+/// Categories, Translate and Settings inside [AppShell], which provides the
+/// responsive bottom navigation bar or navigation rail depending on screen width.
 ///
 /// Route hierarchy:
 ///   /splash            — SplashScreen (pack init; no shell)
 ///   /                  — AppShell
 ///     /browse          — BrowseScreen  (A-Z tab)
 ///     /categories      — CategoriesScreen
+///     /translate        — TranslateScreen (Phase 3B)
 ///     /settings        — SettingsScreen
 ///
 /// Architecture position: core layer — imported by app.dart only.
@@ -25,6 +26,7 @@ import '../features/categories/category_detail_screen.dart';
 import '../features/compare/compare_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/splash/splash_screen.dart';
+import '../features/translate/translate_screen.dart';
 import '../features/word_detail/word_detail_args.dart';
 import '../features/word_detail/word_detail_screen.dart';
 import '../spike/translation_spike_screen.dart';
@@ -53,6 +55,9 @@ const String kRouteCategoryDetail = 'category-detail';
 
 /// Route name for the compare screen (side-by-side word grid).
 const String kRouteCompare = 'compare';
+
+/// Route name for the translate screen (Phase 3B).
+const String kRouteTranslate = 'translate';
 
 /// Route name for the Phase 3A translation spike screen (debug only).
 const String kRouteTranslationSpike = 'translation-spike';
@@ -130,6 +135,12 @@ final GoRouter appRouter = GoRouter(
           name: kRouteCategories,
           builder: (BuildContext context, GoRouterState state) =>
               const CategoriesScreen(),
+        ),
+        GoRoute(
+          path: '/translate',
+          name: kRouteTranslate,
+          builder: (BuildContext context, GoRouterState state) =>
+              const TranslateScreen(),
         ),
         GoRoute(
           path: '/settings',

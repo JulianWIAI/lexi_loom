@@ -276,5 +276,56 @@
     "placeholders": {
       "langCode": { "type": "String" }
     }
-  }
+  },
+
+  "navTranslate": "Translate",
+  "@navTranslate": {"description": "Nav label for the Translate tab."},
+
+  "translateTitle": "Translate",
+  "@translateTitle": {"description": "AppBar title for the translate screen."},
+
+  "translateBeta": "Beta",
+  "@translateBeta": {"description": "Chip label marking the translate feature as Beta."},
+
+  "translateSourceLang": "Source language",
+  "@translateSourceLang": {"description": "Dropdown label for source language picker."},
+
+  "translateTargetLang": "Target language",
+  "@translateTargetLang": {"description": "Dropdown label for target language picker."},
+
+  "translateInputHint": "Enter text to translate…",
+  "@translateInputHint": {"description": "Hint text for the source text input field."},
+
+  "translateButton": "Translate",
+  "@translateButton": {"description": "Button label that triggers translation."},
+
+  "translateCopy": "Copy",
+  "@translateCopy": {"description": "Tooltip for the copy button on translation output."},
+
+  "translateModelNotInstalled": "Model for {lang} is not installed",
+  "@translateModelNotInstalled": {
+    "description": "Banner text shown when the ML Kit model for the target language is missing.",
+    "placeholders": {"lang": {"type": "String"}}
+  },
+
+  "translateDownload": "Download",
+  "@translateDownload": {"description": "Button label to download a missing ML Kit model."},
+
+  "translateDownloading": "Downloading…",
+  "@translateDownloading": {"description": "In-progress state text for model download."},
+
+  "translateHistory": "History ({count})",
+  "@translateHistory": {
+    "description": "Expansion tile header showing number of history entries.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+
+  "translateHistoryClear": "Clear history",
+  "@translateHistoryClear": {"description": "Button to clear all translation history."},
+
+  "translateHistoryEmpty": "No translations yet.",
+  "@translateHistoryEmpty": {"description": "Empty state text for the history list."},
+
+  "translateNotAvailablePlatform": "Translation is not available on this platform.",
+  "@translateNotAvailablePlatform": {"description": "Shown when ML Kit is unavailable on the current platform."}
 }

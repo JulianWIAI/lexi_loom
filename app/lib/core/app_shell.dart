@@ -1,8 +1,8 @@
 /// Responsive navigation shell for Lexi Loom.
 ///
-/// Wraps the three main tab destinations (A-Z Browse, Categories, Settings)
-/// in a [NavigationBar] when the screen is narrower than 600 dp, or in a
-/// [NavigationRail] when it is 600 dp or wider. The [child] argument is
+/// Wraps the four main tab destinations (A-Z Browse, Categories, Translate,
+/// Settings) in a [NavigationBar] when the screen is narrower than 600 dp, or
+/// in a [NavigationRail] when it is 600 dp or wider. The [child] argument is
 /// the currently active route widget provided by go_router's [ShellRoute].
 ///
 /// Architecture position: core layer — used by router.dart's ShellRoute.
@@ -42,7 +42,8 @@ class AppShell extends ConsumerWidget {
   // NavigationBar / NavigationRail selected-item indicator.
   static int _locationToIndex(String location) {
     if (location.startsWith('/categories')) return 1;
-    if (location.startsWith('/settings')) return 2;
+    if (location.startsWith('/translate')) return 2;
+    if (location.startsWith('/settings')) return 3;
     return 0; // /browse is the default
   }
 
@@ -52,6 +53,8 @@ class AppShell extends ConsumerWidget {
       case 1:
         context.goNamed(kRouteCategories);
       case 2:
+        context.goNamed(kRouteTranslate);
+      case 3:
         context.goNamed(kRouteSettings);
       default:
         context.goNamed(kRouteBrowse);
@@ -81,6 +84,11 @@ class AppShell extends ConsumerWidget {
         icon: const Icon(Icons.grid_view_outlined),
         selectedIcon: const Icon(Icons.grid_view),
         label: l10n.navCategories,
+      ),
+      _Destination(
+        icon: const Icon(Icons.translate_outlined),
+        selectedIcon: const Icon(Icons.translate),
+        label: l10n.navTranslate,
       ),
       _Destination(
         icon: const Icon(Icons.settings_outlined),
