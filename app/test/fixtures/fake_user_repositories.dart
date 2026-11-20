@@ -1,23 +1,23 @@
 /// Fake repository implementations for use in widget tests.
 ///
-/// [_FakeFavoritesRepository] and [_FakeHistoryRepository] override every
-/// method of their real counterparts to use plain [Stream.value] /
-/// [Stream.empty] values and async no-ops.  This prevents the Drift
-/// [QueryStream] teardown from scheduling a 0-duration [FakeAsync] timer when
-/// a stream subscription is cancelled during widget disposal, which would
-/// otherwise cause "Pending timers" failures in widget tests.
+/// [_FakeVocabRepository] implements [VocabRepository] with no-op streams and
+/// writes.  [_FakeHistoryRepository] subclasses [HistoryRepository] and
+/// overrides all methods similarly.  Both prevent Drift [QueryStream] teardown
+/// from scheduling a 0-duration [FakeAsync] timer when a stream subscription
+/// is cancelled during widget disposal, which would otherwise cause "Pending
+/// timers" failures in widget tests.
 ///
 /// Architecture position: test layer.
 library;
 
 import 'package:drift/native.dart';
 
-import 'package:lexi_loom/data/repositories/favorites_repository.dart';
 import 'package:lexi_loom/data/repositories/history_repository.dart';
+import 'package:lexi_loom/data/repositories/vocab_repository.dart';
 import 'package:lexi_loom/data/user_database.dart';
 import 'package:lexi_loom/data/user_database_provider.dart';
 
-/// Returns Riverpod overrides for [favoritesRepositoryProvider] and
+/// Returns Riverpod overrides for [vocabRepositoryProvider] and
 /// [historyRepositoryProvider] backed by no-op fake implementations.
 ///
 /// Usage:
@@ -27,50 +27,77 @@ import 'package:lexi_loom/data/user_database_provider.dart';
 ///   child: ...,
 /// )
 /// ```
-// Return type is List<dynamic> because riverpod's Override sealed class is
+// Return type is List<dynamic> because Riverpod's Override sealed class is
 // not exported from the public flutter_riverpod API.
 List<dynamic> fakeUserRepoOverrides() {
-  // The database is passed to the super constructor but never queried because
-  // all methods are overridden.  We use NativeDatabase.memory() so the
-  // constructor succeeds without opening a real file.
+  // The database is passed to the HistoryRepository super constructor but
+  // never queried because all methods are overridden.  NativeDatabase.memory()
+  // lets the constructor succeed without opening a real file.
   final UserDatabase db = UserDatabase.forTesting(NativeDatabase.memory());
   return [
-    favoritesRepositoryProvider.overrideWithValue(_FakeFavoritesRepository(db)),
+    vocabRepositoryProvider.overrideWithValue(_FakeVocabRepository()),
     historyRepositoryProvider.overrideWithValue(_FakeHistoryRepository(db)),
   ];
 }
 
 // ---------------------------------------------------------------------------
-// Fake repository subclasses
+// Fake repository implementations
 // ---------------------------------------------------------------------------
 
-/// [FavoritesRepository] that returns no-op streams and writes.
+/// [VocabRepository] that returns empty streams and no-op writes.
 ///
-/// All stream methods return [Stream.empty] or [Stream.value], avoiding any
-/// Drift [QueryStream] subscription and therefore avoiding the pending-timer
-/// teardown issue in widget tests.
-class _FakeFavoritesRepository extends FavoritesRepository {
-  _FakeFavoritesRepository(super.db);
+/// All stream methods return [Stream.empty] or constant [Stream.value]s,
+/// avoiding any Drift [QueryStream] subscription and therefore avoiding the
+/// pending-timer teardown issue in widget tests.
+class _FakeVocabRepository implements VocabRepository {
+  @override
+  Stream<List<VocabEntry>> watchAll({String? language, String? category}) =>
+      const Stream.empty();
 
   @override
-  Stream<List<Favorite>> watchAll() => const Stream.empty();
-
-  @override
-  Stream<bool> watchIsFavorite(String lemmaText, String lang) =>
+  Stream<bool> watchAnyAdded(String language, String headwordText) =>
       Stream.value(false);
 
   @override
-  Future<bool> isFavorite(String lemmaText, String lang) async => false;
+  Stream<bool> watchIsAdded(
+    String language,
+    String headwordText,
+    String englishGloss,
+  ) => Stream.value(false);
 
   @override
-  Future<void> add(String lemmaText, String lang, {int? lemmaId}) async {}
+  Future<void> add({
+    required String language,
+    required String headwordText,
+    int? lemmaId,
+    required String englishGloss,
+    String? senseLabel,
+    String? categoryName,
+    String? note,
+  }) async {}
 
   @override
-  Future<void> remove(String lemmaText, String lang) async {}
+  Future<void> removeById(int id) async {}
 
   @override
-  Future<bool> toggle(String lemmaText, String lang, {int? lemmaId}) async =>
-      false;
+  Future<void> removeByKey(
+    String language,
+    String headwordText,
+    String englishGloss,
+  ) async {}
+
+  @override
+  Future<List<VocabEntry>> findByWord(
+    String language,
+    String headwordText,
+  ) async => [];
+
+  @override
+  Stream<Map<String, int>> watchLanguageCounts() => Stream.value({});
+
+  @override
+  Stream<List<String?>> watchDistinctCategories({String? language}) =>
+      Stream.value([]);
 }
 
 /// [HistoryRepository] that records nothing and returns empty streams.

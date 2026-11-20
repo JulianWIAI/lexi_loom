@@ -1,9 +1,14 @@
-/// Drift (SQLite ORM) database for user-generated data: favorites and history.
+/// Drift (SQLite ORM) database for user-generated data: vocabulary and history.
 ///
 /// Intentionally separate from the read-only pack databases so user data
-/// survives pack upgrades and schema changes.  Tables use `lemmaText + lang`
-/// as the durable key; `lemmaId` is stored as a fast-lookup cache but may
-/// become stale if a pack is rebuilt — the app falls back to the text key.
+/// survives pack upgrades and schema changes.  Tables use `headwordText + language`
+/// (or `lemmaText + lang` for History) as the durable key; `lemmaId` is stored as
+/// a fast-lookup cache but may become stale if a pack is rebuilt.
+///
+/// Schema version: 2
+///   v1 → v2: Favorites table removed, VocabEntries added.  Existing favorite
+///   rows are migrated: headword and language are preserved; englishGloss is set
+///   to '' since favorites carried no sense information.
 ///
 /// The generated companion file `user_database.g.dart` is produced by running:
 ///   flutter pub run build_runner build --delete-conflicting-outputs
@@ -24,35 +29,71 @@ part 'user_database.g.dart';
 // Table definitions
 // ---------------------------------------------------------------------------
 
-/// User-starred words.
+/// Vocabulary entries saved by the user.
 ///
-/// [lemmaText] + [lang] is the stable key that survives pack rebuilds.
-/// [lemmaId] is optional — only valid while the same pack version is loaded.
-class Favorites extends Table {
+/// The unique constraint on `(language, headwordText, englishGloss)` is the
+/// durable key that survives pack rebuilds.  [lemmaId] is stored as an
+/// optional fast-lookup cache; treat it as stale when a pack is rebuilt.
+///
+/// SRS fields ([box], [streak], [dueAt], [lastReviewedAt], [masteredAt]) are
+/// reserved for future spaced-repetition features and default to zero / null.
+class VocabEntries extends Table {
   /// Auto-generated row ID.
   IntColumn get id => integer().autoIncrement()();
 
-  /// Headword text (display form), e.g. "bank".
-  TextColumn get lemmaText => text()();
+  /// BCP-47 language code, e.g. 'de'.
+  TextColumn get language => text()();
 
-  /// Language code, e.g. "en".
-  TextColumn get lang => text()();
+  /// Display form of the headword, e.g. 'Hand'.
+  TextColumn get headwordText => text()();
 
   /// Optional lemma ID in the current pack.  May be null or stale.
   IntColumn get lemmaId => integer().nullable()();
 
-  /// When this favorite was added.
-  DateTimeColumn get addedAt =>
-      dateTime().withDefault(currentDateAndTime)();
+  /// English sense label used as a stable key; '' for migrated favorites.
+  ///
+  /// Stored with [withDefault] so rows inserted without this field still have
+  /// a defined value rather than NULL, keeping the unique constraint valid.
+  TextColumn get englishGloss => text().withDefault(const Constant(''))();
 
-  /// Only one favorite per headword per language.
+  /// Human-readable sense label; reserved for future UI use.
+  TextColumn get senseLabel => text().nullable()();
+
+  /// Category display name, e.g. 'Finance'.  Null = uncategorised.
+  TextColumn get categoryName => text().nullable()();
+
+  /// When this entry was added to the vocabulary list.
+  DateTimeColumn get addedAt => dateTime().withDefault(currentDateAndTime)();
+
+  /// User note attached to this entry; reserved for future use.
+  TextColumn get note => text().nullable()();
+
+  /// SRS box (0 = new).  Higher values = less frequent review.
+  IntColumn get box => integer().withDefault(const Constant(0))();
+
+  /// SRS streak: consecutive correct reviews.
+  IntColumn get streak => integer().withDefault(const Constant(0))();
+
+  /// SRS: next review time as milliseconds since epoch.  Null = not scheduled.
+  IntColumn get dueAt => integer().nullable()();
+
+  /// SRS: when the entry was last reviewed; ms since epoch.
+  IntColumn get lastReviewedAt => integer().nullable()();
+
+  /// SRS: when the entry reached the mastered state; ms since epoch.
+  IntColumn get masteredAt => integer().nullable()();
+
+  /// Only one entry per (language, headword, englishGloss) triple.
   @override
   List<Set<Column>> get uniqueKeys => [
-    {lemmaText, lang},
+    {language, headwordText, englishGloss},
   ];
 }
 
 /// Recently viewed words (capped at 200, deduplicated per headword+language).
+///
+/// Deduplication is handled in code via upsert, not via a unique constraint,
+/// so History has no [uniqueKeys].
 class History extends Table {
   /// Auto-generated row ID.
   IntColumn get id => integer().autoIncrement()();
@@ -67,19 +108,18 @@ class History extends Table {
   IntColumn get lemmaId => integer().nullable()();
 
   /// When this word was last viewed.
-  DateTimeColumn get viewedAt =>
-      dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get viewedAt => dateTime().withDefault(currentDateAndTime)();
 }
 
 // ---------------------------------------------------------------------------
 // Database class
 // ---------------------------------------------------------------------------
 
-/// User database for favorites and history.
+/// User database for vocabulary entries and history.
 ///
 /// Open with the default constructor in production; use [UserDatabase.forTesting]
 /// to inject a custom executor (in-memory SQLite) in unit tests.
-@DriftDatabase(tables: [Favorites, History])
+@DriftDatabase(tables: [VocabEntries, History])
 class UserDatabase extends _$UserDatabase {
   /// Opens the user database from the app documents directory.
   UserDatabase() : super(_openConnection());
@@ -88,7 +128,68 @@ class UserDatabase extends _$UserDatabase {
   UserDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (Migrator m) async {
+      // Create all tables defined in the @DriftDatabase annotation.
+      await m.createAll();
+      // Create a partial index on due_at for efficient SRS queue queries.
+      await customStatement(
+        'CREATE INDEX IF NOT EXISTS idx_vocab_due_at ON vocab_entries(due_at)',
+      );
+    },
+    onUpgrade: (Migrator m, int from, int to) async {
+      if (from < 2) {
+        // v1 → v2: replace the old `favorites` table with `vocab_entries`.
+        //
+        // Create the new table using raw SQL.  We cannot call
+        // `m.createTable(vocabEntries)` here because the generated accessor
+        // `vocabEntries` does not exist until `build_runner` regenerates
+        // `user_database.g.dart`, which only happens after the Dart class is
+        // valid.  Using `customStatement` avoids that circular dependency and
+        // matches exactly what Drift would generate for this schema.
+        await customStatement('''
+          CREATE TABLE IF NOT EXISTS vocab_entries (
+            id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+            language TEXT NOT NULL,
+            headword_text TEXT NOT NULL,
+            lemma_id INTEGER,
+            english_gloss TEXT NOT NULL DEFAULT '',
+            sense_label TEXT,
+            category_name TEXT,
+            added_at INTEGER NOT NULL DEFAULT (strftime('%s','now') * 1000),
+            note TEXT,
+            box INTEGER NOT NULL DEFAULT 0,
+            streak INTEGER NOT NULL DEFAULT 0,
+            due_at INTEGER,
+            last_reviewed_at INTEGER,
+            mastered_at INTEGER,
+            UNIQUE (language, headword_text, english_gloss)
+          )
+        ''');
+
+        // Migrate existing favorites into vocab_entries.  The old schema had
+        // columns: id, lemma_text, lang, lemma_id, added_at.
+        // englishGloss defaults to '' (favorites carried no sense info).
+        await customStatement('''
+          INSERT OR IGNORE INTO vocab_entries
+            (language, headword_text, lemma_id, english_gloss, added_at)
+          SELECT lang, lemma_text, lemma_id, '', added_at
+          FROM favorites
+        ''');
+
+        // Create the SRS index on the newly populated table.
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS idx_vocab_due_at ON vocab_entries(due_at)',
+        );
+
+        // Drop the old favorites table now that data has been copied.
+        await customStatement('DROP TABLE IF EXISTS favorites');
+      }
+    },
+  );
 }
 
 // ---------------------------------------------------------------------------

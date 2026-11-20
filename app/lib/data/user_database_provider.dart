@@ -8,20 +8,22 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'repositories/favorites_repository.dart';
+import 'repositories/drift_vocab_repository.dart';
 import 'repositories/history_repository.dart';
+import 'repositories/vocab_repository.dart';
 import 'user_database.dart';
 
 /// Global provider for the shared [UserDatabase].
 ///
 /// Kept alive for the lifetime of the [ProviderScope].
-final userDatabaseProvider = Provider<UserDatabase>(
-  (_) => UserDatabase(),
-);
+final userDatabaseProvider = Provider<UserDatabase>((_) => UserDatabase());
 
-/// Provider for the [FavoritesRepository].
-final favoritesRepositoryProvider = Provider<FavoritesRepository>(
-  (ref) => FavoritesRepository(ref.watch(userDatabaseProvider)),
+/// Provider for the [VocabRepository].
+///
+/// Backed by [DriftVocabRepository]; swap the implementation here to change
+/// the backing store (e.g. for testing or a future cloud backend).
+final vocabRepositoryProvider = Provider<VocabRepository>(
+  (ref) => DriftVocabRepository(ref.watch(userDatabaseProvider)),
 );
 
 /// Provider for the [HistoryRepository].
