@@ -74,10 +74,12 @@ if ($SourceDir -eq "") {
 
 if ($AdbPath -eq "") {
     # Try ANDROID_HOME first, then the standard SDK location.
-    $Candidates = @(
-        if ($env:ANDROID_HOME) { Join-Path $env:ANDROID_HOME "platform-tools\adb.exe" },
-        Join-Path $env:LOCALAPPDATA "Android\Sdk\platform-tools\adb.exe"
-    )
+    # Build the list imperatively — PS 5.1 does not support if-expressions
+    # inside array literals.
+    $Candidates = @(Join-Path $env:LOCALAPPDATA "Android\Sdk\platform-tools\adb.exe")
+    if ($env:ANDROID_HOME) {
+        $Candidates = @(Join-Path $env:ANDROID_HOME "platform-tools\adb.exe") + $Candidates
+    }
     foreach ($c in $Candidates) {
         if ($c -and (Test-Path $c)) { $AdbPath = $c; break }
     }
