@@ -269,3 +269,57 @@ final japaneseDisplayProvider =
     AsyncNotifierProvider<JapaneseDisplayNotifier, String>(
       JapaneseDisplayNotifier.new,
     );
+
+// ── Online speech recognition consent ────────────────────────────────────────
+
+/// Notifier for the "Allow online speech recognition" toggle.
+///
+/// Defaults to false — the platform STT engine is never used without explicit
+/// user opt-in. When false only the Vosk offline engine is permitted.
+class AllowOnlineSpeechNotifier extends AsyncNotifier<bool> {
+  @override
+  Future<bool> build() async {
+    final SettingsService svc = await ref.watch(settingsServiceProvider.future);
+    return svc.getAllowOnlineSpeechRecognition();
+  }
+
+  /// Persists [allow] and notifies listeners.
+  Future<void> set(bool allow) async {
+    final SettingsService svc = await ref.read(settingsServiceProvider.future);
+    await svc.setAllowOnlineSpeechRecognition(allow);
+    state = AsyncData(allow);
+  }
+}
+
+/// Provider for the online-speech-recognition consent flag.
+final allowOnlineSpeechProvider =
+    AsyncNotifierProvider<AllowOnlineSpeechNotifier, bool>(
+      AllowOnlineSpeechNotifier.new,
+    );
+
+// ── Translate-screen slow TTS ─────────────────────────────────────────────────
+
+/// Notifier for the translate-screen slow-TTS toggle.
+///
+/// When true the speaker buttons on the Translate screen speak at
+/// [kTranslateSlowTtsRate] (0.5×) instead of the global speech rate.
+class TranslateSlowTtsNotifier extends AsyncNotifier<bool> {
+  @override
+  Future<bool> build() async {
+    final SettingsService svc = await ref.watch(settingsServiceProvider.future);
+    return svc.getTranslateSlowTts();
+  }
+
+  /// Persists [slow] and notifies listeners.
+  Future<void> set(bool slow) async {
+    final SettingsService svc = await ref.read(settingsServiceProvider.future);
+    await svc.setTranslateSlowTts(slow);
+    state = AsyncData(slow);
+  }
+}
+
+/// Provider for the translate-screen slow-TTS toggle.
+final translateSlowTtsProvider =
+    AsyncNotifierProvider<TranslateSlowTtsNotifier, bool>(
+      TranslateSlowTtsNotifier.new,
+    );

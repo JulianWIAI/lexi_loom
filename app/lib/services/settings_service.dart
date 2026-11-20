@@ -154,4 +154,29 @@ class SettingsService {
   /// or [kJapaneseDisplayKanaKanji].
   Future<void> setJapaneseDisplay(String mode) =>
       _prefs.setString(kPrefJapaneseDisplay, mode);
+
+  // ── Speech recognition ───────────────────────────────────────────────────────
+
+  /// Returns whether online speech recognition has been explicitly enabled.
+  ///
+  /// Defaults to false — the platform STT engine (which may send audio to
+  /// external servers) is never used unless the user opts in.
+  bool getAllowOnlineSpeechRecognition() =>
+      _prefs.getBool(kPrefAllowOnlineSpeech) ?? false;
+
+  /// Persists the online-speech-recognition consent flag.
+  Future<void> setAllowOnlineSpeechRecognition(bool allow) =>
+      _prefs.setBool(kPrefAllowOnlineSpeech, allow);
+
+  // ── Translate screen TTS ─────────────────────────────────────────────────────
+
+  /// Returns whether the slow-TTS toggle is active on the Translate screen.
+  ///
+  /// Defaults to false (normal rate).
+  bool getTranslateSlowTts() =>
+      _prefs.getBool(kPrefTranslateSlowTts) ?? false;
+
+  /// Persists the translate-screen slow-TTS toggle.
+  Future<void> setTranslateSlowTts(bool slow) =>
+      _prefs.setBool(kPrefTranslateSlowTts, slow);
 }

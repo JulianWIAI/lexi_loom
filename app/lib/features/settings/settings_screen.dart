@@ -67,6 +67,8 @@ class SettingsScreen extends ConsumerWidget {
     final String japaneseDisplay =
         ref.watch(japaneseDisplayProvider).asData?.value ??
         kJapaneseDisplayKanaRomaji;
+    final bool allowOnlineSpeech =
+        ref.watch(allowOnlineSpeechProvider).asData?.value ?? false;
 
     // Available languages come from the language table in base.db.
     final AsyncValue<PackManager> pmAsync = ref.watch(packManagerProvider);
@@ -207,6 +209,15 @@ class SettingsScreen extends ConsumerWidget {
             value: speechRate,
             onChanged: (double v) =>
                 ref.read(speechRateProvider.notifier).set(v),
+          ),
+
+          SwitchListTile(
+            secondary: const Icon(Icons.cloud_outlined),
+            title: Text(l10n.speechAllowOnline),
+            subtitle: Text(l10n.speechOnlineNotice),
+            value: allowOnlineSpeech,
+            onChanged: (bool v) =>
+                ref.read(allowOnlineSpeechProvider.notifier).set(v),
           ),
 
           ListTile(

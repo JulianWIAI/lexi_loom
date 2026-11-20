@@ -31,6 +31,7 @@ import '../../data/pack_manager_provider.dart';
 import '../../data/repositories/lemma_repository.dart';
 import '../../data/settings_providers.dart';
 import '../../l10n/app_localizations.dart';
+import '../../services/speech_engine_selector.dart';
 import '../word_detail/word_detail_args.dart';
 import 'headword_tile.dart';
 import 'letter_strip.dart';
@@ -86,6 +87,11 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   // ── Mic / speech-recognition state ─────────────────────────────────────────
   /// True while any speech engine is actively listening.
   bool _micListening = false;
+
+  /// The engine currently listening; null when not listening.
+  ///
+  /// Used to show the OFFLINE/ONLINE badge on the mic button.
+  SpeechEngine? _activeEngine;
 
   /// True when the platform STT engine is initialized and available.
   bool _platformSttReady = false;
@@ -153,21 +159,29 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   bool _voskReady(String lang) =>
       ref.read(speechModelManagerProvider.notifier).isReady(lang);
 
-  /// Tooltip shown on a disabled mic button.
-  String _micUnavailableReason(String lang) =>
-      'Download offline speech model in Settings → Speech models';
-
   // ── Mic start / stop ───────────────────────────────────────────────────────
 
-  /// Starts speech recognition: Vosk if model is ready, platform otherwise.
+  /// Starts speech recognition using the policy from [SpeechEngineSelector].
+  ///
+  /// Engine order: (a) Vosk if model is downloaded, (b) platform if the user
+  /// has enabled online speech AND the platform engine knows the language,
+  /// (c) disabled (button is never tapped when [SpeechEngine.none]).
   Future<void> _startListening() async {
     final String lang =
         ref.read(dictLanguageProvider).asData?.value ?? 'en';
-    if (_voskReady(lang)) {
+    final bool allowOnline =
+        ref.read(allowOnlineSpeechProvider).asData?.value ?? false;
+    final SpeechEngine engine = const SpeechEngineSelector().select(
+      voskReady: _voskReady(lang),
+      allowOnline: allowOnline,
+      platformSupportsLang: _platformSttReady && _platformSttLangs.contains(lang),
+    );
+    if (engine == SpeechEngine.vosk) {
       await _startVoskListening(lang);
-    } else {
+    } else if (engine == SpeechEngine.platform) {
       await _startPlatformListening(lang);
     }
+    // SpeechEngine.none: button is disabled, so this branch is never reached.
   }
 
   Future<void> _startVoskListening(String lang) async {
@@ -175,7 +189,10 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
         await ref.read(speechModelManagerProvider.notifier).modelPath(lang);
     if (path == null || !mounted) return;
 
-    setState(() => _micListening = true);
+    setState(() {
+      _micListening = true;
+      _activeEngine = SpeechEngine.vosk;
+    });
 
     try {
       final VoskSpeechController ctrl =
@@ -199,6 +216,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
           setState(() {
             _searchQuery = text;
             _micListening = false;
+            _activeEngine = null;
           });
           _voskHandle = null;
           if (text.isNotEmpty) _onSearchChanged(text);
@@ -207,7 +225,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
 
       await handle.start();
     } catch (_) {
-      if (mounted) setState(() => _micListening = false);
+      if (mounted) setState(() { _micListening = false; _activeEngine = null; });
     }
   }
 
@@ -216,7 +234,10 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     final bool ok = await _platformStt!.initialize(onError: (_) {});
     if (!ok || !mounted) return;
 
-    setState(() => _micListening = true);
+    setState(() {
+      _micListening = true;
+      _activeEngine = SpeechEngine.platform;
+    });
 
     await _platformStt!.listen(
       onResult: (result) {
@@ -228,6 +249,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
           setState(() {
             _searchQuery = text;
             _micListening = false;
+            _activeEngine = null;
           });
           if (text.isNotEmpty) _onSearchChanged(text);
         }
@@ -252,7 +274,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     } else {
       await _platformStt?.stop();
     }
-    if (mounted) setState(() => _micListening = false);
+    if (mounted) setState(() { _micListening = false; _activeEngine = null; });
   }
 
   /// Parses a Vosk JSON result string and returns the value for [key].
@@ -413,8 +435,15 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     // downloading without requiring a manual refresh.
     final bool voskReady =
         ref.watch(speechModelManagerProvider)[dictLang]?.isReady ?? false;
-    final bool micEnabled =
-        voskReady || (_platformSttReady && _platformSttLangs.contains(dictLang));
+    final bool allowOnline =
+        ref.watch(allowOnlineSpeechProvider).asData?.value ?? false;
+    final SpeechEngine selectedEngine = const SpeechEngineSelector().select(
+      voskReady: voskReady,
+      allowOnline: allowOnline,
+      platformSupportsLang:
+          _platformSttReady && _platformSttLangs.contains(dictLang),
+    );
+    final bool micEnabled = selectedEngine != SpeechEngine.none;
 
     // Initial load: when _pageData is empty and a repo is available.
     if (_pageData.isEmpty && repo != null && !_isLoadingMore && _hasMore) {
@@ -444,18 +473,27 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                     },
                   )
                 : _micListening
-                    ? IconButton(
-                        icon: Icon(
-                          Icons.mic_none,
-                          color: Theme.of(context).colorScheme.primary,
+                    // Show OFFLINE/ONLINE badge while listening.
+                    ? Badge(
+                        label: Text(
+                          _activeEngine == SpeechEngine.vosk
+                              ? l10n.micListeningOffline
+                              : l10n.micListeningOnline,
+                          style: const TextStyle(fontSize: 9),
                         ),
-                        tooltip: 'Stop listening',
-                        onPressed: _stopListening,
+                        child: IconButton(
+                          icon: Icon(
+                            Icons.mic_none,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          tooltip: 'Stop listening',
+                          onPressed: _stopListening,
+                        ),
                       )
                     : Tooltip(
                         message: micEnabled
                             ? 'Search by voice'
-                            : _micUnavailableReason(dictLang),
+                            : l10n.micUnavailableHint,
                         child: IconButton(
                           icon: Icon(
                             micEnabled ? Icons.mic : Icons.mic_off,

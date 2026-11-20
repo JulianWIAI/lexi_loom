@@ -379,5 +379,38 @@
   "@dialogCancel": {"description": "Generic cancel label for confirmation dialogs."},
 
   "dialogClear": "Clear",
-  "@dialogClear": {"description": "Generic clear/confirm label for destructive dialogs."}
+  "@dialogClear": {"description": "Generic clear/confirm label for destructive dialogs."},
+
+  "speechAllowOnline": "Allow online speech recognition",
+  "@speechAllowOnline": {"description": "Label for the toggle that permits the platform STT engine (which may send audio to external servers)."},
+
+  "speechOnlineNotice": "Audio is sent to Google's servers when this is on.",
+  "@speechOnlineNotice": {"description": "Privacy notice shown beneath the online-speech toggle."},
+
+  "micListeningOffline": "OFFLINE",
+  "@micListeningOffline": {"description": "Badge label on the mic button when listening via the offline (Vosk) engine."},
+
+  "micListeningOnline": "ONLINE",
+  "@micListeningOnline": {"description": "Badge label on the mic button when listening via the platform (online) engine."},
+
+  "micUnavailableHint": "Download an offline speech model in Settings → Speech models",
+  "@micUnavailableHint": {"description": "Tooltip/hint shown on the disabled mic button when no engine is available."},
+
+  "translateSpeakSource": "Speak input text",
+  "@translateSpeakSource": {"description": "Tooltip for the speaker button that reads the translate-screen input text."},
+
+  "translateSpeakTarget": "Speak translation",
+  "@translateSpeakTarget": {"description": "Tooltip for the speaker button that reads the translate-screen output text."},
+
+  "translateSlowSpeed": "Slow speed",
+  "@translateSlowSpeed": {"description": "Tooltip for the slow-speed toggle on the Translate screen speaker buttons."},
+
+  "translateNoVoice": "No voice installed for {language}",
+  "@translateNoVoice": {
+    "description": "Message shown when TTS has no voice for a language on the Translate screen.",
+    "placeholders": {"language": {"type": "String"}}
+  },
+
+  "translateMicInput": "Dictate input",
+  "@translateMicInput": {"description": "Tooltip for the mic button in the Translate screen input field."}
 }

@@ -275,4 +275,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dialogClear => 'Clear';
+
+  @override
+  String get speechAllowOnline => 'Allow online speech recognition';
+
+  @override
+  String get speechOnlineNotice =>
+      'Audio is sent to Google\'s servers when this is on.';
+
+  @override
+  String get micListeningOffline => 'OFFLINE';
+
+  @override
+  String get micListeningOnline => 'ONLINE';
+
+  @override
+  String get micUnavailableHint =>
+      'Download an offline speech model in Settings → Speech models';
+
+  @override
+  String get translateSpeakSource => 'Speak input text';
+
+  @override
+  String get translateSpeakTarget => 'Speak translation';
+
+  @override
+  String get translateSlowSpeed => 'Slow speed';
+
+  @override
+  String translateNoVoice(String language) {
+    return 'No voice installed for $language';
+  }
+
+  @override
+  String get translateMicInput => 'Dictate input';
 }

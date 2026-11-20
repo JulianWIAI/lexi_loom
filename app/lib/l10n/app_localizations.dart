@@ -589,6 +589,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clear'**
   String get dialogClear;
+
+  /// Label for the toggle that permits the platform STT engine (which may send audio to external servers).
+  ///
+  /// In en, this message translates to:
+  /// **'Allow online speech recognition'**
+  String get speechAllowOnline;
+
+  /// Privacy notice shown beneath the online-speech toggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio is sent to Google\'s servers when this is on.'**
+  String get speechOnlineNotice;
+
+  /// Badge label on the mic button when listening via the offline (Vosk) engine.
+  ///
+  /// In en, this message translates to:
+  /// **'OFFLINE'**
+  String get micListeningOffline;
+
+  /// Badge label on the mic button when listening via the platform (online) engine.
+  ///
+  /// In en, this message translates to:
+  /// **'ONLINE'**
+  String get micListeningOnline;
+
+  /// Tooltip/hint shown on the disabled mic button when no engine is available.
+  ///
+  /// In en, this message translates to:
+  /// **'Download an offline speech model in Settings → Speech models'**
+  String get micUnavailableHint;
+
+  /// Tooltip for the speaker button that reads the translate-screen input text.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak input text'**
+  String get translateSpeakSource;
+
+  /// Tooltip for the speaker button that reads the translate-screen output text.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak translation'**
+  String get translateSpeakTarget;
+
+  /// Tooltip for the slow-speed toggle on the Translate screen speaker buttons.
+  ///
+  /// In en, this message translates to:
+  /// **'Slow speed'**
+  String get translateSlowSpeed;
+
+  /// Message shown when TTS has no voice for a language on the Translate screen.
+  ///
+  /// In en, this message translates to:
+  /// **'No voice installed for {language}'**
+  String translateNoVoice(String language);
+
+  /// Tooltip for the mic button in the Translate screen input field.
+  ///
+  /// In en, this message translates to:
+  /// **'Dictate input'**
+  String get translateMicInput;
 }
 
 class _AppLocalizationsDelegate

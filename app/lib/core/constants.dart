@@ -131,3 +131,20 @@ const double kSpeechRateMax = 1.0;
 
 /// Default TTS speech rate (flutter_tts normal rate).
 const double kSpeechRateDefault = 0.5;
+
+// ── Speech recognition ────────────────────────────────────────────────────────
+
+/// SharedPreferences key for "Allow online speech recognition" (bool, default false).
+///
+/// When false the app only uses the bundled Vosk engine. When true the platform
+/// STT engine (Google) is permitted as a fallback — audio leaves the device.
+const String kPrefAllowOnlineSpeech = 'allow_online_speech';
+
+/// SharedPreferences key for the translate-screen slow-TTS toggle (bool).
+///
+/// When true both speaker buttons on the Translate screen speak at
+/// [kTranslateSlowTtsRate] instead of the global speech rate.
+const String kPrefTranslateSlowTts = 'translate_slow_tts';
+
+/// TTS rate used when the slow-speed toggle is active on the Translate screen.
+const double kTranslateSlowTtsRate = 0.5;
