@@ -43,6 +43,14 @@ dependencies:
   # Wraps the device's built-in recognizer (Google on-device voice on Android).
   speech_to_text: ^7.0.0
 
+  # Checks whether Google Play Services are available and up-to-date on the device.
+  # Used in the Phase 3A spike to diagnose silent ML Kit model-download failures.
+  google_api_availability: ^5.1.0
+
+  # Detects current network connectivity type (Wi-Fi, mobile, none).
+  # Used in the Phase 3A spike to gate model downloads behind a Wi-Fi check.
+  connectivity_plus: ^6.0.0
+
   # Cross-platform paths to documents, support, and cache directories.
   path_provider: ^2.1.6
 

@@ -929,3 +929,53 @@ The fixture `test/fixtures/pack_en.sql` already contains this table with 3 test 
 | Perf pack default rows | 150 000 (`--rows N` to override) |
 | sqlite3 on Windows | 3.54.1, FTS5 confirmed ✓ |
 | sqlite3 on Android | **not yet verified** ← do this first |
+
+---
+
+## Session 2 Round 5b — Translation spike diagnostics + offline translation options
+
+### Play Services findings (Honor TFY-LX1, Android 13 international)
+
+ML Kit model downloads returned immediately but models were never installed.
+Diagnosis: on the Honor TFY-LX1 (HarmonyOS-based), Google Play Services may be
+present but restricted — `GoogleApiAvailability.checkGooglePlayServicesAvailability()`
+returns the actual status. The screen now shows the status code and a 60-second
+timeout so the failure mode is explicit rather than silent.
+
+**What to check on the device:**
+1. Settings → Apps → Google Play Services — is it present and enabled?
+2. Settings → Google → (check for account / device policy restrictions)
+3. Run the diagnostics card in the spike screen and report the Play Services status code.
+
+### Offline translation fallback options
+
+If ML Kit is confirmed unavailable on this device or on target devices without
+Play Services, here are the main offline alternatives.
+
+| Option | Model size per pair | License | Flutter/Android integration | Expected quality | Recommendation |
+|--------|--------------------|---------|-----------------------------|-----------------|----------------|
+| **Bergamot / Firefox Translations** (Mozilla) | ~15–30 MB | MPL 2.0 (engine) + various (models) | No Flutter package; JNI/MethodChannel needed. High effort. | Good for en↔{de,es,fr,it}; weaker for nl; no ja | Long-term best option if effort is justified |
+| **OPUS-MT via ONNX Runtime** | ~100–200 MB int8 per pair | CC BY 4.0 (models) | `onnxruntime` Flutter package exists on pub.dev. Medium effort: download converted models + call via isolate. | Moderate; varies by pair | **Recommended short-term path** |
+| **Argos Translate** | ~100–150 MB per pair | MIT (engine) + CC BY 4.0 (models) | Python runtime required; not feasible in a Flutter app without forking | Good for supported pairs | Not viable directly |
+| **ML Kit (current)** | ~30 MB per language | Google (proprietary) | `google_mlkit_translation` ✓ | Very good | Blocked on Play Services–restricted devices |
+
+**Recommended path:**
+1. Run the updated spike screen on the device and record the Play Services status code.
+2. If Play Services are confirmed unavailable: prototype OPUS-MT via `onnxruntime`
+   (the `onnxruntime` package provides a Dart/Flutter API for running `.onnx` models).
+   Pre-converted quantized OPUS-MT models are available from Helsinki NLP's GitHub
+   (search `Helsinki-NLP/OPUS-MT-train` for ONNX exports) and from HuggingFace.
+3. Each model is a single `.onnx` file (~100-200 MB); download once into the app's
+   documents directory, same pattern as the planned Vosk speech models.
+4. If Play Services ARE available but downloads fail: investigate device policy or
+   network proxy blocking `dl.google.com`; try with Wi-Fi vs. mobile data.
+
+**Spike 3A measurement table** (fill in after running on device):
+
+| Lang pair | Model installed | Cold translate (ms) | Warm translate (ms) | Quality notes |
+|-----------|----------------|---------------------|---------------------|---------------|
+| en → de   |                |                     |                     |               |
+| en → fr   |                |                     |                     |               |
+| en → es   |                |                     |                     |               |
+| de → en   |                |                     |                     |               |
+| en → ja   |                |                     |                     |               |
