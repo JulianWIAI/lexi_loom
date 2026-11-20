@@ -439,5 +439,50 @@
   },
 
   "translateMicInput": "Dictate input",
-  "@translateMicInput": {"description": "Tooltip for the mic button in the Translate screen input field."}
+  "@translateMicInput": {"description": "Tooltip for the mic button in the Translate screen input field."},
+
+  "navVocab": "Vocabulary",
+  "@navVocab": {"description": "Bottom-nav / rail label for the Vocabulary tab."},
+
+  "vocabTitle": "Vocabulary",
+  "@vocabTitle": {"description": "AppBar title for the Vocabulary screen."},
+
+  "vocabEmpty": "No words saved yet.",
+  "@vocabEmpty": {"description": "Empty-state headline when the vocabulary list is empty."},
+
+  "vocabEmptyHint": "Open any non-English word and tap “Add to vocabulary”.",
+  "@vocabEmptyHint": {"description": "Empty-state hint shown below the empty headline."},
+
+  "vocabAddButton": "Add to vocabulary",
+  "@vocabAddButton": {"description": "Tooltip/label for the add-to-vocabulary button on the word detail screen and browse list."},
+
+  "vocabAddThisSense": "Add this meaning",
+  "@vocabAddThisSense": {"description": "Label on the per-sense 'add this meaning' button inside a POS section."},
+
+  "vocabAdded": "Added to vocabulary",
+  "@vocabAdded": {"description": "Snackbar message after a word is added to vocabulary."},
+
+  "vocabRemoved": "Removed from vocabulary",
+  "@vocabRemoved": {"description": "Snackbar message after a word is removed from vocabulary (swipe-delete)."},
+
+  "vocabUndo": "Undo",
+  "@vocabUndo": {"description": "Snackbar action label to undo the last vocabulary add or remove."},
+
+  "vocabFilterAll": "All",
+  "@vocabFilterAll": {"description": "Language filter chip label meaning 'show all languages'."},
+
+  "vocabCategoryAll": "All categories",
+  "@vocabCategoryAll": {"description": "Category dropdown option meaning 'show all categories'."},
+
+  "vocabCategoryUncategorized": "Uncategorized",
+  "@vocabCategoryUncategorized": {"description": "Category dropdown option for entries where categoryName is null."},
+
+  "vocabSearchHint": "Search vocabulary",
+  "@vocabSearchHint": {"description": "Placeholder text in the vocab-screen search field."},
+
+  "vocabDeletedSnackbar": "Deleted",
+  "@vocabDeletedSnackbar": {"description": "Snackbar message after a vocab entry is swiped to delete."},
+
+  "vocabAlreadyAdded": "Already in vocabulary",
+  "@vocabAlreadyAdded": {"description": "Tooltip on the add button when the word is already in the vocabulary list."}
 }

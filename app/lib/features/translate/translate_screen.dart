@@ -238,20 +238,21 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
       final String result = await svc.translate(text, _fromLang, _toLang);
       if (!mounted) return;
       setState(() => _output = result);
-      ref.read(translationHistoryProvider.notifier).add(
-        TranslationEntry(
-          sourceText: text,
-          translatedText: result,
-          fromLang: _fromLang,
-          toLang: _toLang,
-          timestamp: DateTime.now(),
-        ),
-      );
+      ref
+          .read(translationHistoryProvider.notifier)
+          .add(
+            TranslationEntry(
+              sourceText: text,
+              translatedText: result,
+              fromLang: _fromLang,
+              toLang: _toLang,
+              timestamp: DateTime.now(),
+            ),
+          );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Translation failed: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Translation failed: $e')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -266,9 +267,8 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
       await svc.ensureModel(_toLang);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Download failed: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Download failed: $e')));
     } finally {
       if (mounted) setState(() => _downloading = false);
     }
@@ -281,14 +281,9 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
   ///
   /// Uses [kTranslateSlowTtsRate] when the slow-speed toggle is active.
   Future<void> _speak(String text, String lang) async {
-    final bool slow =
-        ref.read(translateSlowTtsProvider).asData?.value ?? false;
+    final bool slow = ref.read(translateSlowTtsProvider).asData?.value ?? false;
     await _tts.stop();
-    await _tts.speak(
-      text,
-      lang,
-      rate: slow ? kTranslateSlowTtsRate : null,
-    );
+    await _tts.speak(text, lang, rate: slow ? kTranslateSlowTtsRate : null);
   }
 
   // ── Mic helpers ────────────────────────────────────────────────────────────
@@ -315,8 +310,9 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
   }
 
   Future<void> _startVoskListening(String lang) async {
-    final String? path =
-        await ref.read(speechModelManagerProvider.notifier).modelPath(lang);
+    final String? path = await ref
+        .read(speechModelManagerProvider.notifier)
+        .modelPath(lang);
     if (path == null || !mounted) return;
 
     setState(() {
@@ -350,7 +346,12 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
 
       await handle.start();
     } catch (_) {
-      if (mounted) setState(() { _micListening = false; _activeMicEngine = null; });
+      if (mounted) {
+        setState(() {
+          _micListening = false;
+          _activeMicEngine = null;
+        });
+      }
     }
   }
 
@@ -394,7 +395,12 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
     } else {
       await _platformStt?.stop();
     }
-    if (mounted) setState(() { _micListening = false; _activeMicEngine = null; });
+    if (mounted) {
+      setState(() {
+        _micListening = false;
+        _activeMicEngine = null;
+      });
+    }
   }
 
   String _extractVoskText(String json, String key) {
@@ -434,9 +440,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
           ],
         ),
       ),
-      body: svc == null
-          ? _buildNotAvailable(l10n)
-          : _buildContent(l10n),
+      body: svc == null ? _buildNotAvailable(l10n) : _buildContent(l10n),
     );
   }
 
@@ -494,10 +498,10 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
   Widget _buildLanguagePickers(AppLocalizations l10n) {
     return Row(
       children: [
-        Expanded(child: _buildLangDropdown(
-          _fromLang,
-          l10n.translateSourceLang,
-          (String? code) {
+        Expanded(
+          child: _buildLangDropdown(_fromLang, l10n.translateSourceLang, (
+            String? code,
+          ) {
             if (code != null) {
               setState(() {
                 _fromLang = code;
@@ -506,8 +510,8 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
               });
               _checkVoices();
             }
-          },
-        )),
+          }),
+        ),
         Semantics(
           label: 'Swap languages',
           child: IconButton(
@@ -516,10 +520,10 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
             onPressed: _swap,
           ),
         ),
-        Expanded(child: _buildLangDropdown(
-          _toLang,
-          l10n.translateTargetLang,
-          (String? code) {
+        Expanded(
+          child: _buildLangDropdown(_toLang, l10n.translateTargetLang, (
+            String? code,
+          ) {
             if (code != null) {
               setState(() {
                 _toLang = code;
@@ -530,8 +534,8 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
               _checkModel();
               _checkVoices();
             }
-          },
-        )),
+          }),
+        ),
       ],
     );
   }
@@ -552,10 +556,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
           underline: const SizedBox.shrink(),
           items: [
             for (final _LangOption opt in _kLanguages)
-              DropdownMenuItem<String>(
-                value: opt.code,
-                child: Text(opt.name),
-              ),
+              DropdownMenuItem<String>(value: opt.code, child: Text(opt.name)),
           ],
           onChanged: onChanged,
         ),
@@ -607,8 +608,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
   /// Row of action buttons below the source input (speaker + slow toggle).
   Widget _buildSourceTtsRow(AppLocalizations l10n, bool slowTts) {
     final bool voiceOk = _sourceVoiceAvailable ?? false;
-    final String noVoiceMsg =
-        l10n.translateNoVoice(_fromLang.toUpperCase());
+    final String noVoiceMsg = l10n.translateNoVoice(_fromLang.toUpperCase());
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
@@ -640,9 +640,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
           children: [
             const Icon(Icons.warning_amber_outlined),
             const SizedBox(width: 8),
-            Expanded(
-              child: Text(l10n.translateModelNotInstalled(_toLang)),
-            ),
+            Expanded(child: Text(l10n.translateModelNotInstalled(_toLang))),
             const SizedBox(width: 8),
             _downloading
                 ? const SizedBox(
@@ -681,8 +679,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
   Widget _buildOutput(AppLocalizations l10n, bool slowTts) {
     final String output = _output!;
     final bool voiceOk = _targetVoiceAvailable ?? false;
-    final String noVoiceMsg =
-        l10n.translateNoVoice(_toLang.toUpperCase());
+    final String noVoiceMsg = l10n.translateNoVoice(_toLang.toUpperCase());
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -691,9 +688,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
           width: double.infinity,
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            border: Border.all(
-              color: Theme.of(context).colorScheme.outline,
-            ),
+            border: Border.all(color: Theme.of(context).colorScheme.outline),
             borderRadius: BorderRadius.circular(8),
           ),
           child: SelectableText(output),
@@ -734,10 +729,9 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
   Widget _buildHistory(AppLocalizations l10n) {
     final history = ref.watch(translationHistoryProvider);
     final List<TranslationEntry> entries = history.entries;
-    final List<TranslationEntry> recent =
-        entries.length > _kHistoryDisplayCount
-            ? entries.sublist(0, _kHistoryDisplayCount)
-            : entries;
+    final List<TranslationEntry> recent = entries.length > _kHistoryDisplayCount
+        ? entries.sublist(0, _kHistoryDisplayCount)
+        : entries;
 
     return ExpansionTile(
       title: Text(l10n.translateHistory(entries.length)),
@@ -795,9 +789,7 @@ class _SlowToggle extends ConsumerWidget {
       child: IconButton(
         icon: Icon(
           Icons.speed,
-          color: value
-              ? Theme.of(context).colorScheme.primary
-              : null,
+          color: value ? Theme.of(context).colorScheme.primary : null,
         ),
         onPressed: () =>
             ref.read(translateSlowTtsProvider.notifier).set(!value),

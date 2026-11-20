@@ -43,7 +43,7 @@ class AppShell extends ConsumerWidget {
   static int _locationToIndex(String location) {
     if (location.startsWith('/categories')) return 1;
     if (location.startsWith('/translate')) return 2;
-    if (location.startsWith('/favorites')) return 3;
+    if (location.startsWith('/vocab')) return 3;
     if (location.startsWith('/history')) return 4;
     if (location.startsWith('/settings')) return 5;
     return 0; // /browse is the default
@@ -57,7 +57,7 @@ class AppShell extends ConsumerWidget {
       case 2:
         context.goNamed(kRouteTranslate);
       case 3:
-        context.goNamed(kRouteFavorites);
+        context.goNamed(kRouteVocab);
       case 4:
         context.goNamed(kRouteHistory);
       case 5:
@@ -75,8 +75,7 @@ class AppShell extends ConsumerWidget {
     final double width = MediaQuery.sizeOf(context).width;
 
     // Show the tray bar only when there is at least one entry.
-    final bool hasTray =
-        ref.watch(compareTrayProvider).entries.isNotEmpty;
+    final bool hasTray = ref.watch(compareTrayProvider).entries.isNotEmpty;
 
     // Build the shared list of navigation destinations once so both widgets
     // (bar and rail) use identical labels and icons.
@@ -97,9 +96,9 @@ class AppShell extends ConsumerWidget {
         label: l10n.navTranslate,
       ),
       _Destination(
-        icon: const Icon(Icons.star_outline),
-        selectedIcon: const Icon(Icons.star),
-        label: l10n.navFavorites,
+        icon: const Icon(Icons.bookmark_outline),
+        selectedIcon: const Icon(Icons.bookmark),
+        label: l10n.navVocab,
       ),
       _Destination(
         icon: const Icon(Icons.history_outlined),

@@ -15,6 +15,7 @@ import '../../data/models/pos_section.dart';
 import '../../data/models/sense_group.dart';
 import '../../data/pack_manager_provider.dart';
 import '../../data/settings_providers.dart';
+import '../vocab/add_vocab_button.dart';
 import 'language_card.dart';
 
 /// Renders a single [PosSection] including sense-chip bar and language cards.
@@ -147,6 +148,19 @@ class _PosSectionWidgetState extends ConsumerState<PosSectionWidget> {
                 ),
               ),
             ),
+            // "Add this meaning" button: saves the currently selected sense
+            // to the vocabulary list.  Hidden for English dictionary words
+            // (English is the gloss language, not a learning target).
+            if (widget.dictLang != 'en')
+              Align(
+                alignment: Alignment.centerLeft,
+                child: AddVocabButton(
+                  language: widget.dictLang,
+                  headwordText: section.lemmaRow.text,
+                  englishGloss: selected.label,
+                  lemmaId: section.lemmaRow.id,
+                ),
+              ),
           ],
 
           // ── Language cards for the selected sense group ───────────────────

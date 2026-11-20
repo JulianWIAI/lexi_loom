@@ -334,4 +334,50 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get translateMicInput => 'Dictate input';
+
+  @override
+  String get navVocab => 'Vocabulary';
+
+  @override
+  String get vocabTitle => 'Vocabulary';
+
+  @override
+  String get vocabEmpty => 'No words saved yet.';
+
+  @override
+  String get vocabEmptyHint =>
+      'Open any non-English word and tap “Add to vocabulary”.';
+
+  @override
+  String get vocabAddButton => 'Add to vocabulary';
+
+  @override
+  String get vocabAddThisSense => 'Add this meaning';
+
+  @override
+  String get vocabAdded => 'Added to vocabulary';
+
+  @override
+  String get vocabRemoved => 'Removed from vocabulary';
+
+  @override
+  String get vocabUndo => 'Undo';
+
+  @override
+  String get vocabFilterAll => 'All';
+
+  @override
+  String get vocabCategoryAll => 'All categories';
+
+  @override
+  String get vocabCategoryUncategorized => 'Uncategorized';
+
+  @override
+  String get vocabSearchHint => 'Search vocabulary';
+
+  @override
+  String get vocabDeletedSnackbar => 'Deleted';
+
+  @override
+  String get vocabAlreadyAdded => 'Already in vocabulary';
 }

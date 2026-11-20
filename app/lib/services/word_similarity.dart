@@ -37,8 +37,10 @@ class SimilarityResult {
   const SimilarityResult._(this.level, this.score);
 
   /// The two words show no meaningful visual similarity.
-  static const SimilarityResult none =
-      SimilarityResult._(SimilarityLevel.none, 0.0);
+  static const SimilarityResult none = SimilarityResult._(
+    SimilarityLevel.none,
+    0.0,
+  );
 
   /// Creates a "maybe similar" result with [score] in [0, 1].
   factory SimilarityResult.maybe(double score) =>
@@ -98,7 +100,9 @@ abstract final class WordSimilarity {
     final double ratio = _levenshteinRatio(normA, normB);
 
     if (ratio >= kSimilarityThresholdHigh) return SimilarityResult.high(ratio);
-    if (ratio >= kSimilarityThresholdMaybe) return SimilarityResult.maybe(ratio);
+    if (ratio >= kSimilarityThresholdMaybe) {
+      return SimilarityResult.maybe(ratio);
+    }
     return SimilarityResult.none;
   }
 
@@ -181,16 +185,19 @@ abstract final class WordSimilarity {
       m + 1,
       (int i) => List<int>.filled(n + 1, 0),
     );
-    for (int i = 0; i <= m; i++) { dp[i][0] = i; }
-    for (int j = 0; j <= n; j++) { dp[0][j] = j; }
+    for (int i = 0; i <= m; i++) {
+      dp[i][0] = i;
+    }
+    for (int j = 0; j <= n; j++) {
+      dp[0][j] = j;
+    }
 
     for (int i = 1; i <= m; i++) {
       for (int j = 1; j <= n; j++) {
         if (a[i - 1] == b[j - 1]) {
           dp[i][j] = dp[i - 1][j - 1];
         } else {
-          dp[i][j] =
-              1 + min(dp[i - 1][j], min(dp[i][j - 1], dp[i - 1][j - 1]));
+          dp[i][j] = 1 + min(dp[i - 1][j], min(dp[i][j - 1], dp[i - 1][j - 1]));
         }
       }
     }

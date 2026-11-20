@@ -28,13 +28,23 @@ class HeadwordTile extends StatefulWidget {
   ///
   /// [headword] provides the display text, POS list and core flag.
   /// [onTap] is called when the user taps the tile.
-  const HeadwordTile({super.key, required this.headword, required this.onTap});
+  /// [onLongPress] is an optional callback for long-press actions (e.g.
+  /// "Add to vocabulary").  When null, long-press is not handled.
+  const HeadwordTile({
+    super.key,
+    required this.headword,
+    required this.onTap,
+    this.onLongPress,
+  });
 
   /// The headword to display.
   final Headword headword;
 
   /// Callback invoked when the tile is tapped.
   final VoidCallback onTap;
+
+  /// Optional callback invoked on a long-press.
+  final VoidCallback? onLongPress;
 
   @override
   State<HeadwordTile> createState() => _HeadwordTileState();
@@ -101,6 +111,7 @@ class _HeadwordTileState extends State<HeadwordTile> {
           setState(() => _navigating = true);
           widget.onTap();
         },
+        onLongPress: widget.onLongPress,
         dense: false,
       ),
     );

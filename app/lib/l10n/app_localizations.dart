@@ -685,6 +685,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dictate input'**
   String get translateMicInput;
+
+  /// Bottom-nav / rail label for the Vocabulary tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Vocabulary'**
+  String get navVocab;
+
+  /// AppBar title for the Vocabulary screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Vocabulary'**
+  String get vocabTitle;
+
+  /// Empty-state headline when the vocabulary list is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'No words saved yet.'**
+  String get vocabEmpty;
+
+  /// Empty-state hint shown below the empty headline.
+  ///
+  /// In en, this message translates to:
+  /// **'Open any non-English word and tap “Add to vocabulary”.'**
+  String get vocabEmptyHint;
+
+  /// Tooltip/label for the add-to-vocabulary button on the word detail screen and browse list.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to vocabulary'**
+  String get vocabAddButton;
+
+  /// Label on the per-sense 'add this meaning' button inside a POS section.
+  ///
+  /// In en, this message translates to:
+  /// **'Add this meaning'**
+  String get vocabAddThisSense;
+
+  /// Snackbar message after a word is added to vocabulary.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to vocabulary'**
+  String get vocabAdded;
+
+  /// Snackbar message after a word is removed from vocabulary (swipe-delete).
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from vocabulary'**
+  String get vocabRemoved;
+
+  /// Snackbar action label to undo the last vocabulary add or remove.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get vocabUndo;
+
+  /// Language filter chip label meaning 'show all languages'.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get vocabFilterAll;
+
+  /// Category dropdown option meaning 'show all categories'.
+  ///
+  /// In en, this message translates to:
+  /// **'All categories'**
+  String get vocabCategoryAll;
+
+  /// Category dropdown option for entries where categoryName is null.
+  ///
+  /// In en, this message translates to:
+  /// **'Uncategorized'**
+  String get vocabCategoryUncategorized;
+
+  /// Placeholder text in the vocab-screen search field.
+  ///
+  /// In en, this message translates to:
+  /// **'Search vocabulary'**
+  String get vocabSearchHint;
+
+  /// Snackbar message after a vocab entry is swiped to delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted'**
+  String get vocabDeletedSnackbar;
+
+  /// Tooltip on the add button when the word is already in the vocabulary list.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in vocabulary'**
+  String get vocabAlreadyAdded;
 }
 
 class _AppLocalizationsDelegate

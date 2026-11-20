@@ -31,6 +31,7 @@ import '../../data/models/headword.dart';
 import '../../data/pack_manager_provider.dart';
 import '../../data/repositories/lemma_repository.dart';
 import '../../data/settings_providers.dart';
+import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/speech_engine_selector.dart';
 import '../word_detail/word_detail_args.dart';
@@ -168,14 +169,14 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   /// has enabled online speech AND the platform engine knows the language,
   /// (c) disabled (button is never tapped when [SpeechEngine.none]).
   Future<void> _startListening() async {
-    final String lang =
-        ref.read(dictLanguageProvider).asData?.value ?? 'en';
+    final String lang = ref.read(dictLanguageProvider).asData?.value ?? 'en';
     final bool allowOnline =
         ref.read(allowOnlineSpeechProvider).asData?.value ?? false;
     final SpeechEngine engine = const SpeechEngineSelector().select(
       voskReady: _voskReady(lang),
       allowOnline: allowOnline,
-      platformSupportsLang: _platformSttReady && _platformSttLangs.contains(lang),
+      platformSupportsLang:
+          _platformSttReady && _platformSttLangs.contains(lang),
     );
     if (engine == SpeechEngine.vosk) {
       await _startVoskListening(lang);
@@ -186,8 +187,9 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   }
 
   Future<void> _startVoskListening(String lang) async {
-    final String? path =
-        await ref.read(speechModelManagerProvider.notifier).modelPath(lang);
+    final String? path = await ref
+        .read(speechModelManagerProvider.notifier)
+        .modelPath(lang);
     if (path == null || !mounted) return;
 
     setState(() {
@@ -196,8 +198,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     });
 
     try {
-      final VoskSpeechController ctrl =
-          ref.read(voskSpeechControllerProvider);
+      final VoskSpeechController ctrl = ref.read(voskSpeechControllerProvider);
       final VoskServiceHandle handle = await ctrl.loadModel(path, lang);
       _voskHandle = handle;
 
@@ -226,7 +227,12 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
 
       await handle.start();
     } catch (_) {
-      if (mounted) setState(() { _micListening = false; _activeEngine = null; });
+      if (mounted) {
+        setState(() {
+          _micListening = false;
+          _activeEngine = null;
+        });
+      }
     }
   }
 
@@ -275,7 +281,12 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     } else {
       await _platformStt?.stop();
     }
-    if (mounted) setState(() { _micListening = false; _activeEngine = null; });
+    if (mounted) {
+      setState(() {
+        _micListening = false;
+        _activeEngine = null;
+      });
+    }
   }
 
   /// Parses a Vosk JSON result string and returns the value for [key].
@@ -474,34 +485,32 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                     },
                   )
                 : _micListening
-                    // Show OFFLINE/ONLINE badge while listening.
-                    ? Badge(
-                        label: Text(
-                          _activeEngine == SpeechEngine.vosk
-                              ? l10n.micListeningOffline
-                              : l10n.micListeningOnline,
-                          style: const TextStyle(fontSize: 9),
-                        ),
-                        child: IconButton(
-                          icon: Icon(
-                            Icons.mic_none,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          tooltip: 'Stop listening',
-                          onPressed: _stopListening,
-                        ),
-                      )
-                    : Tooltip(
-                        message: micEnabled
-                            ? 'Search by voice'
-                            : l10n.micUnavailableHint,
-                        child: IconButton(
-                          icon: Icon(
-                            micEnabled ? Icons.mic : Icons.mic_off,
-                          ),
-                          onPressed: micEnabled ? _startListening : null,
-                        ),
+                // Show OFFLINE/ONLINE badge while listening.
+                ? Badge(
+                    label: Text(
+                      _activeEngine == SpeechEngine.vosk
+                          ? l10n.micListeningOffline
+                          : l10n.micListeningOnline,
+                      style: const TextStyle(fontSize: 9),
+                    ),
+                    child: IconButton(
+                      icon: Icon(
+                        Icons.mic_none,
+                        color: Theme.of(context).colorScheme.primary,
                       ),
+                      tooltip: 'Stop listening',
+                      onPressed: _stopListening,
+                    ),
+                  )
+                : Tooltip(
+                    message: micEnabled
+                        ? 'Search by voice'
+                        : l10n.micUnavailableHint,
+                    child: IconButton(
+                      icon: Icon(micEnabled ? Icons.mic : Icons.mic_off),
+                      onPressed: micEnabled ? _startListening : null,
+                    ),
+                  ),
           ),
         ),
         actions: [
@@ -590,10 +599,55 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   }
 }
 
+// ── Vocabulary long-press helper ───────────────────────────────────────────────
+
+/// Shows a bottom sheet with an "Add to vocabulary" action for [hw].
+///
+/// Called from both the paged A-Z list and the search-results list when the
+/// user long-presses a non-English headword tile.
+void _showAddToVocabSheet(
+  BuildContext context,
+  WidgetRef ref,
+  Headword hw,
+  String dictLang,
+) {
+  showModalBottomSheet<void>(
+    context: context,
+    builder: (sheetCtx) => SafeArea(
+      child: ListTile(
+        leading: const Icon(Icons.bookmark_add_outlined),
+        title: Text('Add "${hw.text}" to vocabulary'),
+        onTap: () async {
+          Navigator.of(sheetCtx).pop();
+          await ref
+              .read(vocabRepositoryProvider)
+              .add(language: dictLang, headwordText: hw.text, englishGloss: '');
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('"${hw.text}" added to vocabulary'),
+                action: SnackBarAction(
+                  label: 'Undo',
+                  onPressed: () => ref
+                      .read(vocabRepositoryProvider)
+                      .removeByKey(dictLang, hw.text, ''),
+                ),
+              ),
+            );
+          }
+        },
+      ),
+    ),
+  );
+}
+
 // ── Paged A-Z list ─────────────────────────────────────────────────────────────
 
 /// [ListView.builder] showing the accumulated [pageData] pages.
-class _PagedList extends StatelessWidget {
+///
+/// Extends [ConsumerWidget] to access [vocabRepositoryProvider] for the
+/// long-press "Add to vocabulary" action.
+class _PagedList extends ConsumerWidget {
   const _PagedList({
     required this.pageData,
     required this.isLoadingMore,
@@ -607,7 +661,7 @@ class _PagedList extends StatelessWidget {
   final String dictLang;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     if (pageData.isEmpty && !isLoadingMore) {
       return EmptyView(
         icon: Icons.menu_book_outlined,
@@ -638,6 +692,11 @@ class _PagedList extends StatelessWidget {
             kRouteWordDetail,
             extra: WordDetailArgs(text: hw.text, dictLang: dictLang),
           ),
+          // Long-press adds to vocabulary (English headwords excluded — English
+          // is the gloss language, not a learning target).
+          onLongPress: dictLang == 'en'
+              ? null
+              : () => _showAddToVocabSheet(context, ref, hw, dictLang),
         );
       },
     );
@@ -662,7 +721,9 @@ class _SearchPair {
 /// an unrelated homograph headword exists (e.g. Dutch "kan" noun vs the verb
 /// form "kan" of "kunnen"), both are shown without suppression — the form
 /// result appears first so inflected-form lookups are immediately visible.
-class _SearchResultsList extends StatelessWidget {
+/// Extends [ConsumerWidget] to access [vocabRepositoryProvider] for the
+/// long-press "Add to vocabulary" action on search results.
+class _SearchResultsList extends ConsumerWidget {
   const _SearchResultsList({
     required this.query,
     required this.coreOnly,
@@ -676,16 +737,23 @@ class _SearchResultsList extends StatelessWidget {
   final String dictLang;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     if (repo == null) {
       return const Center(child: CircularProgressIndicator());
     }
 
     // Run headword and form searches in parallel; combine into _SearchPair.
-    final Future<_SearchPair> combined = Future.wait([
-      repo!.searchHeadwords(query: query, coreOnly: coreOnly, limit: _kSearchLimit),
-      repo!.searchForms(query: query, limit: _kSearchLimit),
-    ]).then((r) => _SearchPair(r[0] as List<Headword>, r[1] as List<FormResult>));
+    final Future<_SearchPair> combined =
+        Future.wait([
+          repo!.searchHeadwords(
+            query: query,
+            coreOnly: coreOnly,
+            limit: _kSearchLimit,
+          ),
+          repo!.searchForms(query: query, limit: _kSearchLimit),
+        ]).then(
+          (r) => _SearchPair(r[0] as List<Headword>, r[1] as List<FormResult>),
+        );
 
     return FutureBuilder<_SearchPair>(
       future: combined,
@@ -748,6 +816,9 @@ class _SearchResultsList extends StatelessWidget {
                 kRouteWordDetail,
                 extra: WordDetailArgs(text: hw.text, dictLang: dictLang),
               ),
+              onLongPress: dictLang == 'en'
+                  ? null
+                  : () => _showAddToVocabSheet(context, ref, hw, dictLang),
             );
           },
         );
@@ -779,13 +850,21 @@ class _FormOfTile extends StatelessWidget {
         : result.pos;
 
     return ListTile(
-      leading: Icon(Icons.arrow_forward, size: 18, color: colors.onSurfaceVariant),
+      leading: Icon(
+        Icons.arrow_forward,
+        size: 18,
+        color: colors.onSurfaceVariant,
+      ),
       title: Row(
         children: [
           Text(result.form, style: textTheme.bodyMedium),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Icon(Icons.arrow_right_alt, size: 18, color: colors.onSurfaceVariant),
+            child: Icon(
+              Icons.arrow_right_alt,
+              size: 18,
+              color: colors.onSurfaceVariant,
+            ),
           ),
           Text(
             result.lemmaText,

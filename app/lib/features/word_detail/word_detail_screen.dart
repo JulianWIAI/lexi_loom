@@ -14,11 +14,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/empty_view.dart';
 import '../../core/error_view.dart';
 import '../../data/models/word_detail.dart';
-import '../../data/repositories/favorites_repository.dart';
 import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../compare/compare_entry.dart';
 import '../compare/compare_tray_notifier.dart';
+import '../vocab/add_vocab_button.dart';
 import 'pos_section_widget.dart';
 import 'related_words_section.dart';
 import 'speaker_button.dart';
@@ -49,8 +49,11 @@ class WordDetailScreen extends ConsumerWidget {
       AsyncError(:final error) => Scaffold(
         appBar: AppBar(title: Text(args.text)),
         body: ErrorView(
-          message: AppLocalizations.of(context)!.wordDetailCouldNotLoad(args.text),
-          detail: error is StateError ? AppLocalizations.of(context)!.wordDetailPackUnavailable : error.toString(),
+          message: AppLocalizations.of(context)!
+              .wordDetailCouldNotLoad(args.text),
+          detail: error is StateError
+              ? AppLocalizations.of(context)!.wordDetailPackUnavailable
+              : error.toString(),
           action: ElevatedButton(
             onPressed: () => Navigator.of(context).pop(),
             child: Text(AppLocalizations.of(context)!.errorGoBack),
@@ -84,20 +87,28 @@ class _WordDetailScaffoldState extends ConsumerState<_WordDetailScaffold> {
     // Record this visit once the first frame has rendered, so the DB write
     // does not delay the UI.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(historyRepositoryProvider).record(
-        widget.detail.text,
-        widget.detail.dictLang,
-      );
+      ref
+          .read(historyRepositoryProvider)
+          .record(widget.detail.text, widget.detail.dictLang);
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final CompareTrayState tray = ref.watch(compareTrayProvider);
-    final bool inTray =
-        tray.contains(widget.detail.text, widget.detail.dictLang);
-    final FavoritesRepository favRepo =
-        ref.watch(favoritesRepositoryProvider);
+    final bool inTray = tray.contains(
+      widget.detail.text,
+      widget.detail.dictLang,
+    );
+
+    // English gloss for the add-to-vocab button: use the first sense group's
+    // label of the first POS section.  The per-sense button inside
+    // PosSectionWidget can override this for a specific sense.
+    final String firstGloss =
+        widget.detail.posSections.isNotEmpty &&
+            widget.detail.posSections.first.senseGroups.isNotEmpty
+        ? widget.detail.posSections.first.senseGroups.first.label
+        : '';
 
     return Scaffold(
       appBar: AppBar(
@@ -109,8 +120,8 @@ class _WordDetailScaffoldState extends ConsumerState<_WordDetailScaffold> {
             message: inTray
                 ? 'Remove from compare'
                 : tray.isFull
-                    ? 'Compare tray full (${tray.entries.length} words)'
-                    : 'Add to compare',
+                ? 'Compare tray full (${tray.entries.length} words)'
+                : 'Add to compare',
             child: IconButton(
               icon: Icon(
                 inTray ? Icons.compare_arrows : Icons.add_chart_outlined,
@@ -125,35 +136,29 @@ class _WordDetailScaffoldState extends ConsumerState<_WordDetailScaffold> {
                           ),
                         )
                   : tray.isFull
-                      ? null
-                      : () => ref
-                            .read(compareTrayProvider.notifier)
-                            .add(
-                              CompareEntry(
-                                text: widget.detail.text,
-                                dictLang: widget.detail.dictLang,
-                              ),
-                            ),
+                  ? null
+                  : () => ref
+                        .read(compareTrayProvider.notifier)
+                        .add(
+                          CompareEntry(
+                            text: widget.detail.text,
+                            dictLang: widget.detail.dictLang,
+                          ),
+                        ),
             ),
           ),
-          // Star button: toggles the word in the favorites list.
-          StreamBuilder<bool>(
-            stream: favRepo.watchIsFavorite(
-              widget.detail.text,
-              widget.detail.dictLang,
+          // Add-to-vocabulary button — only shown for non-English headwords.
+          // English is the pivot/gloss language; saving English words to the
+          // vocabulary list is not useful for a language learner.
+          if (widget.detail.dictLang != 'en')
+            AddVocabButton(
+              language: widget.detail.dictLang,
+              headwordText: widget.detail.text,
+              englishGloss: firstGloss,
+              lemmaId: widget.detail.posSections.isNotEmpty
+                  ? widget.detail.posSections.first.lemmaRow.id
+                  : null,
             ),
-            builder: (BuildContext context, AsyncSnapshot<bool> snap) {
-              final bool isFav = snap.data ?? false;
-              return IconButton(
-                tooltip: isFav ? 'Remove from favorites' : 'Add to favorites',
-                icon: Icon(isFav ? Icons.star : Icons.star_outline),
-                onPressed: () => favRepo.toggle(
-                  widget.detail.text,
-                  widget.detail.dictLang,
-                ),
-              );
-            },
-          ),
           // Speaker button for the headword in its dictionary language.
           SpeakerButton(
             text: widget.detail.text,
@@ -165,9 +170,8 @@ class _WordDetailScaffoldState extends ConsumerState<_WordDetailScaffold> {
       body: widget.detail.posSections.isEmpty
           ? EmptyView(
               icon: Icons.search_off,
-              message: AppLocalizations.of(context)!.wordDetailNotFound(
-                widget.detail.text,
-              ),
+              message: AppLocalizations.of(context)!
+                  .wordDetailNotFound(widget.detail.text),
             )
           : _WordDetailBody(detail: widget.detail),
     );
