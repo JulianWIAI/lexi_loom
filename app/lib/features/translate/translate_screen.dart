@@ -34,6 +34,7 @@ import '../../l10n/app_localizations.dart';
 import '../../services/speech_engine_selector.dart';
 import '../../services/speech_model_manager_provider.dart';
 import '../../services/tts_provider.dart';
+import '../../services/tts_service.dart';
 import '../../services/translation_service_provider.dart';
 import '../../services/vosk_plugin_adapter.dart';
 import '../../services/vosk_speech_controller.dart';
@@ -107,6 +108,14 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
   /// Whether TTS has a voice for [_toLang]. Null = check not yet complete.
   bool? _targetVoiceAvailable;
 
+  // ── Cached service references ──────────────────────────────────────────────
+
+  /// Saved in initState so dispose() can call stop() without using ref.
+  ///
+  /// Riverpod forbids ref.read() in dispose() because the element is already
+  /// unmounted; storing a direct reference to the service avoids that.
+  late TtsService _tts;
+
   // ── Mic / speech-recognition state ─────────────────────────────────────────
 
   /// True while any speech engine is actively listening.
@@ -138,6 +147,9 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
   @override
   void initState() {
     super.initState();
+    // Save the TTS service reference now so dispose() can call stop() safely.
+    // ref.read() is valid in initState but forbidden in dispose().
+    _tts = ref.read(ttsProvider);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkModel();
       _checkVoices();
@@ -148,7 +160,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
   @override
   void dispose() {
     // Stop TTS so audio does not continue after leaving the screen.
-    ref.read(ttsProvider).stop();
+    _tts.stop();
     _voskPartialSub?.cancel();
     _voskResultSub?.cancel();
     _platformStt?.cancel();
@@ -269,11 +281,10 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
   ///
   /// Uses [kTranslateSlowTtsRate] when the slow-speed toggle is active.
   Future<void> _speak(String text, String lang) async {
-    final tts = ref.read(ttsProvider);
     final bool slow =
         ref.read(translateSlowTtsProvider).asData?.value ?? false;
-    await tts.stop();
-    await tts.speak(
+    await _tts.stop();
+    await _tts.speak(
       text,
       lang,
       rate: slow ? kTranslateSlowTtsRate : null,

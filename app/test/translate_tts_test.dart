@@ -1,0 +1,237 @@
+/// Widget tests for the Translate screen speech controls (Round 8 Item 3).
+///
+/// Tests verified:
+///   T1 — Source speaker calls TTS with the source language.
+///   T2 — Target speaker calls TTS with the target language.
+///   T3 — Source speaker is disabled when TTS has no voice for the source lang.
+///   T4 — Target speaker is disabled when TTS has no voice for the target lang.
+///   T5 — TTS is stopped when the screen is disposed (navigating away).
+///   T6 — Online speech setting defaults to OFF (mic disabled without Vosk).
+///
+/// Provider overrides: [ttsProvider] is replaced by [FakeTtsService] and
+/// [translationServiceProvider] by [FakeTranslationService] so no platform
+/// channels are needed.
+///
+/// Architecture position: test layer — not part of the production build.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:lexi_loom/features/translate/translate_screen.dart';
+import 'package:lexi_loom/l10n/app_localizations.dart';
+import 'package:lexi_loom/services/tts_provider.dart';
+import 'package:lexi_loom/services/translation_service_provider.dart';
+
+import 'fixtures/fake_tts_service.dart';
+import 'fixtures/fake_translation_service.dart';
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+/// Pumps [TranslateScreen] with [fakeTts] and [fakeSvc] injected as overrides.
+///
+/// [availableLanguages] flows through [FakeTtsService] — null means all
+/// languages have voices; a set restricts availability.
+Future<FakeTtsService> _pumpTranslate(
+  WidgetTester tester, {
+  Set<String>? availableLanguages,
+}) async {
+  SharedPreferences.setMockInitialValues({});
+  final FakeTtsService tts =
+      FakeTtsService(availableLanguages: availableLanguages);
+  final FakeTranslationService svc = FakeTranslationService();
+
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        ttsProvider.overrideWithValue(tts),
+        translationServiceProvider.overrideWithValue(svc),
+      ],
+      child: const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: TranslateScreen(),
+      ),
+    ),
+  );
+
+  // Wait for initState post-frame callbacks (voice check, model check, STT probe).
+  await tester.pumpAndSettle(const Duration(seconds: 3));
+  return tts;
+}
+
+// ── Tests ─────────────────────────────────────────────────────────────────────
+
+void main() {
+  // ── T1/T2: Right TTS language per button ──────────────────────────────────
+
+  group('T1/T2 — speaker buttons use the correct language', () {
+    testWidgets('source speaker speaks in the source language (en)', (
+      tester,
+    ) async {
+      final FakeTtsService tts = await _pumpTranslate(tester);
+
+      // Type some text into the source field.
+      await tester.enterText(find.byType(TextField), 'Hello world');
+      await tester.pump();
+
+      // The source speaker button is the first volume_up icon (before Translate).
+      // Tap the first volume_up button.
+      final Finder volumeIcons =
+          find.byIcon(Icons.volume_up_outlined);
+      expect(volumeIcons, findsWidgets);
+      await tester.tap(volumeIcons.first);
+      await tester.pump();
+
+      expect(tts.lastLang, 'en');
+      expect(tts.lastText, 'Hello world');
+    });
+
+    testWidgets('target speaker speaks in the target language (de)', (
+      tester,
+    ) async {
+      final FakeTtsService tts = await _pumpTranslate(tester);
+
+      // Type text and trigger translation so the output section appears.
+      await tester.enterText(find.byType(TextField), 'Hello');
+      await tester.pump();
+
+      // Tap Translate button.
+      await tester.tap(find.byType(ElevatedButton));
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+
+      // Output is 'translated:Hello'; the target speaker is now visible.
+      final Finder volumeIcons = find.byIcon(Icons.volume_up_outlined);
+      expect(volumeIcons, findsAtLeastNWidgets(2));
+
+      // The second volume_up button is the target (output) speaker.
+      await tester.tap(volumeIcons.at(1));
+      await tester.pump();
+
+      expect(tts.lastLang, 'de');
+    });
+  });
+
+  // ── T3/T4: Missing voice disables speaker button ───────────────────────────
+
+  group('T3/T4 — missing voice disables the speaker button', () {
+    testWidgets('source speaker is disabled when source voice is missing', (
+      tester,
+    ) async {
+      // Provide TTS with no voices for 'en' — source lang defaults to 'en'.
+      await _pumpTranslate(tester, availableLanguages: {'de'});
+
+      // The source speaker should be disabled (onPressed == null).
+      // Find the IconButton containing Icons.volume_up_outlined.
+      final Finder sourceBtn = find.ancestor(
+        of: find.byIcon(Icons.volume_up_outlined).first,
+        matching: find.byType(IconButton),
+      );
+      final IconButton btn = tester.widget<IconButton>(sourceBtn.first);
+      expect(btn.onPressed, isNull,
+          reason: 'source speaker must be disabled when no en voice');
+    });
+
+    testWidgets('target speaker is disabled when target voice is missing', (
+      tester,
+    ) async {
+      // No voice for 'de' (default target). Source 'en' is available.
+      final FakeTtsService tts =
+          await _pumpTranslate(tester, availableLanguages: {'en'});
+
+      // Translate to get the output row.
+      await tester.enterText(find.byType(TextField), 'Hi');
+      await tester.pump();
+      await tester.tap(find.byType(ElevatedButton));
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+
+      // The second volume_up IconButton (target speaker) should be disabled.
+      final List<IconButton> allVolumeBtns = tester
+          .widgetList<IconButton>(
+            find.ancestor(
+              of: find.byIcon(Icons.volume_up_outlined),
+              matching: find.byType(IconButton),
+            ),
+          )
+          .toList();
+
+      expect(allVolumeBtns.length, greaterThanOrEqualTo(2));
+      // Target (second) speaker must be disabled.
+      expect(allVolumeBtns[1].onPressed, isNull,
+          reason: 'target speaker must be disabled when no de voice');
+      // Source (first) speaker must still be enabled (en is available).
+      expect(allVolumeBtns[0].onPressed, isNotNull,
+          reason: 'source speaker must be enabled when en voice is available');
+      // Verify speak was not called for the disabled button.
+      expect(tts.speakCallCount, 0);
+    });
+  });
+
+  // ── T5: Stop TTS on screen disposal ───────────────────────────────────────
+
+  group('T5 — TTS stops when screen is disposed', () {
+    testWidgets('stop() is called when TranslateScreen is removed from tree', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final FakeTtsService tts = FakeTtsService();
+
+      // Wrap in a widget that can be toggled to remove TranslateScreen.
+      final ValueNotifier<bool> showScreen = ValueNotifier(true);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ttsProvider.overrideWithValue(tts),
+            translationServiceProvider.overrideWithValue(
+              FakeTranslationService(),
+            ),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: ValueListenableBuilder<bool>(
+              valueListenable: showScreen,
+              builder: (_, show, _) =>
+                  show ? const TranslateScreen() : const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+      expect(tts.stopped, isFalse);
+
+      // Remove the translate screen — dispose() must call tts.stop().
+      showScreen.value = false;
+      await tester.pumpAndSettle();
+
+      expect(tts.stopped, isTrue,
+          reason: 'TTS must be stopped when screen disposes');
+    });
+  });
+
+  // ── T6: Online setting defaults to OFF ─────────────────────────────────────
+
+  group('T6 — online speech recognition is OFF by default', () {
+    testWidgets('mic button is disabled when no Vosk model and online is off',
+        (tester) async {
+      // Default SharedPreferences: allowOnline is not set (defaults to false).
+      // No Vosk models are present (speechModelManagerProvider uses real
+      // notifier, which finds no downloaded models).
+      await _pumpTranslate(tester);
+
+      // The mic button (Icons.mic_off) should be present and disabled.
+      expect(find.byIcon(Icons.mic_off), findsOneWidget);
+      final IconButton micBtn = tester.widget<IconButton>(
+        find.ancestor(
+          of: find.byIcon(Icons.mic_off),
+          matching: find.byType(IconButton),
+        ),
+      );
+      expect(micBtn.onPressed, isNull,
+          reason: 'mic must be disabled when no Vosk and online consent is off');
+    });
+  });
+}
