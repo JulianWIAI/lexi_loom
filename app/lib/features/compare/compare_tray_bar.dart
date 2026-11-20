@@ -78,7 +78,7 @@ class CompareTrayBar extends ConsumerWidget {
               // Compare button — always visible; disabled with 1 word.
               FilledButton(
                 onPressed: tray.entries.length >= 2
-                    ? () => context.goNamed(kRouteCompare)
+                    ? () => context.pushNamed(kRouteCompare)
                     : null,
                 child: const Text('Compare'),
               ),

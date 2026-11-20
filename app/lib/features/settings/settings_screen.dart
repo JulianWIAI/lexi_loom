@@ -215,7 +215,7 @@ class SettingsScreen extends ConsumerWidget {
               subtitle: const Text(
                 'Measure ML Kit on-device translation latency',
               ),
-              onTap: () => context.goNamed(kRouteTranslationSpike),
+              onTap: () => context.pushNamed(kRouteTranslationSpike),
             ),
             ListTile(
               leading: const Icon(Icons.mic_none),
@@ -223,7 +223,7 @@ class SettingsScreen extends ConsumerWidget {
               subtitle: const Text(
                 'speech_to_text — accuracy measurement',
               ),
-              onTap: () => context.goNamed(kRouteSpeechSpike),
+              onTap: () => context.pushNamed(kRouteSpeechSpike),
             ),
           ],
 
