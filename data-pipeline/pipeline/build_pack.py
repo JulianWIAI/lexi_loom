@@ -663,8 +663,14 @@ def _resolve_fo_winners(
 
     for form, targets in fo_multi.items():
         unique = list(dict.fromkeys(targets))  # deduplicate, preserve order
-        if len(unique) == 1:
-            # Unambiguous: this form contributes its full count to u_counts[target].
+        if len(unique) == 1 and form not in lemma_words:
+            # Unambiguous form that is NOT an independent headword: credit the
+            # target.  Lemma-words forms (independent headwords) keep their own
+            # frequency via the guard in _recompute_freq_ranks and must NOT
+            # inflate the U score of their target — otherwise the inflated U
+            # cascades to wrong winners for other ambiguous forms (e.g. 'caso'
+            # having 148k count would inflate U(casar) so it wins 'casados'
+            # over 'casado', misattributing frequency).
             cnt = raw_freq.get(form, (0, 0))[1]
             u_counts[unique[0]] = u_counts.get(unique[0], 0) + cnt
 
@@ -968,10 +974,16 @@ def _load_form_overrides(curation_dir: Path, lang_code: str) -> dict[str, list[s
     Overrides are applied before U scoring: when a form appears in this file,
     its candidate set in fo_multi is replaced with the specified targets.  A
     single target makes the form unambiguous; multiple targets limit the
-    candidate set for proportional credit.
+    candidate set for proportional credit.  An empty target list (2-column row)
+    means "keep own frequency": the form is removed from fo_multi entirely so
+    its frequency is never rolled up into any lemma.  This is useful for
+    reflexive-clitic verb forms (e.g. casarse) that would otherwise inflate
+    their base verb's rank.
 
     File format (CSV, may contain comment lines starting with '#'):
-        lang,form,target1[,target2,...]
+        lang,form[,target1[,target2,...]]
+
+    Two-column format (no targets) = "keep own frequency" / exempt from redirect.
 
     Args:
         curation_dir: Directory containing form_overrides.csv.
@@ -979,6 +991,7 @@ def _load_form_overrides(curation_dir: Path, lang_code: str) -> dict[str, list[s
 
     Returns:
         Dict mapping lowercase form string to list of lowercase target strings.
+        Empty list means "exempt from redirect".
         Returns {} if the file does not exist (graceful degradation).
     """
     path = curation_dir / 'form_overrides.csv'
@@ -991,12 +1004,12 @@ def _load_form_overrides(curation_dir: Path, lang_code: str) -> dict[str, list[s
         if not line or line.startswith('#'):
             continue
         parts = [p.strip() for p in line.split(',')]
-        # Format: lang,form,target1[,target2,...]
-        if len(parts) >= 3 and parts[0] == lang_code:
+        # Format: lang,form[,target1[,target2,...]]
+        if len(parts) >= 2 and parts[0] == lang_code:
             form = parts[1].lower()
             targets = [t.lower() for t in parts[2:] if t.strip()]
-            if form and targets:
-                result[form] = targets
+            if form:
+                result[form] = targets  # empty targets = "exempt from redirect"
     return result
 
 
@@ -1291,15 +1304,31 @@ def run_build_pack(
 
         # Apply form_overrides.csv before U scoring: replace candidate sets for
         # closed-class forms (e.g. de: mir→ich, es: fue→[ser,ir]).
+        # Two-column entries (no targets) exempt the form from any redirect so
+        # its frequency is not rolled up into a lemma (e.g. reflexive clitics
+        # casarse/casarme that would otherwise inflate U(casar)).
         form_overrides = _load_form_overrides(curation_dir, lang_code)
         # Track which forms were explicitly overridden so _recompute_freq_ranks
         # can apply forced-redirect logic even when the form is in lemma_words.
         forced_redirects: set[str] = set()
+        n_redirect = 0
+        n_exempt = 0
         for form_ov, targets_ov in form_overrides.items():
-            fo_multi[form_ov] = targets_ov  # replace candidates with override targets
-            forced_redirects.add(form_ov)
+            if targets_ov:
+                fo_multi[form_ov] = targets_ov  # replace candidates with override targets
+                forced_redirects.add(form_ov)
+                n_redirect += 1
+            else:
+                # Empty target = "keep own frequency": remove from redirect map.
+                fo_multi.pop(form_ov, None)
+                n_exempt += 1
         if form_overrides:
-            print(f"  Applied {len(form_overrides)} form override(s) from form_overrides.csv.")
+            parts_msg = []
+            if n_redirect:
+                parts_msg.append(f"{n_redirect} redirect(s)")
+            if n_exempt:
+                parts_msg.append(f"{n_exempt} exempt(s)")
+            print(f"  Applied {', '.join(parts_msg)} from form_overrides.csv.")
 
         # Resolve multi-valued fo_multi to single-valued form_of_map using U scores.
         priors = _load_homograph_priors(curation_dir, lang_code)

@@ -135,6 +135,38 @@ class TestWinnerConsistency:
         # Priors exclude the form from borderline detection.
         assert 'ambig' not in borderline
 
+    def test_lemma_words_form_excluded_from_u_score(self) -> None:
+        """Forms in lemma_words must NOT contribute their count to U(target).
+
+        Without this guard, a high-frequency independent headword (e.g. 'caso')
+        appearing as a form of a rare verb ('casar') would inflate U(casar) so
+        much that casar would incorrectly win for other ambiguous forms (like
+        'casados' over 'casado').  The fix: skip the Phase-1 U credit for any
+        form that is itself in lemma_words.
+        """
+        # 'caso' (noun, 148k) is a form of 'casar' (verb, 12k) in the dump.
+        # 'casados' is claimed by both 'casar' and 'casado' (23k).
+        fo_multi = {'caso': ['casar'], 'casados': ['casar', 'casado']}
+        raw_freq = _make_raw_freq(
+            ('caso', 148_000), ('casar', 12_000), ('casado', 23_000), ('casados', 11_000)
+        )
+        lemma_words = {'caso'}  # 'caso' is an independent headword
+
+        form_of_map, u_counts, borderline = _resolve_fo_winners(
+            fo_multi, raw_freq, lemma_words, {}
+        )
+        # 'caso' is in lemma_words: its 148k must NOT inflate U(casar).
+        # U(casar) = own (12k) only; U(casado) = own (23k) only.
+        assert u_counts.get('casar', 0) == 12_000, (
+            f"Expected U(casar)=12000, got {u_counts.get('casar', 0)} — "
+            "'caso' (lemma_words) should not contribute to U(casar)"
+        )
+        assert u_counts.get('casado', 0) == 23_000
+        # With corrected U scores (12k vs 23k), casados ratio = 23/12 ≈ 1.9 < 3 → borderline.
+        assert 'casados' in borderline, (
+            "casados should be borderline (U ratio 23k/12k < 3) when 'caso' is excluded"
+        )
+
 
 # ---------------------------------------------------------------------------
 # TestLoadFormOverrides
@@ -184,6 +216,18 @@ class TestLoadFormOverrides:
             )
             result = _load_form_overrides(pathlib.Path(tmp), 'de')
         assert result == {'uns': ['wir']}
+
+    def test_no_target_returns_empty_list(self) -> None:
+        """Two-column rows (no targets) return an empty list = 'keep own frequency'."""
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pathlib.Path(tmp) / 'form_overrides.csv'
+            p.write_text(
+                "es,casarse\n"
+                "es,casarme\n",
+                encoding='utf-8',
+            )
+            result = _load_form_overrides(pathlib.Path(tmp), 'es')
+        assert result == {'casarse': [], 'casarme': []}
 
 
 # ---------------------------------------------------------------------------

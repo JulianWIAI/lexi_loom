@@ -1,10 +1,14 @@
 # form_overrides.csv — closed-class form→lemma overrides, applied before U scoring.
-# Format: lang,form,target1[,target2,...]
-# Multiple targets = proportional credit between them only (limits the candidate set).
-# Single target = hard winner (makes the form unambiguous).
+# Format: lang,form[,target1[,target2,...]]
+# Single target  = hard winner (form unambiguous, full credit to target).
+# Multiple targets = proportional credit between them only (limits candidate set).
+# No target      = "keep own frequency" / exempt: form removed from fo_multi so its
+#                  frequency is never rolled up into any lemma.  Use for reflexive-
+#                  clitic forms (casarse, casarme, …) that would otherwise inflate
+#                  their base verb's rank without the base verb actually being frequent.
 #
-# Applied in _resolve_fo_winners before U scoring: fo_multi[form] is replaced
-# with the specified targets, overriding whatever the dump said.
+# Applied in run_build_pack before U scoring: fo_multi[form] is replaced with the
+# specified targets (or deleted for no-target entries), overriding the dump.
 #
 de,mir,ich
 de,mich,ich
@@ -25,9 +29,18 @@ nl,ze,zij
 nl,mijne,mijn
 nl,jouwe,jouw
 nl,zijne,zijn
+es,caballeros,caballero
 es,fue,ser,ir
 es,fui,ser,ir
 es,fuiste,ser,ir
 es,fueron,ser,ir
 es,fuimos,ser,ir
 es,fuera,ser,ir
+# Reflexive-clitic forms: exempt so their counts do not inflate U(casar).
+# casar is a relatively rare verb (~12k own count); without this guard these
+# forms push it into core top-400 by accumulating ~41k of reflexive usage.
+es,casarse
+es,casarme
+es,casarte
+es,casarnos
+es,casaros
