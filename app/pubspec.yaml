@@ -51,6 +51,14 @@ dependencies:
   # Used in the Phase 3A spike to gate model downloads behind a Wi-Fi check.
   connectivity_plus: ^6.0.0
 
+  # Vosk offline speech recognition engine for the Phase 4A spike.
+  # Requires model files sideloaded via adb (see spike/speech_spike_screen.dart).
+  vosk_flutter: ^0.3.46
+
+  # Cross-platform audio recording used by the Vosk STT spike (5-second capture).
+  # Provides AudioRecorder, RecordConfig and AudioEncoder.
+  record: ^5.1.1
+
   # Cross-platform paths to documents, support, and cache directories.
   path_provider: ^2.1.6
 
