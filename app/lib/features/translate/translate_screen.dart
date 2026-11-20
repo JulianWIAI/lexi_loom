@@ -4,25 +4,40 @@
 /// Layout:
 ///   - AppBar with title and "Beta" Chip.
 ///   - Two language pickers (source / target) with a swap button.
-///   - Source text input field.
+///   - Source text input field with mic and speaker buttons.
 ///   - If the service is null (non-Android): "not available on this platform".
 ///   - If the target-language model is not installed: a warning card with a
 ///     download button.
 ///   - Translate button that calls [TranslationService.translate].
 ///   - SelectableText output with copy and TTS speaker buttons.
+///   - Slow-speed toggle (rate [kTranslateSlowTtsRate]) shared by both speakers.
 ///   - History ExpansionTile showing the last 5 entries.
+///
+/// Speech policy (mic): Vosk offline → platform (online opt-in) → disabled.
+/// TTS policy: checks voice availability; disables button with message if absent.
 ///
 /// Architecture position: features/translate layer — routed to by core/router.dart.
 library;
 
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 
+import '../../core/constants.dart';
 import '../../data/models/translation_entry.dart';
+import '../../data/settings_providers.dart';
 import '../../l10n/app_localizations.dart';
+import '../../services/speech_engine_selector.dart';
+import '../../services/speech_model_manager_provider.dart';
 import '../../services/tts_provider.dart';
 import '../../services/translation_service_provider.dart';
+import '../../services/vosk_plugin_adapter.dart';
+import '../../services/vosk_speech_controller.dart';
+import '../../services/vosk_speech_controller_provider.dart';
 import 'translation_history_notifier.dart';
 
 /// Language codes and their display names shown in the pickers.
@@ -46,8 +61,9 @@ const int _kHistoryDisplayCount = 5;
 /// Full-page translate screen.
 ///
 /// Uses [ConsumerStatefulWidget] because local UI state (source text,
-/// translation output, busy flag, model-install status) is managed inside the
-/// [State] class while Riverpod providers are accessed via [WidgetRef].
+/// translation output, busy flag, model-install status, mic and TTS state)
+/// is managed inside the [State] class while Riverpod providers are accessed
+/// via [WidgetRef].
 class TranslateScreen extends ConsumerStatefulWidget {
   /// Creates the translate screen.
   const TranslateScreen({super.key});
@@ -57,11 +73,15 @@ class TranslateScreen extends ConsumerStatefulWidget {
 }
 
 class _TranslateScreenState extends ConsumerState<TranslateScreen> {
+  // ── Language state ─────────────────────────────────────────────────────────
+
   /// Currently selected source language BCP-47 code.
   String _fromLang = 'en';
 
   /// Currently selected target language BCP-47 code.
   String _toLang = 'de';
+
+  // ── Text state ─────────────────────────────────────────────────────────────
 
   /// Controller for the source text field.
   final TextEditingController _textController = TextEditingController();
@@ -79,15 +99,59 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
   /// True while the model download is in progress.
   bool _downloading = false;
 
+  // ── TTS voice availability ─────────────────────────────────────────────────
+
+  /// Whether TTS has a voice for [_fromLang]. Null = check not yet complete.
+  bool? _sourceVoiceAvailable;
+
+  /// Whether TTS has a voice for [_toLang]. Null = check not yet complete.
+  bool? _targetVoiceAvailable;
+
+  // ── Mic / speech-recognition state ─────────────────────────────────────────
+
+  /// True while any speech engine is actively listening.
+  bool _micListening = false;
+
+  /// The engine currently listening; null when not listening.
+  SpeechEngine? _activeMicEngine;
+
+  /// True when the platform STT engine is initialized.
+  bool _platformSttReady = false;
+
+  /// Set of language codes the platform engine reports as supported.
+  final Set<String> _platformSttLangs = {};
+
+  /// Lazy platform STT instance; created on first mic tap.
+  SpeechToText? _platformStt;
+
+  /// Active Vosk handle when Vosk is listening; null otherwise.
+  VoskServiceHandle? _voskHandle;
+
+  /// Subscription to Vosk partial-result stream.
+  StreamSubscription<String>? _voskPartialSub;
+
+  /// Subscription to Vosk final-result stream.
+  StreamSubscription<String>? _voskResultSub;
+
+  // ── Lifecycle ───────────────────────────────────────────────────────────────
+
   @override
   void initState() {
     super.initState();
-    // Kick off the model-installed check after the first frame.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkModel());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkModel();
+      _checkVoices();
+      _initPlatformStt();
+    });
   }
 
   @override
   void dispose() {
+    // Stop TTS so audio does not continue after leaving the screen.
+    ref.read(ttsProvider).stop();
+    _voskPartialSub?.cancel();
+    _voskResultSub?.cancel();
+    _platformStt?.cancel();
     _textController.dispose();
     super.dispose();
   }
@@ -102,16 +166,49 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
     if (mounted) setState(() => _modelInstalled = installed);
   }
 
-  /// Swaps [_fromLang] and [_toLang] and re-checks the model.
+  /// Checks TTS voice availability for both [_fromLang] and [_toLang].
+  Future<void> _checkVoices() async {
+    final tts = ref.read(ttsProvider);
+    final bool srcOk = await tts.isLanguageAvailable(_fromLang);
+    final bool tgtOk = await tts.isLanguageAvailable(_toLang);
+    if (!mounted) return;
+    setState(() {
+      _sourceVoiceAvailable = srcOk;
+      _targetVoiceAvailable = tgtOk;
+    });
+  }
+
+  /// Silently initialises [SpeechToText] once to discover which language codes
+  /// the on-device engine supports.  Used only to decide mic-button state.
+  Future<void> _initPlatformStt() async {
+    final SpeechToText stt = SpeechToText();
+    final bool ok = await stt.initialize(onError: (_) {});
+    if (!mounted) return;
+    if (ok) {
+      final List<LocaleName> locales = await stt.locales();
+      if (!mounted) return;
+      setState(() {
+        _platformSttReady = true;
+        _platformSttLangs.addAll(
+          locales.map((LocaleName l) => l.localeId.split('-').first),
+        );
+      });
+    }
+  }
+
+  /// Swaps [_fromLang] and [_toLang] and re-checks the model and voices.
   void _swap() {
     setState(() {
       final String tmp = _fromLang;
       _fromLang = _toLang;
       _toLang = tmp;
       _modelInstalled = null;
+      _sourceVoiceAvailable = null;
+      _targetVoiceAvailable = null;
       _output = null;
     });
     _checkModel();
+    _checkVoices();
   }
 
   /// Runs the translation and stores the result.
@@ -129,7 +226,6 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
       final String result = await svc.translate(text, _fromLang, _toLang);
       if (!mounted) return;
       setState(() => _output = result);
-      // Record in in-memory history.
       ref.read(translationHistoryProvider.notifier).add(
         TranslationEntry(
           sourceText: text,
@@ -167,12 +263,146 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
     await _checkModel();
   }
 
+  // ── TTS helpers ────────────────────────────────────────────────────────────
+
+  /// Stops any current TTS then speaks [text] in [lang].
+  ///
+  /// Uses [kTranslateSlowTtsRate] when the slow-speed toggle is active.
+  Future<void> _speak(String text, String lang) async {
+    final tts = ref.read(ttsProvider);
+    final bool slow =
+        ref.read(translateSlowTtsProvider).asData?.value ?? false;
+    await tts.stop();
+    await tts.speak(
+      text,
+      lang,
+      rate: slow ? kTranslateSlowTtsRate : null,
+    );
+  }
+
+  // ── Mic helpers ────────────────────────────────────────────────────────────
+
+  /// True when the Vosk model for [lang] is downloaded and ready.
+  bool _voskReady(String lang) =>
+      ref.read(speechModelManagerProvider.notifier).isReady(lang);
+
+  /// Starts speech recognition using the [SpeechEngineSelector] policy.
+  Future<void> _startListening() async {
+    final bool allowOnline =
+        ref.read(allowOnlineSpeechProvider).asData?.value ?? false;
+    final SpeechEngine engine = const SpeechEngineSelector().select(
+      voskReady: _voskReady(_fromLang),
+      allowOnline: allowOnline,
+      platformSupportsLang:
+          _platformSttReady && _platformSttLangs.contains(_fromLang),
+    );
+    if (engine == SpeechEngine.vosk) {
+      await _startVoskListening(_fromLang);
+    } else if (engine == SpeechEngine.platform) {
+      await _startPlatformListening(_fromLang);
+    }
+  }
+
+  Future<void> _startVoskListening(String lang) async {
+    final String? path =
+        await ref.read(speechModelManagerProvider.notifier).modelPath(lang);
+    if (path == null || !mounted) return;
+
+    setState(() {
+      _micListening = true;
+      _activeMicEngine = SpeechEngine.vosk;
+    });
+
+    try {
+      final VoskSpeechController ctrl = ref.read(voskSpeechControllerProvider);
+      final VoskServiceHandle handle = await ctrl.loadModel(path, lang);
+      _voskHandle = handle;
+
+      _voskPartialSub = handle.onPartial().listen((String json) {
+        final String partial = _extractVoskText(json, 'partial');
+        if (mounted && partial.isNotEmpty) {
+          _textController.text = partial;
+        }
+      });
+
+      _voskResultSub = handle.onResult().listen((String json) {
+        final String text = _extractVoskText(json, 'text');
+        if (mounted) {
+          _textController.text = text;
+          setState(() {
+            _micListening = false;
+            _activeMicEngine = null;
+          });
+          _voskHandle = null;
+        }
+      });
+
+      await handle.start();
+    } catch (_) {
+      if (mounted) setState(() { _micListening = false; _activeMicEngine = null; });
+    }
+  }
+
+  Future<void> _startPlatformListening(String lang) async {
+    _platformStt ??= SpeechToText();
+    final bool ok = await _platformStt!.initialize(onError: (_) {});
+    if (!ok || !mounted) return;
+
+    setState(() {
+      _micListening = true;
+      _activeMicEngine = SpeechEngine.platform;
+    });
+
+    await _platformStt!.listen(
+      onResult: (result) {
+        if (!mounted) return;
+        _textController.text = result.recognizedWords;
+        if (result.finalResult) {
+          setState(() {
+            _micListening = false;
+            _activeMicEngine = null;
+          });
+        }
+      },
+      listenOptions: SpeechListenOptions(
+        localeId: lang,
+        listenFor: const Duration(seconds: 10),
+      ),
+    );
+  }
+
+  Future<void> _stopListening() async {
+    final VoskServiceHandle? h = _voskHandle;
+    if (h != null) {
+      await _voskPartialSub?.cancel();
+      await _voskResultSub?.cancel();
+      _voskPartialSub = null;
+      _voskResultSub = null;
+      await h.stop();
+      _voskHandle = null;
+    } else {
+      await _platformStt?.stop();
+    }
+    if (mounted) setState(() { _micListening = false; _activeMicEngine = null; });
+  }
+
+  String _extractVoskText(String json, String key) {
+    try {
+      final dynamic decoded = jsonDecode(json);
+      if (decoded is Map) return (decoded[key] as String?) ?? '';
+    } catch (_) {}
+    return '';
+  }
+
   // ── Build ──────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
     final svc = ref.watch(translationServiceProvider);
+
+    // Watch model manager so the mic button updates when a Vosk model finishes.
+    ref.watch(speechModelManagerProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -181,7 +411,6 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
           children: [
             Text(l10n.translateTitle),
             const SizedBox(width: 8),
-            // "Beta" badge marking the feature as experimental.
             Chip(
               label: Text(
                 l10n.translateBeta,
@@ -215,19 +444,34 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
 
   /// Main scrollable content when a service is available.
   Widget _buildContent(AppLocalizations l10n) {
+    final bool slowTts =
+        ref.watch(translateSlowTtsProvider).asData?.value ?? false;
+    final bool voskReadyForFrom =
+        ref.watch(speechModelManagerProvider)[_fromLang]?.isReady ?? false;
+    final bool allowOnline =
+        ref.watch(allowOnlineSpeechProvider).asData?.value ?? false;
+    final SpeechEngine micEngine = const SpeechEngineSelector().select(
+      voskReady: voskReadyForFrom,
+      allowOnline: allowOnline,
+      platformSupportsLang:
+          _platformSttReady && _platformSttLangs.contains(_fromLang),
+    );
+    final bool micEnabled = micEngine != SpeechEngine.none;
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         _buildLanguagePickers(l10n),
         const SizedBox(height: 16),
-        _buildSourceInput(l10n),
+        _buildSourceInput(l10n, micEnabled),
+        _buildSourceTtsRow(l10n, slowTts),
         const SizedBox(height: 8),
         if (_modelInstalled == false) _buildModelBanner(l10n),
         const SizedBox(height: 8),
         _buildTranslateButton(l10n),
         if (_output != null) ...[
           const SizedBox(height: 16),
-          _buildOutput(l10n),
+          _buildOutput(l10n, slowTts),
         ],
         const SizedBox(height: 16),
         _buildHistory(l10n),
@@ -239,16 +483,20 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
   Widget _buildLanguagePickers(AppLocalizations l10n) {
     return Row(
       children: [
-        Expanded(child: _buildLangDropdown(_fromLang, l10n.translateSourceLang,
-            (String? code) {
-          if (code != null) {
-            setState(() {
-              _fromLang = code;
-              _output = null;
-            });
-          }
-        })),
-        // Swap button between the two pickers.
+        Expanded(child: _buildLangDropdown(
+          _fromLang,
+          l10n.translateSourceLang,
+          (String? code) {
+            if (code != null) {
+              setState(() {
+                _fromLang = code;
+                _sourceVoiceAvailable = null;
+                _output = null;
+              });
+              _checkVoices();
+            }
+          },
+        )),
         Semantics(
           label: 'Swap languages',
           child: IconButton(
@@ -257,17 +505,22 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
             onPressed: _swap,
           ),
         ),
-        Expanded(child: _buildLangDropdown(_toLang, l10n.translateTargetLang,
-            (String? code) {
-          if (code != null) {
-            setState(() {
-              _toLang = code;
-              _modelInstalled = null;
-              _output = null;
-            });
-            _checkModel();
-          }
-        })),
+        Expanded(child: _buildLangDropdown(
+          _toLang,
+          l10n.translateTargetLang,
+          (String? code) {
+            if (code != null) {
+              setState(() {
+                _toLang = code;
+                _modelInstalled = null;
+                _targetVoiceAvailable = null;
+                _output = null;
+              });
+              _checkModel();
+              _checkVoices();
+            }
+          },
+        )),
       ],
     );
   }
@@ -299,8 +552,8 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
     );
   }
 
-  /// Text field for the source text.
-  Widget _buildSourceInput(AppLocalizations l10n) {
+  /// Text field for the source text, with a mic button in the trailing slot.
+  Widget _buildSourceInput(AppLocalizations l10n, bool micEnabled) {
     return TextField(
       controller: _textController,
       maxLines: 4,
@@ -308,8 +561,62 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
       decoration: InputDecoration(
         hintText: l10n.translateInputHint,
         border: const OutlineInputBorder(),
+        // Mic button — shows OFFLINE/ONLINE badge while listening.
+        suffixIcon: _micListening
+            ? Badge(
+                label: Text(
+                  _activeMicEngine == SpeechEngine.vosk
+                      ? l10n.micListeningOffline
+                      : l10n.micListeningOnline,
+                  style: const TextStyle(fontSize: 9),
+                ),
+                child: IconButton(
+                  icon: Icon(
+                    Icons.mic_none,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  tooltip: 'Stop listening',
+                  onPressed: _stopListening,
+                ),
+              )
+            : Tooltip(
+                message: micEnabled
+                    ? l10n.translateMicInput
+                    : l10n.micUnavailableHint,
+                child: IconButton(
+                  icon: Icon(micEnabled ? Icons.mic : Icons.mic_off),
+                  onPressed: micEnabled ? _startListening : null,
+                ),
+              ),
       ),
       textInputAction: TextInputAction.newline,
+    );
+  }
+
+  /// Row of action buttons below the source input (speaker + slow toggle).
+  Widget _buildSourceTtsRow(AppLocalizations l10n, bool slowTts) {
+    final bool voiceOk = _sourceVoiceAvailable ?? false;
+    final String noVoiceMsg =
+        l10n.translateNoVoice(_fromLang.toUpperCase());
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        // Slow-speed toggle — shared by both source and target speakers.
+        _SlowToggle(value: slowTts),
+        Tooltip(
+          message: voiceOk ? l10n.translateSpeakSource : noVoiceMsg,
+          child: IconButton(
+            icon: const Icon(Icons.volume_up_outlined),
+            onPressed: voiceOk
+                ? () {
+                    final String text = _textController.text.trim();
+                    if (text.isNotEmpty) _speak(text, _fromLang);
+                  }
+                : null,
+          ),
+        ),
+      ],
     );
   }
 
@@ -360,8 +667,12 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
   }
 
   /// SelectableText output with copy and TTS action buttons.
-  Widget _buildOutput(AppLocalizations l10n) {
+  Widget _buildOutput(AppLocalizations l10n, bool slowTts) {
     final String output = _output!;
+    final bool voiceOk = _targetVoiceAvailable ?? false;
+    final String noVoiceMsg =
+        l10n.translateNoVoice(_toLang.toUpperCase());
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -379,7 +690,6 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
         const SizedBox(height: 4),
         Row(
           children: [
-            // Copy button: writes the translated text to the clipboard.
             IconButton(
               icon: const Icon(Icons.copy_outlined),
               tooltip: l10n.translateCopy,
@@ -394,15 +704,15 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
                 );
               },
             ),
-            // TTS speaker button: speaks the translated text in the target lang.
-            IconButton(
-              icon: const Icon(Icons.volume_up_outlined),
-              tooltip: 'Speak translation',
-              onPressed: () {
-                final tts = ref.read(ttsProvider);
-                tts.speak(output, _toLang);
-              },
+            Tooltip(
+              message: voiceOk ? l10n.translateSpeakTarget : noVoiceMsg,
+              child: IconButton(
+                icon: const Icon(Icons.volume_up_outlined),
+                onPressed: voiceOk ? () => _speak(output, _toLang) : null,
+              ),
             ),
+            // Slow toggle also shown here so it is reachable near the output.
+            _SlowToggle(value: slowTts),
           ],
         ),
       ],
@@ -440,7 +750,6 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-          // Clear button at the bottom of the history list.
           Align(
             alignment: Alignment.centerRight,
             child: TextButton(
@@ -451,6 +760,37 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
           ),
         ],
       ],
+    );
+  }
+}
+
+// ── Slow-speed toggle widget ──────────────────────────────────────────────────
+
+/// Icon button that toggles the translate-screen slow-TTS setting.
+///
+/// Reads and writes [translateSlowTtsProvider]. Placed next to both the source
+/// and target speaker buttons so either can be slowed down with one tap.
+class _SlowToggle extends ConsumerWidget {
+  const _SlowToggle({required this.value});
+
+  /// Current slow-mode state passed from the parent build (avoids a second
+  /// provider watch; the parent already watches [translateSlowTtsProvider]).
+  final bool value;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Tooltip(
+      message: AppLocalizations.of(context)!.translateSlowSpeed,
+      child: IconButton(
+        icon: Icon(
+          Icons.speed,
+          color: value
+              ? Theme.of(context).colorScheme.primary
+              : null,
+        ),
+        onPressed: () =>
+            ref.read(translateSlowTtsProvider.notifier).set(!value),
+      ),
     );
   }
 }
