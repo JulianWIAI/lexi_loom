@@ -11,9 +11,12 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/empty_view.dart';
+import '../../core/error_view.dart';
 import '../../data/models/word_detail.dart';
 import '../../data/repositories/favorites_repository.dart';
 import '../../data/user_database_provider.dart';
+import '../../l10n/app_localizations.dart';
 import '../compare/compare_entry.dart';
 import '../compare/compare_tray_notifier.dart';
 import 'pos_section_widget.dart';
@@ -44,17 +47,12 @@ class WordDetailScreen extends ConsumerWidget {
       ),
       AsyncError(:final error) => Scaffold(
         appBar: AppBar(title: Text(args.text)),
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('Could not load word: $error'),
-              const SizedBox(height: 8),
-              ElevatedButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Go back'),
-              ),
-            ],
+        body: ErrorView(
+          message: AppLocalizations.of(context)!.wordDetailCouldNotLoad(args.text),
+          detail: error is StateError ? AppLocalizations.of(context)!.wordDetailPackUnavailable : error.toString(),
+          action: ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(AppLocalizations.of(context)!.errorGoBack),
           ),
         ),
       ),
@@ -164,10 +162,10 @@ class _WordDetailScaffoldState extends ConsumerState<_WordDetailScaffold> {
         ],
       ),
       body: widget.detail.posSections.isEmpty
-          ? Center(
-              child: Text(
-                'No entry found for "${widget.detail.text}"',
-                style: Theme.of(context).textTheme.bodyLarge,
+          ? EmptyView(
+              icon: Icons.search_off,
+              message: AppLocalizations.of(context)!.wordDetailNotFound(
+                widget.detail.text,
               ),
             )
           : _WordDetailBody(detail: widget.detail),

@@ -19,6 +19,7 @@ import 'package:go_router/go_router.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../core/constants.dart';
+import '../../core/empty_view.dart';
 import '../../core/router.dart';
 import '../../data/lemma_repository_provider.dart';
 import '../../services/speech_model_manager_provider.dart';
@@ -608,7 +609,10 @@ class _PagedList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (pageData.isEmpty && !isLoadingMore) {
-      return const Center(child: Text('No words found.'));
+      return EmptyView(
+        icon: Icons.menu_book_outlined,
+        message: AppLocalizations.of(context)!.browseNoWords,
+      );
     }
 
     // Extra item at the bottom for the loading spinner.
@@ -697,11 +701,9 @@ class _SearchResultsList extends StatelessWidget {
         final List<FormResult> forms = pair.forms;
 
         if (pair.headwords.isEmpty && forms.isEmpty) {
-          return Center(
-            child: Text(
-              'No results for "$query"',
-              style: Theme.of(context).textTheme.bodyLarge,
-            ),
+          return EmptyView(
+            icon: Icons.search_off,
+            message: AppLocalizations.of(context)!.browseNoResults(query),
           );
         }
 

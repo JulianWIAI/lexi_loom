@@ -271,6 +271,31 @@ class AppLocalizationsEn extends AppLocalizations {
       'This will permanently delete all recently viewed words.';
 
   @override
+  String get browseNoWords => 'No words found.';
+
+  @override
+  String browseNoResults(String query) {
+    return 'No results for \"$query\"';
+  }
+
+  @override
+  String wordDetailNotFound(String text) {
+    return 'No entry found for \"$text\"';
+  }
+
+  @override
+  String wordDetailCouldNotLoad(String text) {
+    return 'Could not load \"$text\"';
+  }
+
+  @override
+  String get wordDetailPackUnavailable =>
+      'The dictionary pack for this language is not installed.';
+
+  @override
+  String get relatedWordsSectionTitle => 'Related words';
+
+  @override
   String get dialogCancel => 'Cancel';
 
   @override

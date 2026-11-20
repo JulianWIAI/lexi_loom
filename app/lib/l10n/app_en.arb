@@ -375,6 +375,33 @@
   "settingsClearHistoryConfirmBody": "This will permanently delete all recently viewed words.",
   "@settingsClearHistoryConfirmBody": {"description": "Confirmation dialog body for clearing history."},
 
+  "browseNoWords": "No words found.",
+  "@browseNoWords": {"description": "Shown in the A-Z list when no headwords are loaded for the current language."},
+
+  "browseNoResults": "No results for \"{query}\"",
+  "@browseNoResults": {
+    "description": "Shown in the search list when neither headword nor form-index search returns anything.",
+    "placeholders": {"query": {"type": "String"}}
+  },
+
+  "wordDetailNotFound": "No entry found for \"{text}\"",
+  "@wordDetailNotFound": {
+    "description": "Shown on the word detail screen when no lemma rows match the headword.",
+    "placeholders": {"text": {"type": "String"}}
+  },
+
+  "wordDetailCouldNotLoad": "Could not load \"{text}\"",
+  "@wordDetailCouldNotLoad": {
+    "description": "Error heading on the word detail screen when the data fetch fails.",
+    "placeholders": {"text": {"type": "String"}}
+  },
+
+  "wordDetailPackUnavailable": "The dictionary pack for this language is not installed.",
+  "@wordDetailPackUnavailable": {"description": "Shown when the word detail screen cannot load because the pack is missing."},
+
+  "relatedWordsSectionTitle": "Related words",
+  "@relatedWordsSectionTitle": {"description": "Section heading for the related-words list at the bottom of the word detail screen."},
+
   "dialogCancel": "Cancel",
   "@dialogCancel": {"description": "Generic cancel label for confirmation dialogs."},
 

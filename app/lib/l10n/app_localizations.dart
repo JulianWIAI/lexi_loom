@@ -578,6 +578,42 @@ abstract class AppLocalizations {
   /// **'This will permanently delete all recently viewed words.'**
   String get settingsClearHistoryConfirmBody;
 
+  /// Shown in the A-Z list when no headwords are loaded for the current language.
+  ///
+  /// In en, this message translates to:
+  /// **'No words found.'**
+  String get browseNoWords;
+
+  /// Shown in the search list when neither headword nor form-index search returns anything.
+  ///
+  /// In en, this message translates to:
+  /// **'No results for \"{query}\"'**
+  String browseNoResults(String query);
+
+  /// Shown on the word detail screen when no lemma rows match the headword.
+  ///
+  /// In en, this message translates to:
+  /// **'No entry found for \"{text}\"'**
+  String wordDetailNotFound(String text);
+
+  /// Error heading on the word detail screen when the data fetch fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load \"{text}\"'**
+  String wordDetailCouldNotLoad(String text);
+
+  /// Shown when the word detail screen cannot load because the pack is missing.
+  ///
+  /// In en, this message translates to:
+  /// **'The dictionary pack for this language is not installed.'**
+  String get wordDetailPackUnavailable;
+
+  /// Section heading for the related-words list at the bottom of the word detail screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Related words'**
+  String get relatedWordsSectionTitle;
+
   /// Generic cancel label for confirmation dialogs.
   ///
   /// In en, this message translates to:
