@@ -18,10 +18,13 @@
 /// Architecture position: features/settings layer — routed to by core/router.dart.
 library;
 
+import 'package:flutter/foundation.dart' show kDebugMode, kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/constants.dart';
+import '../../core/router.dart';
 import '../../data/pack_manager.dart';
 import '../../data/pack_manager_provider.dart';
 import '../../data/settings_providers.dart';
@@ -199,6 +202,22 @@ class SettingsScreen extends ConsumerWidget {
             onChanged: (bool v) =>
                 ref.read(showSimilarityProvider.notifier).set(v),
           ),
+
+          // ── Developer ────────────────────────────────────────────────────
+          // Visible only in debug and profile builds (hidden in release).
+          // Contains spike screens used for performance measurement decisions.
+          if (kDebugMode || !kReleaseMode) ...[
+            const Divider(),
+            const _SectionHeader(label: 'Developer'),
+            ListTile(
+              leading: const Icon(Icons.science_outlined),
+              title: const Text('Translation spike (3A)'),
+              subtitle: const Text(
+                'Measure ML Kit on-device translation latency',
+              ),
+              onTap: () => context.goNamed(kRouteTranslationSpike),
+            ),
+          ],
 
           const SizedBox(height: 24),
         ],

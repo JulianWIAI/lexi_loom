@@ -36,6 +36,9 @@ dependencies:
   # Platform text-to-speech for headword and example-sentence playback.
   flutter_tts: ^4.2.5
 
+  # On-device translation via ML Kit (Android only, requires Google Play Services).
+  google_mlkit_translation: ^0.11.0
+
   # Cross-platform paths to documents, support, and cache directories.
   path_provider: ^2.1.6
 

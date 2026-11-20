@@ -27,6 +27,7 @@ import '../features/settings/settings_screen.dart';
 import '../features/splash/splash_screen.dart';
 import '../features/word_detail/word_detail_args.dart';
 import '../features/word_detail/word_detail_screen.dart';
+import '../spike/translation_spike_screen.dart';
 import 'app_shell.dart';
 
 // ── Route name constants ───────────────────────────────────────────────────────
@@ -52,6 +53,9 @@ const String kRouteCategoryDetail = 'category-detail';
 
 /// Route name for the compare screen (side-by-side word grid).
 const String kRouteCompare = 'compare';
+
+/// Route name for the Phase 3A translation spike screen (debug only).
+const String kRouteTranslationSpike = 'translation-spike';
 
 // ── Router instance ────────────────────────────────────────────────────────────
 
@@ -98,6 +102,15 @@ final GoRouter appRouter = GoRouter(
       name: kRouteCompare,
       builder: (BuildContext context, GoRouterState state) =>
           const CompareScreen(),
+    ),
+
+    // Translation spike screen (Phase 3A) — debug-only, outside the shell so it
+    // has its own full-screen AppBar. Remove after the Phase 3A decision.
+    GoRoute(
+      path: '/spike/translation',
+      name: kRouteTranslationSpike,
+      builder: (BuildContext context, GoRouterState state) =>
+          const TranslationSpikeScreen(),
     ),
 
     // Shell route: owns the NavigationBar / NavigationRail and renders its
