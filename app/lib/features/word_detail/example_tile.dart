@@ -69,14 +69,29 @@ class ExampleTile extends StatelessWidget {
             ],
           ),
           // Translation in the card language; only shown when present.
+          // Each translation line gets its own speaker button in langCode so
+          // the user can hear both the source sentence and its translation.
           if (translation != null) ...[
             const SizedBox(height: 2),
-            Text(
-              translation,
-              style: textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontStyle: FontStyle.italic,
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Text(
+                    translation,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ),
+                SpeakerButton(
+                  text: translation,
+                  langCode: langCode,
+                  semanticsLabel: 'Speak translation',
+                  iconSize: 18,
+                ),
+              ],
             ),
           ],
         ],

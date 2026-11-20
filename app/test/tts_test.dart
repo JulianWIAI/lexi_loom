@@ -15,7 +15,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:lexi_loom/core/constants.dart';
+import 'package:lexi_loom/data/models/example_sentence.dart';
+import 'package:lexi_loom/data/models/sense_group.dart';
+import 'package:lexi_loom/data/models/translation.dart';
 import 'package:lexi_loom/data/settings_providers.dart';
+import 'package:lexi_loom/features/word_detail/example_tile.dart';
+import 'package:lexi_loom/features/word_detail/language_card.dart';
 import 'package:lexi_loom/features/word_detail/speaker_button.dart';
 import 'package:lexi_loom/services/settings_service.dart';
 import 'package:lexi_loom/services/tts_provider.dart';
@@ -160,6 +165,143 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byTooltip('Speak headword'), findsOneWidget);
+    });
+  });
+
+  // ── ExampleTile TTS tests ───────────────────────────────────────────────────
+
+  group('ExampleTile', () {
+    testWidgets('translation line has its own speaker in card lang', (
+      tester,
+    ) async {
+      final fake = FakeTtsService(availableLanguages: {'en', 'de'});
+      final sentence = ExampleSentence(
+        text: 'The bank is closed.',
+        translationsByLang: const {'de': 'Die Bank ist geschlossen.'},
+      );
+
+      await tester.pumpWidget(
+        _makeHarness(
+          ExampleTile(sentence: sentence, langCode: 'de', dictLang: 'en'),
+          fake,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Two speaker buttons: sentence (en) + translation (de).
+      expect(find.byType(SpeakerButton), findsNWidgets(2));
+
+      // Tap the translation speaker (second button).
+      await tester.tap(find.byType(SpeakerButton).at(1));
+      await tester.pumpAndSettle();
+
+      // The translation must be spoken in the card language, not dictLang.
+      expect(fake.speakCalls, contains('Die Bank ist geschlossen.|de'));
+      expect(fake.speakCalls, isNot(contains('Die Bank ist geschlossen.|en')));
+    });
+
+    testWidgets('sentence speaker uses dict lang', (tester) async {
+      final fake = FakeTtsService(availableLanguages: {'en', 'de'});
+      final sentence = ExampleSentence(
+        text: 'The bank is closed.',
+        translationsByLang: const {'de': 'Die Bank ist geschlossen.'},
+      );
+
+      await tester.pumpWidget(
+        _makeHarness(
+          ExampleTile(sentence: sentence, langCode: 'de', dictLang: 'en'),
+          fake,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Tap the sentence speaker (first button).
+      await tester.tap(find.byType(SpeakerButton).at(0));
+      await tester.pumpAndSettle();
+
+      expect(fake.speakCalls, contains('The bank is closed.|en'));
+    });
+
+    testWidgets('no translation row when translationsByLang is empty', (
+      tester,
+    ) async {
+      final fake = FakeTtsService(availableLanguages: {'en'});
+      final sentence = ExampleSentence(
+        text: 'The bank is closed.',
+        translationsByLang: const {},
+      );
+
+      await tester.pumpWidget(
+        _makeHarness(
+          ExampleTile(sentence: sentence, langCode: 'de', dictLang: 'en'),
+          fake,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Only the sentence speaker — no translation row.
+      expect(find.byType(SpeakerButton), findsOneWidget);
+    });
+  });
+
+  // ── LanguageCard per-translation TTS tests ──────────────────────────────────
+
+  group('LanguageCard translations', () {
+    testWidgets('each translation has its own speaker button', (tester) async {
+      final fake = FakeTtsService(availableLanguages: {'de'});
+      final senseGroup = SenseGroup(
+        conceptIds: const {1},
+        label: 'financial institution',
+        translationsByLang: const {
+          'de': [
+            Translation(langCode: 'de', lemmaText: 'Bank'),
+            Translation(langCode: 'de', lemmaText: 'Kreditinstitut'),
+          ],
+        },
+      );
+
+      await tester.pumpWidget(
+        _makeHarness(
+          LanguageCard(langCode: 'de', senseGroup: senseGroup, dictLang: 'en'),
+          fake,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SpeakerButton), findsNWidgets(2));
+
+      await tester.tap(find.byType(SpeakerButton).at(0));
+      await tester.pumpAndSettle();
+      expect(fake.speakCalls, contains('Bank|de'));
+
+      await tester.tap(find.byType(SpeakerButton).at(1));
+      await tester.pumpAndSettle();
+      expect(fake.speakCalls, contains('Kreditinstitut|de'));
+    });
+
+    testWidgets('single translation has one speaker button', (tester) async {
+      final fake = FakeTtsService(availableLanguages: {'de'});
+      final senseGroup = SenseGroup(
+        conceptIds: const {2},
+        label: 'river bank',
+        translationsByLang: const {
+          'de': [Translation(langCode: 'de', lemmaText: 'Ufer')],
+        },
+      );
+
+      await tester.pumpWidget(
+        _makeHarness(
+          LanguageCard(langCode: 'de', senseGroup: senseGroup, dictLang: 'en'),
+          fake,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SpeakerButton), findsOneWidget);
+
+      await tester.tap(find.byType(SpeakerButton));
+      await tester.pumpAndSettle();
+      expect(fake.speakCalls, ['Ufer|de']);
     });
   });
 

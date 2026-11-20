@@ -100,39 +100,38 @@ class LanguageCard extends StatelessWidget {
     );
   }
 
-  /// Builds the translation text with a speaker button to hear it.
+  /// Builds one row per translation, each with its own speaker button.
+  ///
+  /// Showing every translation individually (rather than comma-joining them)
+  /// lets the user tap the speaker on the exact word they want to hear,
+  /// which matters when the same concept maps to several target-language words.
   Widget _buildTranslations(
     BuildContext context,
     List<Translation> translations,
   ) {
     final TextTheme textTheme = Theme.of(context).textTheme;
-    // Show comma-separated translations; include article when present.
-    final String display = translations
-        .map((t) {
-          if (t.article != null) return '${t.article} ${t.lemmaText}';
-          return t.lemmaText;
-        })
-        .join(', ');
 
-    // Use the first translation's text as the spoken word (without article,
-    // since TTS engines already know the article for most languages).
-    final String spokenText = translations.first.lemmaText;
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Text(
-            display,
-            style: textTheme.titleMedium,
-            semanticsLabel: 'Translation: $display',
+        for (final Translation t in translations)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Text(
+                  t.article != null ? '${t.article} ${t.lemmaText}' : t.lemmaText,
+                  style: textTheme.titleMedium,
+                  semanticsLabel: 'Translation: ${t.lemmaText}',
+                ),
+              ),
+              SpeakerButton(
+                text: t.lemmaText,
+                langCode: langCode,
+                semanticsLabel: 'Speak ${t.lemmaText}',
+              ),
+            ],
           ),
-        ),
-        SpeakerButton(
-          text: spokenText,
-          langCode: langCode,
-          semanticsLabel: 'Speak translation',
-        ),
       ],
     );
   }
