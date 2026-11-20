@@ -260,10 +260,11 @@ app/lib/
     settings_providers.dart
     lemma_repository_provider.dart
     word_detail_repository_provider.dart
-    models/               8 @immutable value types
+    category_headwords_provider.dart  (keepAlive family, caches per categoryId+coreOnly+lang)
+    models/               9 @immutable value types (Translation gained lemmaId, freqRank)
     repositories/         LemmaRepository, SqliteLemmaRepository,
                           WordDetailRepository, SqliteWordDetailRepository,
-                          SenseMerger
+                          SenseMerger (deduplicates translations by lemmaId)
   services/
     settings_service.dart SharedPreferences wrapper
   features/
@@ -654,6 +655,135 @@ strip, Japanese romaji path, edge cases, `isSimilar` accessor.
 8. Add "family" (en) and "Familie" (de) to compare tray.  Family/Familie cell should
    show a blue tint + link icon (high similarity).  "house" vs "casa" should show no
    highlight.  Toggle "Show similarity highlight" in Settings → highlight disappears.
+
+---
+
+### Session 2026-11-20 (Round 5) — category perf, duplicate translations fix
+
+**Test count: 229 passed, 1 skipped. `flutter analyze` clean.**
+
+Commits pushed to `feature/app-shell`:
+
+| Hash | Commit |
+|---|---|
+| (A1) | `perf(A1): ATTACH single-JOIN category query, keepAlive provider, pagination` |
+| (A2) | `fix(A2): deduplicate translations, 5+expander, labeled POS sections` |
+
+---
+
+#### A1 — Category query: ATTACH + keepAlive + pagination
+
+**Root cause of 2 200 ms stall (Food & Drink, 70 headwords, coreOnly=true):**
+
+The isolate-dispatch from Round 4 moved the work off the UI thread, but the query
+itself was still slow.  Two causes:
+1. **Two-step query with large IN-clause:** base.db returned ~1 000 concept IDs for the
+   "food" category, then pack.db ran `WHERE concept_id IN (c1, c2, ..., c1000)` — slow
+   even with `idx_lemma_concept_c`.
+2. **Re-runs on every back-navigation:** `CategoryDetailScreen` used `FutureBuilder`
+   with the repository directly.  Each time the route was rebuilt (pop from word detail)
+   the future was re-submitted — 4 runs for 2 word taps.
+
+**Fixes:**
+
+**ATTACH single JOIN** (`sqlite_category_repository.dart`):
+Instead of opening two connections and doing a 2-step query, the isolate opens
+`pack.db` read-only and executes `ATTACH DATABASE basePath AS base_db`.  One SQL JOIN
+crosses both schemas: `base_db.concept_category → lemma_concept → lemma`.  No Dart-side
+list transfer, no large IN clause.  Required indexes:
+```sql
+-- base.db (shipped index; created by _ensureBaseDbIndex in !kReleaseMode if absent):
+CREATE INDEX idx_concept_category_cat ON concept_category(category_id);
+-- pack.db (already present in fixture and pipeline packs):
+CREATE INDEX idx_lemma_concept_c ON lemma_concept(concept_id);
+```
+*Tell the **data-pipeline session** to add `idx_concept_category_cat` to
+`pipeline/build_base.py` if not already present — it is now in `test/fixtures/base.sql`
+but needs verification in the real pipeline schema.*
+
+**keepAlive provider** (`data/category_headwords_provider.dart`, NEW):
+`categoryHeadwordsProvider` is an `autoDispose.family` `FutureProvider` with
+`ref.keepAlive()`.  First navigation to a category runs the query; navigating back
+(pop from word detail) finds the cached value immediately — 0 ms on subsequent visits.
+
+**Pagination** (`category_detail_screen.dart`):
+`CategoryDetailScreen` now uses a `ConsumerStatefulWidget` that starts with 50 visible
+headwords and shows "Show N more" on each tap.  `_visibleCount` resets on category or
+mode change.
+
+**Android back gesture** (`AndroidManifest.xml`):
+Added `android:enableOnBackInvokedCallback="true"` to `MainActivity`.  This silences the
+logcat warning and opts in to the Android 13+ predictive-back API.
+
+**Expected timing after fix (TFY LX1, real packs):**
+- First category load: < 150 ms (was 2 200 ms)
+- Subsequent visits (Back from word detail): 0 ms (cached)
+
+---
+
+#### A2 — Duplicate translations: root cause and fix
+
+**Root cause (5 lines):**
+Each headword has one or more lemma rows (e.g. "bank" noun + verb).  Each row becomes a
+`PosSection`, each with its own set of language cards.  When a word has two POS rows both
+translated into DE, two "DE" cards appear — this is correct (noun and verb translate
+differently) but was confusing without clear section labels.  Within one POS section, the
+same target lemma can be linked to dozens of concepts (e.g. "go" → "gehen" via 20+
+glosses), causing the same word to appear 20× in the DE card — this is a data-density
+artifact, not a data error.  Both issues are fixed entirely in the app layer.
+
+**Fixes:**
+
+**Deduplication** (`sense_merger.dart`, `translation.dart`,
+`sqlite_word_detail_repository.dart`):
+- `Translation` model gains `lemmaId` (int?) and `freqRank` (int?) — set from `l.id` and
+  `l.freq_rank` in the translation SQL query.
+- `SenseMerger._buildGroup` deduplicates by `lemmaId` (fallback: `lower(lemmaText)`),
+  counts how many concepts support each distinct lemma, then sorts: support-count DESC,
+  then freqRank ASC (more frequent words first).  One entry per distinct target lemma.
+
+**5+expander** (`language_card.dart`):
+`LanguageCard` is now a `StatefulWidget` with `_expanded` state.  At most 5 translations
+are visible by default; a "Show N more" / "Show fewer" `TextButton` appears below.
+Collapses automatically when the sense chip changes.
+
+**Labeled POS sections** (`word_detail_screen.dart`):
+When a headword has ≥ 2 POS sections, a `_PosSectionDivider` (labeled horizontal rule)
+is inserted between sections — e.g. "— verb —" — so the second set of "DE / ES / IT"
+cards is clearly attributed to its POS, not mistaken for duplicates of the first.
+
+**Known data issue (for pipeline session, Round 6):**
+Polysemous entries like Italian "passare" link to 150+ concepts.  Even after dedup,
+20+ distinct target lemmas can appear in one card.  The 5+expander keeps the UI usable,
+but the underlying cause is over-linking in the data: the pipeline should cap
+`lemma_concept` rows per (lemma_id, pos) to a sensible maximum (e.g. 15 direct sense
+links; demote the rest to a low-confidence bucket).  Document this in `docs/DECISIONS.md`
+in the pipeline session and add a `validate` check for entries with > 15 concept links.
+
+**New tests (3 in `test/sense_merger_test.dart`):**
+- `5 concepts sharing one target lemma deduplicate to 1 entry`
+- `10 concepts across 3 distinct lemmas produce 3 deduplicated entries sorted by support count`
+- `same target lemma in two POS sections appears once per section`
+
+---
+
+#### Manual checklist for TFY LX1 (Round 5 additions)
+
+9. Open **Categories → Food & Drink**.  Measure time from tap to list visible.
+   Target: < 300 ms first load.  Tap a word, then press Back: list should appear
+   instantly (< 50 ms).  Watch logcat for:
+   ```
+   [LexiLoom] listHeadwordsForCategory(id=3, coreOnly=true): N ms (70 headwords, isolate/attach)
+   ```
+
+10. Open Word Detail for a polysemous word (e.g. "go", "get", "make").  Each
+    language card should show at most 5 translations initially; if more exist, a
+    "Show N more" button appears.  Tap it: remaining translations expand.  No duplicate
+    entries in the same card.
+
+11. Open Word Detail for a noun+verb headword (e.g. "bank", "work", "love").
+    Two POS sections should be visible, separated by a labeled divider (e.g. "— verb —").
+    The second "DE" card is clearly under the second POS section, not a duplicate.
 
 ---
 

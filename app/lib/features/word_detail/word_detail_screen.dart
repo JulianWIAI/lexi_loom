@@ -131,6 +131,11 @@ class _WordDetailScaffold extends ConsumerWidget {
 }
 
 /// Scrollable body listing all [PosSection]s for the headword.
+///
+/// When a headword has more than one POS section (e.g. noun + verb "bank"),
+/// a labeled divider is inserted between sections so the user can see at a
+/// glance that the second set of language cards belongs to a different part
+/// of speech — not a duplicate of the first.
 class _WordDetailBody extends StatelessWidget {
   const _WordDetailBody({required this.detail});
 
@@ -138,15 +143,59 @@ class _WordDetailBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool multiSection = detail.posSections.length > 1;
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final section in detail.posSections) ...[
-            PosSectionWidget(section: section, dictLang: detail.dictLang),
-            const Divider(),
+          for (int i = 0; i < detail.posSections.length; i++) ...[
+            // Between sections in a multi-POS word: labeled divider so the
+            // second "DE / ES / IT" group is clearly attributed to its POS.
+            if (multiSection && i > 0)
+              _PosSectionDivider(pos: detail.posSections[i].pos),
+            PosSectionWidget(
+              section: detail.posSections[i],
+              dictLang: detail.dictLang,
+            ),
+            if (i < detail.posSections.length - 1) const Divider(),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Horizontal rule with a POS label in the center, shown between POS sections
+/// when a headword has multiple parts of speech.
+class _PosSectionDivider extends StatelessWidget {
+  const _PosSectionDivider({required this.pos});
+
+  /// Part-of-speech label (e.g. 'verb', 'noun').
+  final String pos;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final ColorScheme colors = Theme.of(context).colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          const Expanded(child: Divider()),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              pos,
+              style: textTheme.labelSmall?.copyWith(
+                color: colors.onSurfaceVariant,
+                letterSpacing: 0.8,
+              ),
+            ),
+          ),
+          const Expanded(child: Divider()),
         ],
       ),
     );

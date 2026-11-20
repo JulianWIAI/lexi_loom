@@ -35,6 +35,24 @@ const int _kMaxGlossesInLabel = 3;
 /// Label used for the no-translation catch-all group.
 const String _kNoTranslationLabel = 'No direct translation';
 
+// ── Private value type ────────────────────────────────────────────────────────
+
+/// Accumulator used during translation deduplication in [SenseMerger._buildGroup].
+///
+/// Tracks one distinct target lemma and how many concepts supported it.
+/// [supportCount] increments each time the same [lemmaId]/text key is seen
+/// across member concepts; it drives the final sort order.
+class _DedupeEntry {
+  /// Creates a deduplicate entry.
+  _DedupeEntry({required this.translation, required this.supportCount});
+
+  /// The first [Translation] seen for this dedup key (carries display data).
+  final Translation translation;
+
+  /// Number of member concepts that produced a translation with this key.
+  final int supportCount;
+}
+
 /// Merges a list of concepts into [SenseGroup]s based on translation overlap.
 ///
 /// This class is stateless — create a temporary instance per [merge] call or
@@ -156,24 +174,64 @@ class SenseMerger {
   // ── Private helpers ─────────────────────────────────────────────────────────
 
   /// Builds one [SenseGroup] from [members].
+  ///
+  /// Translations are deduplicated per language by [Translation.lemmaId]
+  /// (falling back to `lower(lemmaText)` when the ID is absent).  When the
+  /// same target lemma is linked by multiple concepts, only one entry is kept;
+  /// the [_DedupeEntry.supportCount] records how many concepts supported it.
+  /// The final list per language is sorted: support-count descending, then
+  /// freq_rank ascending (lower rank = more frequent).
   SenseGroup _buildGroup(
     List<ConceptInfo> members,
     Map<int, List<Translation>> translsByConceptId,
     Map<int, ExampleSentence?> exampleByConceptId, {
     required bool isNoTranslation,
   }) {
-    // Build label from up to kMaxGlossesInLabel English glosses.
     final String label = isNoTranslation
         ? _kNoTranslationLabel
         : _buildLabel(members);
 
-    // Merge translation lists per language across all member concepts.
-    final Map<String, List<Translation>> byLang = {};
+    // Accumulate translations per language, deduplicating by lemmaId/text.
+    // byLangByKey: lang → (dedupeKey → _DedupeEntry)
+    final Map<String, Map<String, _DedupeEntry>> byLangByKey = {};
+
     for (final ConceptInfo c in members) {
       final List<Translation> transl = translsByConceptId[c.id] ?? const [];
       for (final Translation t in transl) {
-        byLang.putIfAbsent(t.langCode, () => []).add(t);
+        // Use lemmaId when available; fall back to lowercased text to handle
+        // translations built from fixture data that pre-dates the lemmaId field.
+        final String key = t.lemmaId != null
+            ? 'id_${t.lemmaId}'
+            : 'text_${t.lemmaText.toLowerCase()}';
+        final langMap = byLangByKey.putIfAbsent(t.langCode, () => {});
+        final existing = langMap[key];
+        langMap[key] = existing == null
+            ? _DedupeEntry(translation: t, supportCount: 1)
+            : _DedupeEntry(
+                translation: existing.translation,
+                supportCount: existing.supportCount + 1,
+              );
       }
+    }
+
+    // Sort entries per language: highest support count first, then by
+    // freq_rank ascending (nulls last) so the most-established translation
+    // appears at the top of the card.
+    final Map<String, List<Translation>> byLang = {};
+    for (final MapEntry<String, Map<String, _DedupeEntry>> langEntry
+        in byLangByKey.entries) {
+      final List<_DedupeEntry> entries = langEntry.value.values.toList()
+        ..sort((a, b) {
+          final int cmp = b.supportCount.compareTo(a.supportCount);
+          if (cmp != 0) return cmp;
+          final int? rA = a.translation.freqRank;
+          final int? rB = b.translation.freqRank;
+          if (rA == null && rB == null) return 0;
+          if (rA == null) return 1;
+          if (rB == null) return -1;
+          return rA.compareTo(rB);
+        });
+      byLang[langEntry.key] = [for (final e in entries) e.translation];
     }
 
     // Pick the first non-null example across member concepts.

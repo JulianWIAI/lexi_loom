@@ -6,6 +6,9 @@
 /// the card shows "No direct translation found" per CLAUDE.md §6 rule 10.
 /// Speaker buttons let the user hear the translation and the example sentence.
 ///
+/// At most [_kMaxVisibleTranslations] entries are shown by default; a
+/// "Show N more" button expands the list when there are additional entries.
+///
 /// Architecture position: features/word_detail layer — rendered by
 /// [PosSectionWidget] for each target language.
 library;
@@ -17,8 +20,17 @@ import '../../data/models/translation.dart';
 import 'example_tile.dart';
 import 'speaker_button.dart';
 
+/// Maximum number of translations shown before the "Show N more" expander.
+///
+/// Real-data entries like "passare" (IT) can produce 15+ target translations.
+/// Showing 5 immediately keeps the card compact; the user can expand on demand.
+const int _kMaxVisibleTranslations = 5;
+
 /// Displays translations and an example sentence for one target language.
-class LanguageCard extends StatelessWidget {
+///
+/// Extends [StatefulWidget] to track the [_expanded] state that controls
+/// whether all translations are visible or only the first [_kMaxVisibleTranslations].
+class LanguageCard extends StatefulWidget {
   /// Creates a language card.
   ///
   /// [langCode] is the BCP-47 code of the target language.
@@ -44,13 +56,30 @@ class LanguageCard extends StatelessWidget {
   final String dictLang;
 
   @override
+  State<LanguageCard> createState() => _LanguageCardState();
+}
+
+class _LanguageCardState extends State<LanguageCard> {
+  /// Whether all translations are shown; starts collapsed.
+  bool _expanded = false;
+
+  @override
+  void didUpdateWidget(LanguageCard old) {
+    super.didUpdateWidget(old);
+    // Collapse when switching to a different sense group so the card stays tidy.
+    if (old.senseGroup != widget.senseGroup) {
+      _expanded = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme colors = theme.colorScheme;
     final TextTheme textTheme = theme.textTheme;
 
     final List<Translation> translations =
-        senseGroup.translationsByLang[langCode] ?? const [];
+        widget.senseGroup.translationsByLang[widget.langCode] ?? const [];
 
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
@@ -61,7 +90,7 @@ class LanguageCard extends StatelessWidget {
           children: [
             // Language label row.
             Text(
-              langCode.toUpperCase(),
+              widget.langCode.toUpperCase(),
               style: textTheme.labelSmall?.copyWith(
                 color: colors.primary,
                 fontWeight: FontWeight.bold,
@@ -71,7 +100,7 @@ class LanguageCard extends StatelessWidget {
             const SizedBox(height: 6),
 
             // Translation content — or no-translation notice.
-            if (senseGroup.isNoTranslation || translations.isEmpty)
+            if (widget.senseGroup.isNoTranslation || translations.isEmpty)
               Text(
                 'No direct translation found',
                 style: textTheme.bodyMedium?.copyWith(
@@ -86,12 +115,12 @@ class LanguageCard extends StatelessWidget {
             // Example sentence with its translation in this card's language.
             // ExampleTile looks up translationsByLang[langCode]; hidden when
             // the example itself is absent.
-            if (senseGroup.example != null) ...[
+            if (widget.senseGroup.example != null) ...[
               const SizedBox(height: 8),
               ExampleTile(
-                sentence: senseGroup.example!,
-                langCode: langCode,
-                dictLang: dictLang,
+                sentence: widget.senseGroup.example!,
+                langCode: widget.langCode,
+                dictLang: widget.dictLang,
               ),
             ],
           ],
@@ -100,37 +129,62 @@ class LanguageCard extends StatelessWidget {
     );
   }
 
-  /// Builds one row per translation, each with its own speaker button.
+  /// Builds translation rows, capped at [_kMaxVisibleTranslations] by default.
   ///
-  /// Showing every translation individually (rather than comma-joining them)
-  /// lets the user tap the speaker on the exact word they want to hear,
-  /// which matters when the same concept maps to several target-language words.
+  /// Sorted by support-count descending (most-supported translation first) then
+  /// by freq_rank, both handled upstream in [SenseMerger._buildGroup].
+  /// A "Show N more" / "Show fewer" toggle appears when there are more entries.
   Widget _buildTranslations(
     BuildContext context,
     List<Translation> translations,
   ) {
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final ColorScheme colors = Theme.of(context).colorScheme;
+
+    final bool hasMore = translations.length > _kMaxVisibleTranslations;
+    final List<Translation> visible = hasMore && !_expanded
+        ? translations.take(_kMaxVisibleTranslations).toList()
+        : translations;
+    final int hiddenCount = translations.length - visible.length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final Translation t in translations)
+        for (final Translation t in visible)
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
                 child: Text(
-                  t.article != null ? '${t.article} ${t.lemmaText}' : t.lemmaText,
+                  t.article != null
+                      ? '${t.article} ${t.lemmaText}'
+                      : t.lemmaText,
                   style: textTheme.titleMedium,
                   semanticsLabel: 'Translation: ${t.lemmaText}',
                 ),
               ),
               SpeakerButton(
                 text: t.lemmaText,
-                langCode: langCode,
+                langCode: widget.langCode,
                 semanticsLabel: 'Speak ${t.lemmaText}',
               ),
             ],
+          ),
+
+        // Expander row: "Show N more" or "Show fewer".
+        if (hasMore)
+          TextButton(
+            onPressed: () => setState(() => _expanded = !_expanded),
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(0, 32),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              foregroundColor: colors.secondary,
+            ),
+            child: Text(
+              _expanded ? 'Show fewer' : 'Show $hiddenCount more',
+              style: textTheme.labelSmall,
+            ),
           ),
       ],
     );

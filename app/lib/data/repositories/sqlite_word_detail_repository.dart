@@ -237,7 +237,8 @@ WordDetail _queryWordDetail({
 
     final ResultSet tRows = targetDb.select(
       '''
-      SELECT l.text, l.article, l.gender, l.ipa, l.reading, lc.concept_id
+      SELECT l.id AS lemma_id, l.text, l.article, l.gender, l.ipa,
+             l.reading, l.freq_rank, lc.concept_id
       FROM lemma l
       JOIN lemma_concept lc ON lc.lemma_id = l.id
       WHERE lc.concept_id IN ($placeholders)
@@ -249,7 +250,9 @@ WordDetail _queryWordDetail({
       translsByConceptId.putIfAbsent(conceptId, () => []).add(
         Translation(
           langCode: targetLang,
+          lemmaId: r['lemma_id'] as int?,
           lemmaText: r['text'] as String,
+          freqRank: r['freq_rank'] as int?,
           article: r['article'] as String?,
           gender: r['gender'] as String?,
           ipa: r['ipa'] as String?,

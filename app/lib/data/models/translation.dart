@@ -17,10 +17,16 @@ class Translation {
   ///
   /// [langCode] is the BCP-47 code of the target language (e.g. 'de').
   /// [lemmaText] is the display form (e.g. 'Bank').
+  /// [lemmaId] is the primary key of the target lemma row; used by
+  /// [SenseMerger] to deduplicate entries that appear under multiple concepts.
+  /// [freqRank] is the target lemma's frequency rank; used to sort deduplicated
+  /// entries (lower rank = more frequent = shown first).
   /// [article], [gender], [ipa], [reading] are null when not available.
   const Translation({
     required this.langCode,
     required this.lemmaText,
+    this.lemmaId,
+    this.freqRank,
     this.article,
     this.gender,
     this.ipa,
@@ -32,6 +38,15 @@ class Translation {
 
   /// Display form of the translated word (e.g. 'Bank', 'banco').
   final String lemmaText;
+
+  /// Primary key of the target lemma row; null when built from fixture data
+  /// that pre-dates the field.  Used for deduplication — not for display.
+  final int? lemmaId;
+
+  /// Frequency rank of the target lemma (1 = most frequent); null when absent.
+  /// Lower value = higher frequency = preferred when multiple entries remain
+  /// after deduplication by [lemmaId].
+  final int? freqRank;
 
   /// Definite article in the target language (e.g. 'die', 'la'); null if none.
   final String? article;
