@@ -3,7 +3,7 @@
 /// Production code uses [RealVoskPluginAdapter], which delegates to the
 /// [VoskFlutterPlugin] singleton. Tests inject a [FakeVoskPluginAdapter].
 ///
-/// Architecture position: spike/ layer — not part of the production feature set.
+/// Architecture position: services layer.
 library;
 
 import 'package:vosk_flutter/vosk_flutter.dart';

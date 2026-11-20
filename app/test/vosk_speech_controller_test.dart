@@ -17,8 +17,8 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:lexi_loom/spike/vosk_plugin_adapter.dart';
-import 'package:lexi_loom/spike/vosk_speech_controller.dart';
+import 'package:lexi_loom/services/vosk_plugin_adapter.dart';
+import 'package:lexi_loom/services/vosk_speech_controller.dart';
 
 // ---------------------------------------------------------------------------
 // Fake adapter and handle

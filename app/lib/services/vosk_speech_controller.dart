@@ -10,7 +10,7 @@
 /// at any time and serialises every load / dispose operation through a Future
 /// chain so concurrent requests are automatically queued.
 ///
-/// Architecture position: spike/ layer — not part of the production feature set.
+/// Architecture position: services layer.
 library;
 
 import 'dart:async';

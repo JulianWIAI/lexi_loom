@@ -208,6 +208,14 @@ class SettingsScreen extends ConsumerWidget {
                 ref.read(speechRateProvider.notifier).set(v),
           ),
 
+          ListTile(
+            leading: const Icon(Icons.download_outlined),
+            title: const Text('Speech models'),
+            subtitle: const Text('Download offline speech models'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.pushNamed(kRouteSpeechModels),
+          ),
+
           const Divider(),
 
           // ── Compare ──────────────────────────────────────────────────────────

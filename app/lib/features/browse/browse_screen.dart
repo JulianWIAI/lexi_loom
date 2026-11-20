@@ -11,14 +11,20 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../core/constants.dart';
 import '../../core/router.dart';
 import '../../data/lemma_repository_provider.dart';
+import '../../services/speech_model_manager_provider.dart';
+import '../../services/vosk_plugin_adapter.dart';
+import '../../services/vosk_speech_controller.dart';
+import '../../services/vosk_speech_controller_provider.dart';
 import '../../data/models/form_result.dart';
 import '../../data/models/headword.dart';
 import '../../data/pack_manager_provider.dart';
@@ -77,20 +83,185 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   /// Map from letter → first text_sort key starting with that letter.
   Map<String, String> _letterIndex = {};
 
+  // ── Mic / speech-recognition state ─────────────────────────────────────────
+  /// True while any speech engine is actively listening.
+  bool _micListening = false;
+
+  /// True when the platform STT engine is initialized and available.
+  bool _platformSttReady = false;
+
+  /// Set of language codes the platform engine reports as supported.
+  final Set<String> _platformSttLangs = {};
+
+  /// Lazy platform STT instance; created on first mic tap.
+  SpeechToText? _platformStt;
+
+  /// Active Vosk handle when Vosk is listening; null otherwise.
+  VoskServiceHandle? _voskHandle;
+
+  /// Subscription to Vosk partial-result stream.
+  StreamSubscription<String>? _voskPartialSub;
+
+  /// Subscription to Vosk final-result stream.
+  StreamSubscription<String>? _voskResultSub;
+
   // ── Lifecycle ───────────────────────────────────────────────────────────────
 
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    // Check platform STT availability in the background so the mic button
+    // can show the right state without blocking the initial render.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _initPlatformStt());
   }
 
   @override
   void dispose() {
+    _voskPartialSub?.cancel();
+    _voskResultSub?.cancel();
+    _platformStt?.cancel();
     _searchController.dispose();
     _debounce?.cancel();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  // ── Platform STT probe ─────────────────────────────────────────────────────
+
+  /// Silently initialises [SpeechToText] once to discover which language codes
+  /// the on-device engine supports.  Used only to decide mic-button state.
+  Future<void> _initPlatformStt() async {
+    final SpeechToText stt = SpeechToText();
+    final bool ok = await stt.initialize(onError: (_) {});
+    if (!mounted) return;
+    if (ok) {
+      final List<LocaleName> locales = await stt.locales();
+      if (!mounted) return;
+      setState(() {
+        _platformSttReady = true;
+        _platformSttLangs.addAll(
+          locales.map((LocaleName l) => l.localeId.split('-').first),
+        );
+      });
+    }
+  }
+
+  // ── Mic helpers ────────────────────────────────────────────────────────────
+
+  /// True when the Vosk model for [lang] is downloaded and ready.
+  bool _voskReady(String lang) =>
+      ref.read(speechModelManagerProvider.notifier).isReady(lang);
+
+  /// Tooltip shown on a disabled mic button.
+  String _micUnavailableReason(String lang) =>
+      'Download offline speech model in Settings → Speech models';
+
+  // ── Mic start / stop ───────────────────────────────────────────────────────
+
+  /// Starts speech recognition: Vosk if model is ready, platform otherwise.
+  Future<void> _startListening() async {
+    final String lang =
+        ref.read(dictLanguageProvider).asData?.value ?? 'en';
+    if (_voskReady(lang)) {
+      await _startVoskListening(lang);
+    } else {
+      await _startPlatformListening(lang);
+    }
+  }
+
+  Future<void> _startVoskListening(String lang) async {
+    final String? path =
+        await ref.read(speechModelManagerProvider.notifier).modelPath(lang);
+    if (path == null || !mounted) return;
+
+    setState(() => _micListening = true);
+
+    try {
+      final VoskSpeechController ctrl =
+          ref.read(voskSpeechControllerProvider);
+      final VoskServiceHandle handle = await ctrl.loadModel(path, lang);
+      _voskHandle = handle;
+
+      // Show partial results live in the search field.
+      _voskPartialSub = handle.onPartial().listen((String json) {
+        final String partial = _extractVoskText(json, 'partial');
+        if (mounted && partial.isNotEmpty) {
+          _searchController.text = partial;
+        }
+      });
+
+      // On final result: commit the text and trigger search.
+      _voskResultSub = handle.onResult().listen((String json) {
+        final String text = _extractVoskText(json, 'text');
+        if (mounted) {
+          _searchController.text = text;
+          setState(() {
+            _searchQuery = text;
+            _micListening = false;
+          });
+          _voskHandle = null;
+          if (text.isNotEmpty) _onSearchChanged(text);
+        }
+      });
+
+      await handle.start();
+    } catch (_) {
+      if (mounted) setState(() => _micListening = false);
+    }
+  }
+
+  Future<void> _startPlatformListening(String lang) async {
+    _platformStt ??= SpeechToText();
+    final bool ok = await _platformStt!.initialize(onError: (_) {});
+    if (!ok || !mounted) return;
+
+    setState(() => _micListening = true);
+
+    await _platformStt!.listen(
+      onResult: (result) {
+        if (!mounted) return;
+        // Update the search field with every partial/final result.
+        _searchController.text = result.recognizedWords;
+        if (result.finalResult) {
+          final String text = result.recognizedWords;
+          setState(() {
+            _searchQuery = text;
+            _micListening = false;
+          });
+          if (text.isNotEmpty) _onSearchChanged(text);
+        }
+      },
+      listenOptions: SpeechListenOptions(
+        localeId: lang,
+        listenFor: const Duration(seconds: 10),
+      ),
+    );
+  }
+
+  /// Stops any active recognition session.
+  Future<void> _stopListening() async {
+    final VoskServiceHandle? h = _voskHandle;
+    if (h != null) {
+      await _voskPartialSub?.cancel();
+      await _voskResultSub?.cancel();
+      _voskPartialSub = null;
+      _voskResultSub = null;
+      await h.stop();
+      _voskHandle = null;
+    } else {
+      await _platformStt?.stop();
+    }
+    if (mounted) setState(() => _micListening = false);
+  }
+
+  /// Parses a Vosk JSON result string and returns the value for [key].
+  String _extractVoskText(String json, String key) {
+    try {
+      final dynamic decoded = jsonDecode(json);
+      if (decoded is Map) return (decoded[key] as String?) ?? '';
+    } catch (_) {}
+    return '';
   }
 
   // ── Scroll listener for infinite pagination ─────────────────────────────────
@@ -238,6 +409,13 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
       }
     });
 
+    // Watch speech model status so the mic button updates when a model finishes
+    // downloading without requiring a manual refresh.
+    final bool voskReady =
+        ref.watch(speechModelManagerProvider)[dictLang]?.isReady ?? false;
+    final bool micEnabled =
+        voskReady || (_platformSttReady && _platformSttLangs.contains(dictLang));
+
     // Initial load: when _pageData is empty and a repo is available.
     if (_pageData.isEmpty && repo != null && !_isLoadingMore && _hasMore) {
       // Schedule after first build to avoid calling setState during build.
@@ -265,7 +443,26 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                       setState(() => _searchQuery = '');
                     },
                   )
-                : null,
+                : _micListening
+                    ? IconButton(
+                        icon: Icon(
+                          Icons.mic_none,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        tooltip: 'Stop listening',
+                        onPressed: _stopListening,
+                      )
+                    : Tooltip(
+                        message: micEnabled
+                            ? 'Search by voice'
+                            : _micUnavailableReason(dictLang),
+                        child: IconButton(
+                          icon: Icon(
+                            micEnabled ? Icons.mic : Icons.mic_off,
+                          ),
+                          onPressed: micEnabled ? _startListening : null,
+                        ),
+                      ),
           ),
         ),
         actions: [
