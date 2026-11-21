@@ -85,10 +85,17 @@ def test_parser_accepts_build_base() -> None:
 
 
 def test_parser_accepts_build_pack_with_lang() -> None:
-    """Parser accepts 'build-pack en' and stores lang attribute."""
+    """Parser accepts 'build-pack en' and stores langs attribute as a list."""
     args = _make_parser().parse_args(["build-pack", "en"])
     assert args.command == "build-pack"
-    assert args.lang == "en"
+    assert args.langs == ["en"]
+
+
+def test_parser_accepts_build_pack_multi_lang() -> None:
+    """Parser accepts multiple LANG args and stores them all in langs."""
+    args = _make_parser().parse_args(["build-pack", "en", "de", "fr", "--jobs", "3"])
+    assert args.langs == ["en", "de", "fr"]
+    assert args.jobs == 3
 
 
 def test_parser_accepts_validate() -> None:

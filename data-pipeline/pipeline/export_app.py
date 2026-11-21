@@ -23,6 +23,9 @@ from __future__ import annotations
 
 import shutil
 import sqlite3
+import time
+import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 from pipeline.db_schema import populate_fts
@@ -47,6 +50,34 @@ def run_export_app(out_dir: Path, lang_codes: list[str] | None) -> None:
     app_dir = out_dir / "app"
     app_dir.mkdir(exist_ok=True)
 
+    # Acquire a simple lock file to prevent concurrent export-app runs from
+    # corrupting the out/app/ directory.  The lock is released in the finally
+    # block even if the export fails partway through.
+    lock_path = app_dir / ".export_app.lock"
+    if lock_path.exists():
+        raise RuntimeError(
+            f"Lock file {lock_path} exists — another export-app run may be active.\n"
+            "If no other run is in progress, delete the lock file and retry."
+        )
+    lock_path.write_text(str(time.time()))
+    try:
+        _run_export_app_locked(out_dir, app_dir, lang_codes)
+    finally:
+        lock_path.unlink(missing_ok=True)
+
+
+def _run_export_app_locked(
+    out_dir: Path,
+    app_dir: Path,
+    lang_codes: list[str] | None,
+) -> None:
+    """Inner implementation of run_export_app, called after the lock is held.
+
+    Args:
+        out_dir:    Directory containing the built out/*.db files.
+        app_dir:    The out/app/ subdirectory (already created by caller).
+        lang_codes: Explicit list of BCP-47 language codes to include, or None.
+    """
     # Resolve which packs to export.
     if not lang_codes:
         lang_codes = _discover_packs(out_dir)
@@ -301,6 +332,16 @@ def _export_base(
 
     # Drop the pipeline-only staging table — the app never reads it.
     con.execute("DROP TABLE IF EXISTS pending_link")
+
+    # Record the export run ID and timestamp in the base_app.db meta table.
+    export_id = f"{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}"
+    export_date = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    con.execute(
+        "INSERT OR REPLACE INTO meta(key, value) VALUES ('export_id', ?)", (export_id,)
+    )
+    con.execute(
+        "INSERT OR REPLACE INTO meta(key, value) VALUES ('export_date', ?)", (export_date,)
+    )
 
     # Load the surviving concept IDs into a temp table for the DELETE joins.
     con.execute("CREATE TEMP TABLE kept_concept(id INTEGER PRIMARY KEY)")

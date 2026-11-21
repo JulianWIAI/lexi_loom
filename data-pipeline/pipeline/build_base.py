@@ -17,6 +17,7 @@ import hashlib
 import json
 import sqlite3
 import sys
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -180,10 +181,15 @@ def run_build_base(raw_dir: Path, out_dir: Path) -> None:
         # --- Insert static rows -------------------------------------------
 
         build_date = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
-        # Write schema version and build timestamp to meta.
+        build_id = f"{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}"
+        # Write schema version, build timestamp, and unique run ID to meta.
         cur.executemany(
             "INSERT INTO meta(key, value) VALUES (?, ?)",
-            [("schema_version", SCHEMA_VERSION), ("build_date", build_date)],
+            [
+                ("schema_version", SCHEMA_VERSION),
+                ("build_date", build_date),
+                ("build_id", build_id),
+            ],
         )
 
         # Insert all language rows (all seven languages, not just Phase 0 three).

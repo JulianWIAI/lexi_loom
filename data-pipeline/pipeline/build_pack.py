@@ -36,6 +36,8 @@ import gzip
 import json
 import sqlite3
 import sys
+import time
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -1172,7 +1174,30 @@ def run_build_pack(
         pack_path.unlink()
         print(f"Removed stale {pack_path}")
 
-    print(f"Building {pack_path} …")
+    # Build ID: timestamp + 8 hex chars, unique per build run.
+    build_id = f"{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}"
+
+    # Per-phase timings recorded in a dict: phase_name -> elapsed_seconds.
+    _phase_times: dict[str, float] = {}
+    _phase_start = time.perf_counter()
+
+    def _end_phase(name: str) -> None:
+        """Record elapsed time for a named phase."""
+        now = time.perf_counter()
+        _phase_times[name] = now - _phase_start
+        # Reset the start reference by mutating the closure variable directly
+        # is not possible in Python 2 style; use a list as a mutable container.
+
+    # We track phase timing with a simple list-wrapped counter to allow
+    # mutation inside nested functions.
+    _t: list[float] = [time.perf_counter()]
+
+    def _tick(name: str) -> None:
+        """Record elapsed time for phase *name* and reset the lap timer."""
+        _phase_times[name] = time.perf_counter() - _t[0]
+        _t[0] = time.perf_counter()
+
+    print(f"Building {pack_path} …  build_id={build_id}")
 
     # --- Open databases ---------------------------------------------------
 
@@ -1193,9 +1218,11 @@ def run_build_pack(
                 ("schema_version", SCHEMA_VERSION),
                 ("mode", "full"),
                 ("build_date", build_date),
+                ("build_id", build_id),
                 ("sources", f"kaikki_{lang_code}.jsonl.gz; tatoeba; freq_{lang_code}.txt"),
             ],
         )
+        _tick("open_db")
 
         # --- Step 1: load frequency data and build form-of map ---------------
 
@@ -1293,6 +1320,7 @@ def run_build_pack(
             valid_entries.append((entry, ek))
 
         print(f"  Excluded {form_of_count:,} entries (form-of gloss or forms-list rule).")
+        _tick("form_of_scan")
 
         # Build the R7 cap-noun-only set from the tracker.
         cap_noun_only: set[str] = {wl for wl, ok in cap_noun_tracker.items() if ok}
@@ -1412,6 +1440,7 @@ def run_build_pack(
         # pending_links: {(word_lower, pos, entry_key): [concept_id, ...]}
         pending_links = _load_pending_links(base_conn, lang_code)
         print(f"  {len(pending_links):,} unique (word, pos, entry_key) keys with concept links.")
+        _tick("pending_links")
 
         # --- Step 4: insert lemma rows and concept links ---------------------
 
@@ -1484,6 +1513,7 @@ def run_build_pack(
         pack_conn.commit()
         print(f"\n  Inserted {lemma_count:,} lemmas, "
               f"{linked_count:,} concept links ({linked_count/max(lemma_count,1)*100:.1f}% linked).")
+        _tick("lemma_insert")
 
         # --- Step 4b: drop lemma rows with no concept link --------------------------
         # Rows that carry zero concept links cannot be shown in the word-detail screen
@@ -1518,6 +1548,7 @@ def run_build_pack(
             pack_conn, raw_freq, lang_code, curation_dir,
         )
         print(f"  {forcelist_count} forcelist entries inserted.")
+        _tick("concept_drop_forcelist")
 
         # --- Step 5: mark is_core per headword -------------------------------
 
@@ -1676,6 +1707,7 @@ def run_build_pack(
             fi_count = pack_conn.execute("SELECT COUNT(*) FROM form_index").fetchone()[0]
         pack_conn.commit()
         print(f"  form_index: {fi_count:,} rows.")
+        _tick("form_index")
 
         # --- Step 5c: lemma_relation — synonyms and antonyms -----------------
 
@@ -1719,6 +1751,7 @@ def run_build_pack(
         ).fetchone()[0]
         print(f"  lemma_relation: {syn_count:,} synonyms ({syn_resolved:,} resolved), "
               f"{ant_count:,} antonyms.")
+        _tick("lemma_relation")
 
         # --- Step 5 measurement: potential form-lookup table size -------------------
         # Count raw form rows from forms lists of core lemma entries.  This gives the
@@ -1782,12 +1815,14 @@ def run_build_pack(
             pack_conn.commit()
             print(f"  {ex_count:,} example sentences attached "
                   f"({ex_count/max(CORE_SIZE,1)*100:.1f}% of core).")
+        _tick("examples")
 
         # --- Step 7: rebuild FTS index ----------------------------------------
 
         print("  Rebuilding FTS index …")
         populate_fts(pack_conn)
         print("  FTS index ready.")
+        _tick("fts")
 
         # --- Step 8: store first-sense-primary heuristic stats in meta --------
         # validate.py reads these to report potential secondary-sense coverage
@@ -1814,6 +1849,7 @@ def run_build_pack(
         pack_conn.execute("VACUUM")
         size_mb = pack_path.stat().st_size / 1024 / 1024
         print(f"  Compacted. Final size: {size_mb:.1f} MB")
+        _tick("vacuum")
 
         # --- Step 10: R3 top-300 safeguard ------------------------------------
         print("  Checking top-300 raw-frequency coverage …")
@@ -1828,6 +1864,13 @@ def run_build_pack(
     finally:
         base_conn.close()
         pack_conn.close()
+
+    # Print per-phase timing summary.
+    total_s = sum(_phase_times.values())
+    print(f"\nBuild timings for {lang_code}  (build_id={build_id}):")
+    for phase, s in _phase_times.items():
+        print(f"  {phase:<28} {s:6.1f}s")
+    print(f"  {'TOTAL':<28} {total_s:6.1f}s")
 
     print(f"pack_{lang_code}.db written to {pack_path}")
 
