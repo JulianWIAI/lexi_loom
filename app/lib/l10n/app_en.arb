@@ -484,5 +484,179 @@
   "@vocabDeletedSnackbar": {"description": "Snackbar message after a vocab entry is swiped to delete."},
 
   "vocabAlreadyAdded": "Already in vocabulary",
-  "@vocabAlreadyAdded": {"description": "Tooltip on the add button when the word is already in the vocabulary list."}
+  "@vocabAlreadyAdded": {"description": "Tooltip on the add button when the word is already in the vocabulary list."},
+
+  "vocabStatsTotal": "Total: {count}",
+  "@vocabStatsTotal": {
+    "description": "Vocab tab stats chip: total saved entries.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+
+  "vocabStatsDueToday": "Due: {count}",
+  "@vocabStatsDueToday": {
+    "description": "Vocab tab stats chip: entries due for review today.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+
+  "vocabStatsMastered": "Mastered: {count}",
+  "@vocabStatsMastered": {
+    "description": "Vocab tab stats chip: entries that have reached mastery.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+
+  "vocabFilterMastered": "Mastered",
+  "@vocabFilterMastered": {"description": "Filter chip label showing only mastered vocabulary entries."},
+
+  "vocabPracticeButton": "Practice ({count} due)",
+  "@vocabPracticeButton": {
+    "description": "Practice button on the Vocab tab showing how many entries are due today.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+
+  "vocabResetMasteredTooltip": "Reset mastered entries to unlearned",
+  "@vocabResetMasteredTooltip": {"description": "Tooltip on the reset icon shown next to the Mastered filter chip."},
+
+  "vocabResetMasteredTitle": "Reset mastered entries?",
+  "@vocabResetMasteredTitle": {"description": "Title of the confirmation dialog for resetting mastered entries."},
+
+  "vocabResetMasteredBody": "This will move all mastered entries back to unlearned so they appear in practice sessions again.",
+  "@vocabResetMasteredBody": {"description": "Body text of the confirmation dialog for resetting mastered entries."},
+
+  "vocabResetMasteredConfirm": "Reset",
+  "@vocabResetMasteredConfirm": {"description": "Confirm button label in the reset-mastered dialog."},
+
+  "cancel": "Cancel",
+  "@cancel": {"description": "Generic cancel button label."},
+
+  "practiceTitle": "Practice",
+  "@practiceTitle": {"description": "AppBar title for the practice screen."},
+
+  "practiceEmptySession": "Nothing due today",
+  "@practiceEmptySession": {"description": "Headline when no entries are due and no new entries are queued."},
+
+  "practiceEmptySessionHint": "Come back tomorrow, or add more words to your vocabulary.",
+  "@practiceEmptySessionHint": {"description": "Hint text shown below the empty-session headline."},
+
+  "practiceProgress": "{current} / {total}",
+  "@practiceProgress": {
+    "description": "Progress counter shown in the practice AppBar subtitle.",
+    "placeholders": {
+      "current": {"type": "int"},
+      "total":   {"type": "int"}
+    }
+  },
+
+  "practiceCorrect": "Correct",
+  "@practiceCorrect": {"description": "Button label to mark a flashcard answer as correct."},
+
+  "practiceWrong": "Wrong",
+  "@practiceWrong": {"description": "Button label to mark a flashcard answer as wrong."},
+
+  "practiceReveal": "Reveal",
+  "@practiceReveal": {"description": "Button label to flip a flashcard and reveal the answer."},
+
+  "practiceNext": "Next",
+  "@practiceNext": {"description": "Button label to advance to the next practice item after showing feedback."},
+
+  "practiceCheck": "Check",
+  "@practiceCheck": {"description": "Button label to submit a typed answer for evaluation."},
+
+  "practiceResultCorrect": "Correct!",
+  "@practiceResultCorrect": {"description": "Feedback label shown after a fully correct answer."},
+
+  "practiceResultClose": "Almost right!",
+  "@practiceResultClose": {"description": "Feedback label shown after a close (one-typo) answer."},
+
+  "practiceResultWrong": "Incorrect",
+  "@practiceResultWrong": {"description": "Feedback label shown after a wrong answer."},
+
+  "practiceResultExpected": "Expected: {word}",
+  "@practiceResultExpected": {
+    "description": "Shown below the feedback label with the correct answer.",
+    "placeholders": {"word": {"type": "String"}}
+  },
+
+  "practiceTypingHint": "Type your answer",
+  "@practiceTypingHint": {"description": "Placeholder text in the typing-mode text field."},
+
+  "practiceChoiceWhatMeans": "What does this mean?",
+  "@practiceChoiceWhatMeans": {"description": "Question prompt in multiple-choice mode (foreign-first direction)."},
+
+  "practiceChoiceHowSay": "How do you say this?",
+  "@practiceChoiceHowSay": {"description": "Question prompt in multiple-choice mode (English-first direction)."},
+
+  "practiceSummaryTitle": "Session Complete",
+  "@practiceSummaryTitle": {"description": "Heading on the session summary screen."},
+
+  "practiceSummaryCorrect": "Correct: {count}",
+  "@practiceSummaryCorrect": {
+    "description": "Session summary stat row for correct answers.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+
+  "practiceSummaryClose": "Almost right: {count}",
+  "@practiceSummaryClose": {
+    "description": "Session summary stat row for close (one-typo) answers.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+
+  "practiceSummaryWrong": "Wrong: {count}",
+  "@practiceSummaryWrong": {
+    "description": "Session summary stat row for wrong answers.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+
+  "practiceSummaryMastered": "Mastered this session: {count}",
+  "@practiceSummaryMastered": {
+    "description": "Session summary stat row for entries that reached mastery.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+
+  "practiceSummaryDone": "Done",
+  "@practiceSummaryDone": {"description": "Button on the session summary screen that returns to the Vocab tab."},
+
+  "settingsSectionPractice": "Practice",
+  "@settingsSectionPractice": {"description": "Settings section header for practice/SRS settings."},
+
+  "settingsPracticeCap": "Cards per session",
+  "@settingsPracticeCap": {"description": "Settings label for the daily-session card cap selector."},
+
+  "settingsPracticeMode": "Practice mode",
+  "@settingsPracticeMode": {"description": "Settings label for the practice mode selector (flashcard/choice/typing)."},
+
+  "settingsPracticeDirection": "Direction",
+  "@settingsPracticeDirection": {"description": "Settings label for the practice direction selector."},
+
+  "settingsPracticeModeFlashcard": "Flashcard",
+  "@settingsPracticeModeFlashcard": {"description": "Practice mode option: show a card and self-rate correct/wrong."},
+
+  "settingsPracticeModeChoice": "Multiple choice",
+  "@settingsPracticeModeChoice": {"description": "Practice mode option: pick the correct answer from 4 options."},
+
+  "settingsPracticeModeTyping": "Typing",
+  "@settingsPracticeModeTyping": {"description": "Practice mode option: type the foreign word from memory."},
+
+  "settingsPracticeDirectionForeign": "Foreign → English",
+  "@settingsPracticeDirectionForeign": {"description": "Practice direction: show the foreign word, recall the English meaning."},
+
+  "settingsPracticeDirectionEn": "English → Foreign",
+  "@settingsPracticeDirectionEn": {"description": "Practice direction: show the English meaning, recall the foreign word."},
+
+  "settingsReminderEnabled": "Daily practice reminder",
+  "@settingsReminderEnabled": {"description": "Settings toggle label for the daily practice reminder notification."},
+
+  "settingsReminderTime": "Reminder time",
+  "@settingsReminderTime": {"description": "Settings label for the reminder time picker tile."},
+
+  "settingsDeveloper": "Developer",
+  "@settingsDeveloper": {"description": "Settings section header for debug-only developer options."},
+
+  "settingsAdvanceClock": "Advance practice clock by 1 day",
+  "@settingsAdvanceClock": {"description": "Debug action that shifts the SRS clock forward by one day for testing intervals."},
+
+  "settingsClockOffset": "Clock offset: {days} day(s)",
+  "@settingsClockOffset": {
+    "description": "Debug label showing the current SRS clock offset in days.",
+    "placeholders": {"days": {"type": "int"}}
+  }
 }

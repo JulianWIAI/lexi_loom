@@ -177,4 +177,71 @@ class SettingsService {
   /// Persists the translate-screen slow-TTS toggle.
   Future<void> setTranslateSlowTts(bool slow) =>
       _prefs.setBool(kPrefTranslateSlowTts, slow);
+
+  // ── Practice / SRS settings ──────────────────────────────────────────────────
+
+  /// Maximum number of cards shown per daily practice session.
+  ///
+  /// Defaults to [kPracticeCapDefault] (20).
+  int getPracticeCap() =>
+      _prefs.getInt(kPrefPracticeCap) ?? kPracticeCapDefault;
+
+  /// Persists [cap].  Should be one of [kPracticeCapOptions].
+  Future<void> setPracticeCap(int cap) => _prefs.setInt(kPrefPracticeCap, cap);
+
+  /// Practice mode string.  Defaults to [kPracticeModeDefault].
+  String getPracticeMode() =>
+      _prefs.getString(kPrefPracticeMode) ?? kPracticeModeDefault;
+
+  /// Persists [mode].  Must be one of the [kPracticeMode*] constants.
+  Future<void> setPracticeMode(String mode) =>
+      _prefs.setString(kPrefPracticeMode, mode);
+
+  /// Practice direction string.  Defaults to [kPracticeDirectionDefault].
+  String getPracticeDirection() =>
+      _prefs.getString(kPrefPracticeDirection) ?? kPracticeDirectionDefault;
+
+  /// Persists [direction].  Must be one of the [kPracticeDirection*] constants.
+  Future<void> setPracticeDirection(String direction) =>
+      _prefs.setString(kPrefPracticeDirection, direction);
+
+  // ── Daily reminder ───────────────────────────────────────────────────────────
+
+  /// Whether the daily practice reminder is enabled.  Defaults to false.
+  bool getReminderEnabled() => _prefs.getBool(kPrefReminderEnabled) ?? false;
+
+  /// Persists the reminder enabled flag.
+  Future<void> setReminderEnabled(bool enabled) =>
+      _prefs.setBool(kPrefReminderEnabled, enabled);
+
+  /// Hour of day (0–23) for the daily reminder.  Defaults to
+  /// [kPracticeReminderHourDefault].
+  int getReminderHour() =>
+      _prefs.getInt(kPrefReminderHour) ?? kPracticeReminderHourDefault;
+
+  /// Persists [hour].
+  Future<void> setReminderHour(int hour) =>
+      _prefs.setInt(kPrefReminderHour, hour);
+
+  /// Minute (0–59) for the daily reminder.  Defaults to
+  /// [kPracticeReminderMinuteDefault].
+  int getReminderMinute() =>
+      _prefs.getInt(kPrefReminderMinute) ?? kPracticeReminderMinuteDefault;
+
+  /// Persists [minute].
+  Future<void> setReminderMinute(int minute) =>
+      _prefs.setInt(kPrefReminderMinute, minute);
+
+  // ── Debug clock offset (debug builds only) ───────────────────────────────────
+
+  /// Number of days added to [DateTime.now()] when constructing the SRS clock.
+  ///
+  /// Used in Settings → Developer → "Advance practice clock by 1 day" so
+  /// box intervals can be tested in one sitting.  Always 0 in release builds.
+  int getDebugClockOffsetDays() =>
+      _prefs.getInt(kPrefDebugClockOffsetDays) ?? 0;
+
+  /// Persists [days].
+  Future<void> setDebugClockOffsetDays(int days) =>
+      _prefs.setInt(kPrefDebugClockOffsetDays, days);
 }

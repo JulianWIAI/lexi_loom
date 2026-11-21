@@ -30,10 +30,7 @@ void main() {
     });
 
     test('all diacritics stripped → correct', () {
-      expect(
-        TypingComparator.compare('ecole', 'école'),
-        TypingResult.correct,
-      );
+      expect(TypingComparator.compare('ecole', 'école'), TypingResult.correct);
     });
 
     test('ß folds to ss → correct', () {

@@ -19,12 +19,17 @@ library;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../features/browse/browse_screen.dart';
 import '../features/categories/categories_screen.dart';
 import '../features/categories/category_detail_args.dart';
 import '../features/categories/category_detail_screen.dart';
 import '../features/compare/compare_screen.dart';
 import '../features/favorites/history_screen.dart';
+import '../features/practice/practice_screen.dart';
+import '../features/practice/practice_session_args.dart';
+import '../features/practice/practice_session_notifier.dart';
 import '../features/vocab/vocab_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/settings/speech_models_screen.dart';
@@ -77,6 +82,9 @@ const String kRouteVocab = 'vocab';
 
 /// Route name for the history screen (recently viewed words).
 const String kRouteHistory = 'history';
+
+/// Route name for the vocabulary practice screen.
+const String kRoutePractice = 'practice';
 
 // ── Router instance ────────────────────────────────────────────────────────────
 
@@ -150,6 +158,23 @@ final GoRouter appRouter = GoRouter(
       name: kRouteSpeechModels,
       builder: (BuildContext context, GoRouterState state) =>
           const SpeechModelsScreen(),
+    ),
+
+    // Practice screen — full-screen push outside the shell.  Wraps in a
+    // scoped ProviderScope so the session notifier receives its filter args
+    // and is isolated from other practice sessions if the user somehow opens
+    // two (unlikely, but safe by design).
+    GoRoute(
+      path: '/practice',
+      name: kRoutePractice,
+      builder: (BuildContext context, GoRouterState state) {
+        final args =
+            state.extra as PracticeSessionArgs? ?? const PracticeSessionArgs();
+        return ProviderScope(
+          overrides: [practiceSessionArgsProvider.overrideWithValue(args)],
+          child: const PracticeScreen(),
+        );
+      },
     ),
 
     // Shell route: owns the NavigationBar / NavigationRail and renders its

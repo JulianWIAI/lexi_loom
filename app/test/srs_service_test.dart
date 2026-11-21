@@ -20,27 +20,22 @@ final DateTime _now = DateTime(2026, 6, 15, 10, 0, 0);
 final SrsService _srs = SrsService(clock: () => _now);
 
 /// Returns a [VocabEntry] with minimal fields set for SRS tests.
-VocabEntry _entry({
-  int box = 0,
-  int streak = 0,
-  int? masteredAt,
-}) =>
-    VocabEntry(
-      id: 1,
-      language: 'de',
-      headwordText: 'Hand',
-      lemmaId: null,
-      englishGloss: 'hand',
-      senseLabel: null,
-      categoryName: null,
-      addedAt: _now,
-      note: null,
-      box: box,
-      streak: streak,
-      dueAt: null,
-      lastReviewedAt: null,
-      masteredAt: masteredAt,
-    );
+VocabEntry _entry({int box = 0, int streak = 0, int? masteredAt}) => VocabEntry(
+  id: 1,
+  language: 'de',
+  headwordText: 'Hand',
+  lemmaId: null,
+  englishGloss: 'hand',
+  senseLabel: null,
+  categoryName: null,
+  addedAt: _now,
+  note: null,
+  box: box,
+  streak: streak,
+  dueAt: null,
+  lastReviewedAt: null,
+  masteredAt: masteredAt,
+);
 
 // ---------------------------------------------------------------------------
 // Tests

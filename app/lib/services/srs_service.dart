@@ -78,7 +78,8 @@ class SrsService {
   /// Creates an [SrsService] with the given [clock].
   ///
   /// [clock] defaults to [DateTime.now]; inject a fixed value in tests.
-  const SrsService({DateTime Function()? clock}) : _clock = clock ?? _defaultClock;
+  const SrsService({DateTime Function()? clock})
+    : _clock = clock ?? _defaultClock;
 
   final DateTime Function() _clock;
 
@@ -96,8 +97,9 @@ class SrsService {
     final int newStreak = entry.streak + 1;
     final DateTime now = _clock();
     final int intervalDays = kSrsIntervalDays[newBox - 1];
-    final int dueAtMs =
-        now.add(Duration(days: intervalDays)).millisecondsSinceEpoch;
+    final int dueAtMs = now
+        .add(Duration(days: intervalDays))
+        .millisecondsSinceEpoch;
     final bool nowMastered =
         newStreak >= kSrsMasteredStreak && entry.masteredAt == null;
 

@@ -18,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lexi_loom/data/repositories/vocab_repository.dart';
 import 'package:lexi_loom/data/user_database.dart';
 import 'package:lexi_loom/data/user_database_provider.dart';
+import 'package:lexi_loom/services/srs_service.dart';
 import 'package:lexi_loom/features/vocab/vocab_screen.dart';
 import 'package:lexi_loom/l10n/app_localizations.dart';
 
@@ -27,10 +28,7 @@ import 'package:lexi_loom/l10n/app_localizations.dart';
 
 /// A [VocabRepository] backed by fixed data so tests can inspect calls.
 class _ControlledVocabRepo implements VocabRepository {
-  _ControlledVocabRepo({
-    required this.entries,
-    required this.langCounts,
-  });
+  _ControlledVocabRepo({required this.entries, required this.langCounts});
 
   final List<VocabEntry> entries;
   final Map<String, int> langCounts;
@@ -54,8 +52,7 @@ class _ControlledVocabRepo implements VocabRepository {
     String language,
     String headwordText,
     String englishGloss,
-  ) =>
-      Stream.value(false);
+  ) => Stream.value(false);
 
   @override
   Future<void> add({
@@ -84,8 +81,7 @@ class _ControlledVocabRepo implements VocabRepository {
   Future<List<VocabEntry>> findByWord(
     String language,
     String headwordText,
-  ) async =>
-      [];
+  ) async => [];
 
   @override
   Stream<Map<String, int>> watchLanguageCounts() => Stream.value(langCounts);
@@ -93,6 +89,31 @@ class _ControlledVocabRepo implements VocabRepository {
   @override
   Stream<List<String?>> watchDistinctCategories({String? language}) =>
       Stream.value([]);
+
+  @override
+  Future<void> updateSrs(int id, SrsUpdate update) async {}
+
+  @override
+  Stream<VocabStats> watchStats({
+    String? language,
+    String? category,
+    required int dueBefore,
+  }) => Stream.value(const VocabStats(total: 0, dueToday: 0, mastered: 0));
+
+  @override
+  Future<List<VocabEntry>> findSessionEntries({
+    String? language,
+    String? category,
+    required int cap,
+    required int dueBefore,
+  }) async => [];
+
+  @override
+  Stream<int> watchDueCount({
+    String? language,
+    String? category,
+    required int dueBefore,
+  }) => Stream.value(0);
 }
 
 // ---------------------------------------------------------------------------
@@ -105,23 +126,22 @@ VocabEntry _entry({
   required String language,
   required String headwordText,
   String englishGloss = '',
-}) =>
-    VocabEntry(
-      id: id,
-      language: language,
-      headwordText: headwordText,
-      lemmaId: null,
-      englishGloss: englishGloss,
-      senseLabel: null,
-      categoryName: null,
-      addedAt: DateTime(2026, 1, 1),
-      note: null,
-      box: 0,
-      streak: 0,
-      dueAt: null,
-      lastReviewedAt: null,
-      masteredAt: null,
-    );
+}) => VocabEntry(
+  id: id,
+  language: language,
+  headwordText: headwordText,
+  lemmaId: null,
+  englishGloss: englishGloss,
+  senseLabel: null,
+  categoryName: null,
+  addedAt: DateTime(2026, 1, 1),
+  note: null,
+  box: 0,
+  streak: 0,
+  dueAt: null,
+  lastReviewedAt: null,
+  masteredAt: null,
+);
 
 /// Pumps [VocabScreen] inside a localised [MaterialApp] with [repo] injected.
 Future<void> _pumpVocabScreen(
@@ -167,41 +187,42 @@ void main() {
 
     // ── T2: Language filter chips ─────────────────────────────────────────
 
-    testWidgets('T2 — language chips appear for saved languages; tapping filters list', (
-      WidgetTester tester,
-    ) async {
-      final entries = [
-        _entry(id: 1, language: 'de', headwordText: 'Hand'),
-        _entry(id: 2, language: 'de', headwordText: 'Haus'),
-        _entry(id: 3, language: 'fr', headwordText: 'maison'),
-      ];
-      final repo = _ControlledVocabRepo(
-        entries: entries,
-        langCounts: {'de': 2, 'fr': 1},
-      );
+    testWidgets(
+      'T2 — language chips appear for saved languages; tapping filters list',
+      (WidgetTester tester) async {
+        final entries = [
+          _entry(id: 1, language: 'de', headwordText: 'Hand'),
+          _entry(id: 2, language: 'de', headwordText: 'Haus'),
+          _entry(id: 3, language: 'fr', headwordText: 'maison'),
+        ];
+        final repo = _ControlledVocabRepo(
+          entries: entries,
+          langCounts: {'de': 2, 'fr': 1},
+        );
 
-      await _pumpVocabScreen(tester, repo);
+        await _pumpVocabScreen(tester, repo);
 
-      // "All" chip is always present when there are entries.
-      expect(find.text('All'), findsOneWidget);
-      // DE and FR chips with their counts (the VocabScreen formats them as
-      // "DE (2)" and "FR (1)").
-      expect(find.text('DE (2)'), findsOneWidget);
-      expect(find.text('FR (1)'), findsOneWidget);
-      // All three entries are visible in unfiltered state.
-      expect(find.text('Hand'), findsOneWidget);
-      expect(find.text('Haus'), findsOneWidget);
-      expect(find.text('maison'), findsOneWidget);
+        // "All" chip is always present when there are entries.
+        expect(find.text('All'), findsOneWidget);
+        // DE and FR chips with their counts (the VocabScreen formats them as
+        // "DE (2)" and "FR (1)").
+        expect(find.text('DE (2)'), findsOneWidget);
+        expect(find.text('FR (1)'), findsOneWidget);
+        // All three entries are visible in unfiltered state.
+        expect(find.text('Hand'), findsOneWidget);
+        expect(find.text('Haus'), findsOneWidget);
+        expect(find.text('maison'), findsOneWidget);
 
-      // Tap the DE chip — should filter to German entries only.
-      await tester.tap(find.text('DE (2)'));
-      await tester.pump();
-      await tester.pump();
+        // Tap the DE chip — should filter to German entries only.
+        await tester.tap(find.text('DE (2)'));
+        await tester.pump();
+        await tester.pump();
 
-      expect(find.text('Hand'), findsOneWidget);
-      expect(find.text('Haus'), findsOneWidget);
-      expect(find.text('maison'), findsNothing);
-    });
+        expect(find.text('Hand'), findsOneWidget);
+        expect(find.text('Haus'), findsOneWidget);
+        expect(find.text('maison'), findsNothing);
+      },
+    );
 
     // ── T3: Swipe-to-delete with undo ─────────────────────────────────────
 

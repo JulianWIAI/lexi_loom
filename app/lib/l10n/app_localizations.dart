@@ -775,6 +775,282 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Already in vocabulary'**
   String get vocabAlreadyAdded;
+
+  /// Vocab tab stats chip: total saved entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Total: {count}'**
+  String vocabStatsTotal(int count);
+
+  /// Vocab tab stats chip: entries due for review today.
+  ///
+  /// In en, this message translates to:
+  /// **'Due: {count}'**
+  String vocabStatsDueToday(int count);
+
+  /// Vocab tab stats chip: entries that have reached mastery.
+  ///
+  /// In en, this message translates to:
+  /// **'Mastered: {count}'**
+  String vocabStatsMastered(int count);
+
+  /// Filter chip label showing only mastered vocabulary entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Mastered'**
+  String get vocabFilterMastered;
+
+  /// Practice button on the Vocab tab showing how many entries are due today.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice ({count} due)'**
+  String vocabPracticeButton(int count);
+
+  /// Tooltip on the reset icon shown next to the Mastered filter chip.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset mastered entries to unlearned'**
+  String get vocabResetMasteredTooltip;
+
+  /// Title of the confirmation dialog for resetting mastered entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset mastered entries?'**
+  String get vocabResetMasteredTitle;
+
+  /// Body text of the confirmation dialog for resetting mastered entries.
+  ///
+  /// In en, this message translates to:
+  /// **'This will move all mastered entries back to unlearned so they appear in practice sessions again.'**
+  String get vocabResetMasteredBody;
+
+  /// Confirm button label in the reset-mastered dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get vocabResetMasteredConfirm;
+
+  /// Generic cancel button label.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// AppBar title for the practice screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice'**
+  String get practiceTitle;
+
+  /// Headline when no entries are due and no new entries are queued.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing due today'**
+  String get practiceEmptySession;
+
+  /// Hint text shown below the empty-session headline.
+  ///
+  /// In en, this message translates to:
+  /// **'Come back tomorrow, or add more words to your vocabulary.'**
+  String get practiceEmptySessionHint;
+
+  /// Progress counter shown in the practice AppBar subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} / {total}'**
+  String practiceProgress(int current, int total);
+
+  /// Button label to mark a flashcard answer as correct.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct'**
+  String get practiceCorrect;
+
+  /// Button label to mark a flashcard answer as wrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong'**
+  String get practiceWrong;
+
+  /// Button label to flip a flashcard and reveal the answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Reveal'**
+  String get practiceReveal;
+
+  /// Button label to advance to the next practice item after showing feedback.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get practiceNext;
+
+  /// Button label to submit a typed answer for evaluation.
+  ///
+  /// In en, this message translates to:
+  /// **'Check'**
+  String get practiceCheck;
+
+  /// Feedback label shown after a fully correct answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct!'**
+  String get practiceResultCorrect;
+
+  /// Feedback label shown after a close (one-typo) answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Almost right!'**
+  String get practiceResultClose;
+
+  /// Feedback label shown after a wrong answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect'**
+  String get practiceResultWrong;
+
+  /// Shown below the feedback label with the correct answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected: {word}'**
+  String practiceResultExpected(String word);
+
+  /// Placeholder text in the typing-mode text field.
+  ///
+  /// In en, this message translates to:
+  /// **'Type your answer'**
+  String get practiceTypingHint;
+
+  /// Question prompt in multiple-choice mode (foreign-first direction).
+  ///
+  /// In en, this message translates to:
+  /// **'What does this mean?'**
+  String get practiceChoiceWhatMeans;
+
+  /// Question prompt in multiple-choice mode (English-first direction).
+  ///
+  /// In en, this message translates to:
+  /// **'How do you say this?'**
+  String get practiceChoiceHowSay;
+
+  /// Heading on the session summary screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Session Complete'**
+  String get practiceSummaryTitle;
+
+  /// Session summary stat row for correct answers.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct: {count}'**
+  String practiceSummaryCorrect(int count);
+
+  /// Session summary stat row for close (one-typo) answers.
+  ///
+  /// In en, this message translates to:
+  /// **'Almost right: {count}'**
+  String practiceSummaryClose(int count);
+
+  /// Session summary stat row for wrong answers.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong: {count}'**
+  String practiceSummaryWrong(int count);
+
+  /// Session summary stat row for entries that reached mastery.
+  ///
+  /// In en, this message translates to:
+  /// **'Mastered this session: {count}'**
+  String practiceSummaryMastered(int count);
+
+  /// Button on the session summary screen that returns to the Vocab tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get practiceSummaryDone;
+
+  /// Settings section header for practice/SRS settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice'**
+  String get settingsSectionPractice;
+
+  /// Settings label for the daily-session card cap selector.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards per session'**
+  String get settingsPracticeCap;
+
+  /// Settings label for the practice mode selector (flashcard/choice/typing).
+  ///
+  /// In en, this message translates to:
+  /// **'Practice mode'**
+  String get settingsPracticeMode;
+
+  /// Settings label for the practice direction selector.
+  ///
+  /// In en, this message translates to:
+  /// **'Direction'**
+  String get settingsPracticeDirection;
+
+  /// Practice mode option: show a card and self-rate correct/wrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Flashcard'**
+  String get settingsPracticeModeFlashcard;
+
+  /// Practice mode option: pick the correct answer from 4 options.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiple choice'**
+  String get settingsPracticeModeChoice;
+
+  /// Practice mode option: type the foreign word from memory.
+  ///
+  /// In en, this message translates to:
+  /// **'Typing'**
+  String get settingsPracticeModeTyping;
+
+  /// Practice direction: show the foreign word, recall the English meaning.
+  ///
+  /// In en, this message translates to:
+  /// **'Foreign → English'**
+  String get settingsPracticeDirectionForeign;
+
+  /// Practice direction: show the English meaning, recall the foreign word.
+  ///
+  /// In en, this message translates to:
+  /// **'English → Foreign'**
+  String get settingsPracticeDirectionEn;
+
+  /// Settings toggle label for the daily practice reminder notification.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily practice reminder'**
+  String get settingsReminderEnabled;
+
+  /// Settings label for the reminder time picker tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder time'**
+  String get settingsReminderTime;
+
+  /// Settings section header for debug-only developer options.
+  ///
+  /// In en, this message translates to:
+  /// **'Developer'**
+  String get settingsDeveloper;
+
+  /// Debug action that shifts the SRS clock forward by one day for testing intervals.
+  ///
+  /// In en, this message translates to:
+  /// **'Advance practice clock by 1 day'**
+  String get settingsAdvanceClock;
+
+  /// Debug label showing the current SRS clock offset in days.
+  ///
+  /// In en, this message translates to:
+  /// **'Clock offset: {days} day(s)'**
+  String settingsClockOffset(int days);
 }
 
 class _AppLocalizationsDelegate

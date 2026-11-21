@@ -16,6 +16,7 @@ import 'package:lexi_loom/data/repositories/history_repository.dart';
 import 'package:lexi_loom/data/repositories/vocab_repository.dart';
 import 'package:lexi_loom/data/user_database.dart';
 import 'package:lexi_loom/data/user_database_provider.dart';
+import 'package:lexi_loom/services/srs_service.dart';
 
 /// Returns Riverpod overrides for [vocabRepositoryProvider] and
 /// [historyRepositoryProvider] backed by no-op fake implementations.
@@ -98,6 +99,31 @@ class _FakeVocabRepository implements VocabRepository {
   @override
   Stream<List<String?>> watchDistinctCategories({String? language}) =>
       Stream.value([]);
+
+  @override
+  Future<void> updateSrs(int id, SrsUpdate update) async {}
+
+  @override
+  Stream<VocabStats> watchStats({
+    String? language,
+    String? category,
+    required int dueBefore,
+  }) => Stream.value(const VocabStats(total: 0, dueToday: 0, mastered: 0));
+
+  @override
+  Future<List<VocabEntry>> findSessionEntries({
+    String? language,
+    String? category,
+    required int cap,
+    required int dueBefore,
+  }) async => [];
+
+  @override
+  Stream<int> watchDueCount({
+    String? language,
+    String? category,
+    required int dueBefore,
+  }) => Stream.value(0);
 }
 
 /// [HistoryRepository] that records nothing and returns empty streams.

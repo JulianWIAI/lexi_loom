@@ -13,6 +13,35 @@ library;
 // flag the import as unused until that step runs.
 // ignore: unused_import
 import '../user_database.dart';
+import '../../services/srs_service.dart';
+
+// ---------------------------------------------------------------------------
+// Value types
+// ---------------------------------------------------------------------------
+
+/// Aggregate counts for the vocabulary stats block on the Vocab tab.
+class VocabStats {
+  /// Creates a [VocabStats] snapshot.
+  const VocabStats({
+    required this.total,
+    required this.dueToday,
+    required this.mastered,
+  });
+
+  /// Total saved entries (including mastered).
+  final int total;
+
+  /// Entries whose next review is due on or before end of today and are not
+  /// yet mastered.
+  final int dueToday;
+
+  /// Entries where masteredAt is set.
+  final int mastered;
+}
+
+// ---------------------------------------------------------------------------
+// Sentinel values
+// ---------------------------------------------------------------------------
 
 /// Sentinel category filter value meaning "rows where categoryName IS NULL".
 ///
@@ -98,4 +127,50 @@ abstract class VocabRepository {
   ///
   /// [language]: restrict to one language, or null for all.
   Stream<List<String?>> watchDistinctCategories({String? language});
+
+  // ── SRS methods ─────────────────────────────────────────────────────────────
+
+  /// Applies an [SrsUpdate] produced by [SrsService] to the entry with [id].
+  ///
+  /// Only columns named in the update are written; absent values are left
+  /// unchanged (see [SrsUpdate.clearMasteredAt] for the masteredAt semantics).
+  Future<void> updateSrs(int id, SrsUpdate update);
+
+  /// Stream of aggregate counts for the vocab stats block.
+  ///
+  /// [language]: restrict to one language, or null for all.
+  /// [category]: category name, [kVocabUncategorized], or null for all.
+  /// [dueBefore]: timestamp (ms since epoch) up to which entries are "due".
+  ///   Pass `end-of-today` to match the daily session definition.
+  Stream<VocabStats> watchStats({
+    String? language,
+    String? category,
+    required int dueBefore,
+  });
+
+  /// Returns entries for the next practice session.
+  ///
+  /// Selects up to [cap] entries in priority order:
+  ///   1. Due entries: box > 0, dueAt ≤ [dueBefore], not mastered.
+  ///   2. New entries: box = 0, not mastered.
+  ///
+  /// [language]: restrict to one language, or null for all.
+  /// [category]: category name, [kVocabUncategorized], or null for all.
+  Future<List<VocabEntry>> findSessionEntries({
+    String? language,
+    String? category,
+    required int cap,
+    required int dueBefore,
+  });
+
+  /// Stream of the count of entries due before [dueBefore] that are not
+  /// mastered.
+  ///
+  /// [language]: restrict to one language, or null for all.
+  /// [category]: category name, [kVocabUncategorized], or null for all.
+  Stream<int> watchDueCount({
+    String? language,
+    String? category,
+    required int dueBefore,
+  });
 }

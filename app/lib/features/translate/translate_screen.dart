@@ -686,8 +686,10 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
     // the input looks like a single headword (at most one internal space).
     final String sourceText = _textController.text.trim();
     final bool showAddVocab =
-        _fromLang != 'en' && sourceText.isNotEmpty && !sourceText.contains('  ')
-        && sourceText.split(' ').length <= 3;
+        _fromLang != 'en' &&
+        sourceText.isNotEmpty &&
+        !sourceText.contains('  ') &&
+        sourceText.split(' ').length <= 3;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -752,11 +754,13 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
     String translatedText,
   ) async {
     final String gloss = _toLang == 'en' ? translatedText : '';
-    await ref.read(vocabRepositoryProvider).add(
-      language: _fromLang,
-      headwordText: sourceText,
-      englishGloss: gloss,
-    );
+    await ref
+        .read(vocabRepositoryProvider)
+        .add(
+          language: _fromLang,
+          headwordText: sourceText,
+          englishGloss: gloss,
+        );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

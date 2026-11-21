@@ -1,0 +1,274 @@
+/// Riverpod notifier that owns the practice session lifecycle.
+///
+/// **Provider scoping**: [practiceSessionArgsProvider] is intended to be
+/// overridden in the [ProviderScope] that wraps [PracticeScreen] in the router.
+/// This gives each screen push an isolated, fresh session without needing a
+/// family provider:
+/// ```dart
+/// ProviderScope(
+///   overrides: [practiceSessionArgsProvider.overrideWithValue(args)],
+///   child: const PracticeScreen(),
+/// )
+/// ```
+///
+/// Session-build steps (in [PracticeSessionNotifier.build]):
+///   1. Read mode, direction and cap from [SettingsService].
+///   2. Apply debug clock offset (debug builds only).
+///   3. Call [VocabRepository.findSessionEntries] to get the ordered entry list.
+///   4. Load all entries of the session language for choice distractors.
+///   5. Pre-compute shuffled choice options per item.
+///
+/// Answer flows:
+///   - Flashcard: [flipCard] → [answerFlashcard] (auto-advances).
+///   - Choice: [selectChoice] records the result, UI shows feedback, [next] advances.
+///   - Typing: [submitTyping] evaluates input, UI shows feedback, [next] advances.
+///
+/// Architecture position: features/practice layer.
+library;
+
+import 'dart:math' show Random;
+
+import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/constants.dart';
+import '../../data/repositories/vocab_repository.dart';
+import '../../data/settings_providers.dart';
+import '../../data/user_database.dart';
+import '../../data/user_database_provider.dart';
+import '../../services/settings_service.dart';
+import '../../services/srs_service.dart';
+import '../../services/typing_comparator.dart';
+import 'practice_session_args.dart';
+import 'practice_session_state.dart';
+import 'session_item.dart';
+
+// ---------------------------------------------------------------------------
+// Args provider (overridden in the route builder)
+// ---------------------------------------------------------------------------
+
+/// Holds the [PracticeSessionArgs] for the currently active practice screen.
+///
+/// **Must** be overridden in the [ProviderScope] that wraps [PracticeScreen];
+/// the default value is used as a safe fallback (all-entries, no filter).
+final practiceSessionArgsProvider = Provider<PracticeSessionArgs>(
+  (_) => const PracticeSessionArgs(),
+);
+
+// ---------------------------------------------------------------------------
+// Notifier
+// ---------------------------------------------------------------------------
+
+/// Manages one complete practice session from load to summary.
+class PracticeSessionNotifier extends AsyncNotifier<PracticeSessionState> {
+  @override
+  Future<PracticeSessionState> build() async {
+    final args = ref.watch(practiceSessionArgsProvider);
+    final VocabRepository repo = ref.read(vocabRepositoryProvider);
+    final settingsSvc = await ref.watch(settingsServiceProvider.future);
+
+    final String mode = settingsSvc.getPracticeMode();
+    final String direction = settingsSvc.getPracticeDirection();
+    final int cap = settingsSvc.getPracticeCap();
+
+    // In debug builds the user may advance the SRS clock to test intervals.
+    final int debugDays = kDebugMode
+        ? settingsSvc.getDebugClockOffsetDays()
+        : 0;
+    final DateTime now = DateTime.now().add(Duration(days: debugDays));
+    final int endOfTodayMs =
+        DateTime(now.year, now.month, now.day + 1).millisecondsSinceEpoch - 1;
+
+    final entries = await repo.findSessionEntries(
+      language: args.language,
+      category: args.category,
+      cap: cap,
+      dueBefore: endOfTodayMs,
+    );
+
+    // Load all entries of the same language to populate choice distractors.
+    final allEntries = await repo.watchAll(language: args.language).first;
+
+    final items = entries
+        .map(
+          (e) => SessionItem(
+            entry: e,
+            choiceOptions: mode == kPracticeModeChoice
+                ? _pickChoiceOptions(e, allEntries)
+                : const [],
+          ),
+        )
+        .toList();
+
+    return PracticeSessionState(
+      items: List.unmodifiable(items),
+      mode: mode,
+      direction: direction,
+      allEntries: List.unmodifiable(allEntries),
+    );
+  }
+
+  // ── Flashcard flow ──────────────────────────────────────────────────────────
+
+  /// Reveals the back face of the current flashcard.
+  ///
+  /// No-op when already flipped or when not in flashcard mode.
+  void flipCard() {
+    final s = state.asData?.value;
+    if (s == null || s.isComplete || s.flipped) return;
+    state = AsyncData(s.copyWith(flipped: true));
+  }
+
+  /// Records a flashcard answer and auto-advances to the next item.
+  ///
+  /// [correct] = true maps to a correct SRS update; false maps to wrong.
+  Future<void> answerFlashcard(bool correct) => _recordAnswer(
+    correct ? SessionAnswer.correct : SessionAnswer.wrong,
+    srsCorrect: correct,
+    advance: true,
+  );
+
+  // ── Multiple-choice flow ────────────────────────────────────────────────────
+
+  /// Records the choice the user selected and shows feedback.
+  ///
+  /// [selectedEntryId] is compared with the current entry's id to determine
+  /// correctness.  Does not advance — the UI waits for [next].
+  Future<void> selectChoice(int selectedEntryId) {
+    final s = state.asData?.value;
+    if (s == null || s.isComplete || s.currentItem!.isAnswered) {
+      return Future.value();
+    }
+    final bool correct = selectedEntryId == s.currentItem!.entry.id;
+    return _recordAnswer(
+      correct ? SessionAnswer.correct : SessionAnswer.wrong,
+      srsCorrect: correct,
+      advance: false,
+    );
+  }
+
+  // ── Typing flow ─────────────────────────────────────────────────────────────
+
+  /// Evaluates [typed] against the expected word and records the answer.
+  ///
+  /// Close answers (one edit away) count as correct for SRS advancement.
+  /// Does not advance — the UI waits for [next].
+  Future<void> submitTyping(String typed) {
+    final s = state.asData?.value;
+    if (s == null || s.isComplete || s.currentItem!.isAnswered) {
+      return Future.value();
+    }
+
+    // Typing mode always tests the foreign headword regardless of direction.
+    final String expected = s.currentItem!.entry.headwordText;
+    final TypingResult result = TypingComparator.compare(typed, expected);
+
+    final SessionAnswer answer = switch (result) {
+      TypingResult.correct => SessionAnswer.correct,
+      TypingResult.close => SessionAnswer.close,
+      TypingResult.wrong => SessionAnswer.wrong,
+    };
+    // 'close' (one typo) is treated as correct for SRS purposes.
+    final bool srsCorrect = result != TypingResult.wrong;
+
+    return _recordAnswer(answer, srsCorrect: srsCorrect, advance: false);
+  }
+
+  // ── Shared advancement ──────────────────────────────────────────────────────
+
+  /// Advances to the next item after displaying feedback.
+  ///
+  /// Used by choice and typing modes after showing the result.
+  void next() {
+    final s = state.asData?.value;
+    if (s == null || s.isComplete) return;
+    state = AsyncData(
+      s.copyWith(currentIndex: s.currentIndex + 1, flipped: false),
+    );
+  }
+
+  // ── Private helpers ─────────────────────────────────────────────────────────
+
+  /// Applies an SRS update and updates the items list.
+  ///
+  /// [advance] = true increments [currentIndex] immediately (flashcard).
+  /// [advance] = false leaves the index on the current item so the UI can
+  /// show feedback before the user calls [next].
+  Future<void> _recordAnswer(
+    SessionAnswer answer, {
+    required bool srsCorrect,
+    required bool advance,
+  }) async {
+    final s = state.asData?.value;
+    if (s == null || s.isComplete) return;
+
+    final SessionItem item = s.currentItem!;
+    final settingsSvc = await ref.read(settingsServiceProvider.future);
+    final SrsService srs = _buildSrsService(settingsSvc);
+    final VocabRepository repo = ref.read(vocabRepositoryProvider);
+
+    final SrsUpdate update = srsCorrect
+        ? srs.applyCorrect(item.entry)
+        : srs.applyWrong(item.entry);
+    await repo.updateSrs(item.entry.id, update);
+
+    final bool mastered = update.masteredAtMs != null;
+    final updatedItems = List<SessionItem>.from(s.items);
+    updatedItems[s.currentIndex] = item.withAnswer(answer, mastered: mastered);
+
+    state = AsyncData(
+      s.copyWith(
+        items: List.unmodifiable(updatedItems),
+        currentIndex: advance ? s.currentIndex + 1 : s.currentIndex,
+        flipped: false,
+      ),
+    );
+  }
+
+  /// Builds an [SrsService] whose clock respects the debug clock offset.
+  SrsService _buildSrsService(SettingsService settingsSvc) {
+    final int debugDays = kDebugMode
+        ? settingsSvc.getDebugClockOffsetDays()
+        : 0;
+    return SrsService(
+      clock: () => DateTime.now().add(Duration(days: debugDays)),
+    );
+  }
+
+  /// Returns 1 correct + 3 distractor [VocabEntry] objects in a shuffled list.
+  ///
+  /// Uses the entry's id as a random seed for determinism within a session.
+  /// Returns an empty list when fewer than 4 total entries are available.
+  static List<VocabEntry> _pickChoiceOptions(
+    VocabEntry entry,
+    List<VocabEntry> allEntries,
+  ) {
+    final pool = allEntries.where((e) => e.id != entry.id).toList();
+    if (pool.length < 3) return const [];
+
+    // Shuffle the distractor pool deterministically so the same entry always
+    // yields the same wrong options during a session.
+    pool.shuffle(Random(entry.id));
+    final options = [entry, ...pool.take(3)]..shuffle(Random(entry.id + 1));
+    return List.unmodifiable(options);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Provider
+// ---------------------------------------------------------------------------
+
+/// Provider for [PracticeSessionNotifier].
+///
+/// Scope this provider per screen push by wrapping [PracticeScreen] in a
+/// [ProviderScope] that overrides [practiceSessionArgsProvider]:
+/// ```dart
+/// ProviderScope(
+///   overrides: [practiceSessionArgsProvider.overrideWithValue(args)],
+///   child: const PracticeScreen(),
+/// )
+/// ```
+final practiceSessionProvider =
+    AsyncNotifierProvider<PracticeSessionNotifier, PracticeSessionState>(
+      PracticeSessionNotifier.new,
+    );

@@ -323,3 +323,168 @@ final translateSlowTtsProvider =
     AsyncNotifierProvider<TranslateSlowTtsNotifier, bool>(
       TranslateSlowTtsNotifier.new,
     );
+
+// ── Practice session cap ──────────────────────────────────────────────────────
+
+/// Notifier for the daily-practice session cap (10 / 20 / 30 / 50).
+class PracticeCapNotifier extends AsyncNotifier<int> {
+  @override
+  Future<int> build() async {
+    final SettingsService svc = await ref.watch(settingsServiceProvider.future);
+    return svc.getPracticeCap();
+  }
+
+  /// Persists [cap] and rebuilds.  [cap] must be one of [kPracticeCapOptions].
+  Future<void> set(int cap) async {
+    final SettingsService svc = await ref.read(settingsServiceProvider.future);
+    await svc.setPracticeCap(cap);
+    state = AsyncData(cap);
+  }
+}
+
+/// Provider for the daily-session cap.
+final practiceCapProvider = AsyncNotifierProvider<PracticeCapNotifier, int>(
+  PracticeCapNotifier.new,
+);
+
+// ── Practice mode ─────────────────────────────────────────────────────────────
+
+/// Notifier for the practice mode string ('flashcard', 'choice', or 'typing').
+class PracticeModeNotifier extends AsyncNotifier<String> {
+  @override
+  Future<String> build() async {
+    final SettingsService svc = await ref.watch(settingsServiceProvider.future);
+    return svc.getPracticeMode();
+  }
+
+  /// Persists [mode] and rebuilds.  Must be a [kPracticeMode*] constant.
+  Future<void> set(String mode) async {
+    final SettingsService svc = await ref.read(settingsServiceProvider.future);
+    await svc.setPracticeMode(mode);
+    state = AsyncData(mode);
+  }
+}
+
+/// Provider for the practice mode string.
+final practiceModeProvider =
+    AsyncNotifierProvider<PracticeModeNotifier, String>(
+      PracticeModeNotifier.new,
+    );
+
+// ── Practice direction ────────────────────────────────────────────────────────
+
+/// Notifier for the practice direction string ('foreign_first' or 'en_first').
+class PracticeDirectionNotifier extends AsyncNotifier<String> {
+  @override
+  Future<String> build() async {
+    final SettingsService svc = await ref.watch(settingsServiceProvider.future);
+    return svc.getPracticeDirection();
+  }
+
+  /// Persists [direction] and rebuilds.  Must be a [kPracticeDirection*] constant.
+  Future<void> set(String direction) async {
+    final SettingsService svc = await ref.read(settingsServiceProvider.future);
+    await svc.setPracticeDirection(direction);
+    state = AsyncData(direction);
+  }
+}
+
+/// Provider for the practice direction string.
+final practiceDirectionProvider =
+    AsyncNotifierProvider<PracticeDirectionNotifier, String>(
+      PracticeDirectionNotifier.new,
+    );
+
+// ── Daily reminder ────────────────────────────────────────────────────────────
+
+/// Notifier for the daily-reminder enabled flag.
+class ReminderEnabledNotifier extends AsyncNotifier<bool> {
+  @override
+  Future<bool> build() async {
+    final SettingsService svc = await ref.watch(settingsServiceProvider.future);
+    return svc.getReminderEnabled();
+  }
+
+  /// Persists [enabled] and rebuilds.
+  Future<void> set(bool enabled) async {
+    final SettingsService svc = await ref.read(settingsServiceProvider.future);
+    await svc.setReminderEnabled(enabled);
+    state = AsyncData(enabled);
+  }
+}
+
+/// Provider for the daily-reminder enabled flag.
+final reminderEnabledProvider =
+    AsyncNotifierProvider<ReminderEnabledNotifier, bool>(
+      ReminderEnabledNotifier.new,
+    );
+
+/// Notifier for the reminder hour (0–23).
+class ReminderHourNotifier extends AsyncNotifier<int> {
+  @override
+  Future<int> build() async {
+    final SettingsService svc = await ref.watch(settingsServiceProvider.future);
+    return svc.getReminderHour();
+  }
+
+  /// Persists [hour] and rebuilds.  Caller must ensure 0 ≤ hour ≤ 23.
+  Future<void> set(int hour) async {
+    final SettingsService svc = await ref.read(settingsServiceProvider.future);
+    await svc.setReminderHour(hour);
+    state = AsyncData(hour);
+  }
+}
+
+/// Provider for the reminder hour of day.
+final reminderHourProvider = AsyncNotifierProvider<ReminderHourNotifier, int>(
+  ReminderHourNotifier.new,
+);
+
+/// Notifier for the reminder minute (0–59).
+class ReminderMinuteNotifier extends AsyncNotifier<int> {
+  @override
+  Future<int> build() async {
+    final SettingsService svc = await ref.watch(settingsServiceProvider.future);
+    return svc.getReminderMinute();
+  }
+
+  /// Persists [minute] and rebuilds.  Caller must ensure 0 ≤ minute ≤ 59.
+  Future<void> set(int minute) async {
+    final SettingsService svc = await ref.read(settingsServiceProvider.future);
+    await svc.setReminderMinute(minute);
+    state = AsyncData(minute);
+  }
+}
+
+/// Provider for the reminder minute of hour.
+final reminderMinuteProvider =
+    AsyncNotifierProvider<ReminderMinuteNotifier, int>(
+      ReminderMinuteNotifier.new,
+    );
+
+// ── Debug clock offset ────────────────────────────────────────────────────────
+
+/// Notifier for the debug clock offset in days (debug builds only).
+///
+/// Adding N to [DateTime.now()] simulates advancing the SRS clock by N days,
+/// making it possible to test box intervals in one sitting.
+class DebugClockOffsetNotifier extends AsyncNotifier<int> {
+  @override
+  Future<int> build() async {
+    final SettingsService svc = await ref.watch(settingsServiceProvider.future);
+    return svc.getDebugClockOffsetDays();
+  }
+
+  /// Persists [days] and rebuilds.
+  Future<void> set(int days) async {
+    final SettingsService svc = await ref.read(settingsServiceProvider.future);
+    await svc.setDebugClockOffsetDays(days);
+    state = AsyncData(days);
+  }
+}
+
+/// Provider for the debug clock offset.  Always 0 in release builds.
+final debugClockOffsetDaysProvider =
+    AsyncNotifierProvider<DebugClockOffsetNotifier, int>(
+      DebugClockOffsetNotifier.new,
+    );

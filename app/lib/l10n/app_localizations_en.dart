@@ -380,4 +380,166 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vocabAlreadyAdded => 'Already in vocabulary';
+
+  @override
+  String vocabStatsTotal(int count) {
+    return 'Total: $count';
+  }
+
+  @override
+  String vocabStatsDueToday(int count) {
+    return 'Due: $count';
+  }
+
+  @override
+  String vocabStatsMastered(int count) {
+    return 'Mastered: $count';
+  }
+
+  @override
+  String get vocabFilterMastered => 'Mastered';
+
+  @override
+  String vocabPracticeButton(int count) {
+    return 'Practice ($count due)';
+  }
+
+  @override
+  String get vocabResetMasteredTooltip => 'Reset mastered entries to unlearned';
+
+  @override
+  String get vocabResetMasteredTitle => 'Reset mastered entries?';
+
+  @override
+  String get vocabResetMasteredBody =>
+      'This will move all mastered entries back to unlearned so they appear in practice sessions again.';
+
+  @override
+  String get vocabResetMasteredConfirm => 'Reset';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get practiceTitle => 'Practice';
+
+  @override
+  String get practiceEmptySession => 'Nothing due today';
+
+  @override
+  String get practiceEmptySessionHint =>
+      'Come back tomorrow, or add more words to your vocabulary.';
+
+  @override
+  String practiceProgress(int current, int total) {
+    return '$current / $total';
+  }
+
+  @override
+  String get practiceCorrect => 'Correct';
+
+  @override
+  String get practiceWrong => 'Wrong';
+
+  @override
+  String get practiceReveal => 'Reveal';
+
+  @override
+  String get practiceNext => 'Next';
+
+  @override
+  String get practiceCheck => 'Check';
+
+  @override
+  String get practiceResultCorrect => 'Correct!';
+
+  @override
+  String get practiceResultClose => 'Almost right!';
+
+  @override
+  String get practiceResultWrong => 'Incorrect';
+
+  @override
+  String practiceResultExpected(String word) {
+    return 'Expected: $word';
+  }
+
+  @override
+  String get practiceTypingHint => 'Type your answer';
+
+  @override
+  String get practiceChoiceWhatMeans => 'What does this mean?';
+
+  @override
+  String get practiceChoiceHowSay => 'How do you say this?';
+
+  @override
+  String get practiceSummaryTitle => 'Session Complete';
+
+  @override
+  String practiceSummaryCorrect(int count) {
+    return 'Correct: $count';
+  }
+
+  @override
+  String practiceSummaryClose(int count) {
+    return 'Almost right: $count';
+  }
+
+  @override
+  String practiceSummaryWrong(int count) {
+    return 'Wrong: $count';
+  }
+
+  @override
+  String practiceSummaryMastered(int count) {
+    return 'Mastered this session: $count';
+  }
+
+  @override
+  String get practiceSummaryDone => 'Done';
+
+  @override
+  String get settingsSectionPractice => 'Practice';
+
+  @override
+  String get settingsPracticeCap => 'Cards per session';
+
+  @override
+  String get settingsPracticeMode => 'Practice mode';
+
+  @override
+  String get settingsPracticeDirection => 'Direction';
+
+  @override
+  String get settingsPracticeModeFlashcard => 'Flashcard';
+
+  @override
+  String get settingsPracticeModeChoice => 'Multiple choice';
+
+  @override
+  String get settingsPracticeModeTyping => 'Typing';
+
+  @override
+  String get settingsPracticeDirectionForeign => 'Foreign → English';
+
+  @override
+  String get settingsPracticeDirectionEn => 'English → Foreign';
+
+  @override
+  String get settingsReminderEnabled => 'Daily practice reminder';
+
+  @override
+  String get settingsReminderTime => 'Reminder time';
+
+  @override
+  String get settingsDeveloper => 'Developer';
+
+  @override
+  String get settingsAdvanceClock => 'Advance practice clock by 1 day';
+
+  @override
+  String settingsClockOffset(int days) {
+    return 'Clock offset: $days day(s)';
+  }
 }
