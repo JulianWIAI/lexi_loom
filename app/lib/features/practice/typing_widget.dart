@@ -141,6 +141,15 @@ class _TypingWidgetState extends State<TypingWidget> {
                     style: theme.textTheme.headlineMedium,
                     textAlign: TextAlign.center,
                   ),
+                  const SizedBox(height: 8),
+                  // Speaker speaks the PROMPT text in its language.
+                  // Foreign-side button is larger (32 dp); English side uses
+                  // the default icon size.
+                  SpeakerButton(
+                    text: promptText,
+                    langCode: foreignFirst ? entry.language : 'en',
+                    iconSize: foreignFirst ? 32 : null,
+                  ),
                 ],
               ),
             ),
@@ -184,11 +193,12 @@ class _TypingWidgetState extends State<TypingWidget> {
                           ),
                         ),
                       ),
-                      // Speaker so the user can hear the correct pronunciation
-                      // after submitting their answer.
+                      // Speaker reveals the correct foreign pronunciation.
+                      // Always foreign-side → 32 dp.
                       SpeakerButton(
                         text: entry.headwordText,
                         langCode: entry.language,
+                        iconSize: 32,
                       ),
                     ],
                   ),

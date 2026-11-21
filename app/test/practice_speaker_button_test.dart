@@ -178,7 +178,28 @@ void main() {
   });
 
   group('TypingWidget', () {
-    testWidgets('shows a speaker button after submitting an answer', (
+    testWidgets('shows a speaker button in the prompt card before submission', (
+      tester,
+    ) async {
+      final item = SessionItem(entry: _entry());
+
+      await tester.pumpWidget(
+        _wrap(
+          TypingWidget(
+            item: item,
+            direction: kPracticeDirectionForeignFirst,
+            onSubmit: (_) {},
+            onNext: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Prompt card speaker is always present.
+      expect(find.byIcon(Icons.volume_up), findsOneWidget);
+    });
+
+    testWidgets('shows two speaker buttons after submitting an answer', (
       tester,
     ) async {
       SessionItem item = SessionItem(entry: _entry());
@@ -205,16 +226,16 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // No speaker before submission.
-      expect(find.byIcon(Icons.volume_up), findsNothing);
+      // One speaker (prompt card) before submission.
+      expect(find.byIcon(Icons.volume_up), findsOneWidget);
 
       // Type an answer and submit.
       await tester.enterText(find.byType(TextField), 'Hund');
       await tester.tap(find.text('Check'));
       await tester.pumpAndSettle();
 
-      // Speaker appears in the feedback row.
-      expect(find.byIcon(Icons.volume_up), findsOneWidget);
+      // Two speakers: prompt card + feedback reveal.
+      expect(find.byIcon(Icons.volume_up), findsNWidgets(2));
     });
   });
 }

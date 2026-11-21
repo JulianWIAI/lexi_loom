@@ -105,11 +105,13 @@ class _MultipleChoiceWidgetState extends State<MultipleChoiceWidget> {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
-                  // Speaker always speaks the foreign headword so the user can
-                  // hear pronunciation in both directions.
+                  // Speaker speaks the QUESTION text in its own language.
+                  // Foreign-side button is larger (32 dp) so it's easy to tap
+                  // before reading the options; English side uses the default.
                   SpeakerButton(
-                    text: correct.headwordText,
-                    langCode: correct.language,
+                    text: questionText,
+                    langCode: foreignFirst ? correct.language : 'en',
+                    iconSize: foreignFirst ? 32 : null,
                   ),
                 ],
               ),
