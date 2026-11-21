@@ -679,10 +679,24 @@ def _resolve_fo_winners(
     # Add every candidate's own raw count — iterate a set to count each once.
     # Using a set here (not iterating fo_multi.items()) prevents inflating
     # u_counts when the same candidate appears under multiple forms.
+    #
+    # Exception (R8 — independent homograph cap): when a candidate string is
+    # ALSO present in fo_multi as a form-of key (e.g. FR "est" = noun "east"
+    # AND form of "être"), its raw count is dominated by the parent-form usage.
+    # Adding that count to U would inflate U("est") to 7M, making it appear as
+    # frequent as "être" itself and poisoning winner selection for other forms.
+    # Instead, give it only a small floor so the candidate stays in the race
+    # without stealing mass from the real winner.
     all_cands: set[str] = {t for targets in fo_multi.values() for t in targets}
     for cand in all_cands:
-        own = raw_freq.get(cand, (0, 0))[1]
-        u_counts[cand] = u_counts.get(cand, 0) + own
+        if cand in fo_multi:
+            # R8: own string is itself a form-of key — cap instead of adding.
+            form_count = raw_freq.get(cand, (0, 0))[1]
+            floor_val = max(1, int(AMBIG_INDEP_CAP_FLOOR * form_count))
+            u_counts[cand] = max(u_counts.get(cand, 0), floor_val)
+        else:
+            own = raw_freq.get(cand, (0, 0))[1]
+            u_counts[cand] = u_counts.get(cand, 0) + own
 
     # Phase 2: resolve each entry to a single winner.
     result: dict[str, str] = {}
@@ -726,10 +740,18 @@ def _recompute_freq_ranks(
     """Adjust frequency counts for form-of words and return new rank mapping.
 
     For each form-of word found in the frequency list, its count is added to
-    the target lemma's count under four conditions:
+    the target lemma's count under five conditions:
 
-    Independent headword (form IS in lemma_words AND NOT a forced redirect AND
-        NOT a capitalized-noun-only word):
+    R8 — Independent homograph in fo_multi (form IS in lemma_words AND IS in
+        fo_multi):
+        The form string is both a real headword AND a form-of key (e.g. FR "est"
+        = noun "east" + form of "être").  Its raw frequency is dominated by the
+        parent-form usage.  Cap the headword at AMBIG_INDEP_CAP_FLOOR × count
+        and credit the full count to the target.  Applied BEFORE the independent-
+        headword guard so the guard never fires for these words.
+
+    Independent headword (form IS in lemma_words AND NOT in fo_multi AND NOT a
+        forced redirect AND NOT a capitalized-noun-only word):
         Keep full credit; do NOT redirect.  This prevents a rare lemma from
         inheriting mass from a common homograph (e.g. banco → bancar).
 
@@ -809,6 +831,18 @@ def _recompute_freq_ranks(
             if target in adjusted:
                 adjusted[target] += form_count
             r7_cap_count += 1
+            continue
+
+        # R8: independent homograph that is also in fo_multi.
+        # e.g. FR "est" (noun "east") is in lemma_words AND in fo_multi (form of
+        # "être").  Its raw freq is dominated by être conjugation, not by "east"
+        # usage.  Cap the headword's adjusted count and credit the target so the
+        # real parent climbs to its correct rank without the headword inflating.
+        if form_word in lemma_words and form_word in fo_multi_safe:
+            cap = max(1, int(AMBIG_INDEP_CAP_FLOOR * form_count))
+            adjusted[form_word] = min(adjusted.get(form_word, 0), cap)
+            if target in adjusted:
+                adjusted[target] += form_count
             continue
 
         # Item 3: independent headword guard.
@@ -902,10 +936,18 @@ def _write_homograph_report(
             cnt = raw_freq.get(form, (0, 0))[1]
             u_counts[unique[0]] = u_counts.get(unique[0], 0) + cnt
     # Add each candidate's own raw count exactly once (set-based iteration).
+    # Apply the same R8 independent-homograph cap as _resolve_fo_winners so
+    # displayed U scores exactly match the resolver's decision.
     all_cands: set[str] = {t for targets in fo_multi.values() for t in targets}
     for cand in all_cands:
-        own = raw_freq.get(cand, (0, 0))[1]
-        u_counts[cand] = u_counts.get(cand, 0) + own
+        if cand in fo_multi:
+            # R8: own string is a form-of key — cap instead of adding own count.
+            form_count = raw_freq.get(cand, (0, 0))[1]
+            floor_val = max(1, int(AMBIG_INDEP_CAP_FLOOR * form_count))
+            u_counts[cand] = max(u_counts.get(cand, 0), floor_val)
+        else:
+            own = raw_freq.get(cand, (0, 0))[1]
+            u_counts[cand] = u_counts.get(cand, 0) + own
 
     # Collect all ambiguous forms (>1 distinct candidate) sorted by frequency.
     # Skip forms with zero count — they cannot affect core selection.

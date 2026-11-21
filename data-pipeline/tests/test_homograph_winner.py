@@ -21,9 +21,11 @@ import pytest
 
 from pipeline.build_pack import (
     _resolve_fo_winners,
+    _recompute_freq_ranks,
     _load_form_overrides,
     _load_homograph_gold,
     _check_homograph_gold,
+    AMBIG_INDEP_CAP_FLOOR,
 )
 
 
@@ -321,3 +323,303 @@ class TestCheckHomographGold:
         captured = capsys.readouterr()
         assert 'WARNING' in captured.out
         assert 'casar' in captured.out
+
+
+# ---------------------------------------------------------------------------
+# TestR8IndependentHomographCap  (fix for inflated U on independent homographs)
+# ---------------------------------------------------------------------------
+
+class TestR8IndependentHomographCap:
+    """R8: a word that is BOTH an independent headword AND a form-of key must
+    have its U score capped in _resolve_fo_winners.
+
+    Before the fix, FR "est" (independent noun "east" = rare, BUT also the
+    3rd-person form of "être" = extremely frequent) had raw_freq ~6.9M added
+    to U("est") in Phase 2 of _resolve_fo_winners because "est" appeared in
+    all_cands (the noun "east" has forms that map back to it) and the loop
+    unconditionally added own raw count.  Result: U("est") ~ 7M, making "est"
+    rank #1 in adjusted frequency and appear in core top-5 instead of "être".
+
+    After the fix: when cand in fo_multi, only a small floor is applied
+    (AMBIG_INDEP_CAP_FLOOR × raw_count ≈ 2%), so U("est") stays tiny and
+    "être" gets its proper credit.
+    """
+
+    def _make_rf(self, **kwargs: int) -> dict[str, tuple[int, int]]:
+        """Build raw_freq from keyword args.  Rank is arbitrary (uses sorted order)."""
+        items = sorted(kwargs.items(), key=lambda kv: -kv[1])
+        return {w: (i + 1, c) for i, (w, c) in enumerate(items)}
+
+    # --- _resolve_fo_winners R8 ------------------------------------------------
+
+    def test_r8_candidate_in_fo_multi_capped(self) -> None:
+        """A candidate that is itself a form-of key gets U capped, not inflated.
+
+        Scenario (approximates FR "est"):
+          - fo_multi["est"]    = ["etre"]   (est is a conjugated form of être)
+          - fo_multi["l_est"]  = ["est"]    (l'est inflection maps to independent noun "est")
+          - raw_freq["est"] ≈ 6.9M (frequency dominated by être conjugation)
+          - raw_freq["etre"] ≈ 500k (être's own base frequency)
+          - all_cands = {"etre", "est"} — "est" appears here as target of "l_est"
+          - Old behavior: U("est") += 6.9M (inflated)
+          - New behavior: "est" is in fo_multi → U("est") = max(0, floor(2% × 6.9M))
+        """
+        fo_multi = {
+            'est':   ['etre'],    # est → être (conjugated form)
+            'l_est': ['est'],     # l'est → est (noun "east")
+        }
+        raw_freq = self._make_rf(est=6_900_000, etre=500_000, l_est=10_000)
+        lemma_words = {'est'}  # "est" has an independent headword entry
+
+        _, u_counts, _ = _resolve_fo_winners(fo_multi, raw_freq, lemma_words, {})
+
+        cap_floor = max(1, int(AMBIG_INDEP_CAP_FLOOR * 6_900_000))
+        assert u_counts.get('est', 0) <= cap_floor, (
+            f"R8 violated: U('est')={u_counts.get('est',0)} should be <= {cap_floor}"
+        )
+        # "être" must have far higher U — the fix must not destroy être's U.
+        assert u_counts.get('etre', 0) > u_counts.get('est', 0), (
+            "R8 violated: U('etre') should exceed U('est') after cap"
+        )
+
+    def test_r8_non_fo_multi_candidate_unaffected(self) -> None:
+        """A candidate that is NOT in fo_multi still receives its full own count."""
+        fo_multi = {
+            'forms_of_alpha': ['alpha'],
+        }
+        raw_freq = self._make_rf(alpha=100_000, forms_of_alpha=5_000)
+        _, u_counts, _ = _resolve_fo_winners(fo_multi, raw_freq, set(), {})
+        # "alpha" is NOT in fo_multi as a key → gets own count added normally.
+        assert u_counts.get('alpha', 0) == 100_000 + 5_000, (
+            "Non-R8 candidate should get full credit (own count + unambiguous forms)"
+        )
+
+    # --- FR inflected-form words -----------------------------------------------
+
+    @pytest.mark.parametrize("word,parent,word_count,parent_count", [
+        # est (east / être):  "est" is a form of être
+        # a   (there / avoir): "a" is a form of avoir
+        # une (one / unknown):  "une" can be both article and form
+        # as  (ace / avoir):   "as" is 2nd-sg of avoir
+        # été (summer / être): "été" is past participle of être
+        ('est',  'etre',  6_900_000, 500_000),
+        ('a',    'avoir', 4_200_000, 300_000),
+        ('as',   'avoir', 1_200_000, 300_000),
+        ('ete',  'etre',  2_000_000, 500_000),
+    ])
+    def test_fr_homograph_u_capped(
+        self, word: str, parent: str, word_count: int, parent_count: int
+    ) -> None:
+        """FR independent homographs that are also form-of keys get U capped."""
+        fo_multi = {
+            word:               [parent],     # word is a form of parent
+            f'forms_of_{word}': [word],       # some form points back to word (noun)
+        }
+        raw_freq = self._make_rf(**{word: word_count, parent: parent_count,
+                                    f'forms_of_{word}': 1_000})
+        lemma_words = {word}  # has independent headword entry
+
+        _, u_counts, _ = _resolve_fo_winners(fo_multi, raw_freq, lemma_words, {})
+
+        cap_floor = max(1, int(AMBIG_INDEP_CAP_FLOOR * word_count))
+        assert u_counts.get(word, 0) <= cap_floor, (
+            f"FR R8: U('{word}')={u_counts.get(word,0)} should be <= {cap_floor}"
+        )
+        assert u_counts.get(parent, 0) > u_counts.get(word, 0), (
+            f"FR R8: U('{parent}') should exceed U('{word}')"
+        )
+
+    # --- DE inflected-form words -----------------------------------------------
+
+    @pytest.mark.parametrize("word,parent", [
+        ('habe',    'haben'),
+        ('hast',    'haben'),
+        ('muss',    'mussen'),
+        ('soll',    'sollen'),
+        ('glaube',  'glauben'),
+        ('warte',   'warten'),
+        ('denke',   'denken'),
+        ('sage',    'sagen'),
+    ])
+    def test_de_homograph_u_capped(self, word: str, parent: str) -> None:
+        """DE form-of words that are also headwords have U capped under R8."""
+        fo_multi = {
+            word:               [parent],
+            f'x_{word}':        [word],   # some form → word (makes word appear in all_cands)
+        }
+        raw_freq = self._make_rf(**{word: 500_000, parent: 50_000, f'x_{word}': 500})
+        lemma_words = {word}
+
+        _, u_counts, _ = _resolve_fo_winners(fo_multi, raw_freq, lemma_words, {})
+
+        cap_floor = max(1, int(AMBIG_INDEP_CAP_FLOOR * 500_000))
+        assert u_counts.get(word, 0) <= cap_floor, (
+            f"DE R8: U('{word}')={u_counts.get(word,0)} should be <= {cap_floor}"
+        )
+
+    # --- NL inflected-form words -----------------------------------------------
+
+    @pytest.mark.parametrize("word,parent", [
+        ('was',     'zijn'),
+        ('kan',     'kunnen'),
+        ('kom',     'komen'),
+        ('wil',     'willen'),
+        ('wacht',   'wachten'),
+    ])
+    def test_nl_homograph_u_capped(self, word: str, parent: str) -> None:
+        """NL form-of words that are also headwords have U capped under R8."""
+        fo_multi = {
+            word:        [parent],
+            f'x_{word}': [word],
+        }
+        raw_freq = self._make_rf(**{word: 400_000, parent: 40_000, f'x_{word}': 400})
+        lemma_words = {word}
+
+        _, u_counts, _ = _resolve_fo_winners(fo_multi, raw_freq, lemma_words, {})
+
+        cap_floor = max(1, int(AMBIG_INDEP_CAP_FLOOR * 400_000))
+        assert u_counts.get(word, 0) <= cap_floor, (
+            f"NL R8: U('{word}')={u_counts.get(word,0)} should be <= {cap_floor}"
+        )
+
+    # --- ES inflected-form words -----------------------------------------------
+
+    @pytest.mark.parametrize("word,parent", [
+        ('pasa',    'pasar'),
+        ('ve',      'ver'),
+        ('era',     'ser'),
+    ])
+    def test_es_homograph_u_capped(self, word: str, parent: str) -> None:
+        """ES form-of words that are also headwords have U capped under R8."""
+        fo_multi = {
+            word:        [parent],
+            f'x_{word}': [word],
+        }
+        raw_freq = self._make_rf(**{word: 300_000, parent: 30_000, f'x_{word}': 300})
+        lemma_words = {word}
+
+        _, u_counts, _ = _resolve_fo_winners(fo_multi, raw_freq, lemma_words, {})
+
+        cap_floor = max(1, int(AMBIG_INDEP_CAP_FLOOR * 300_000))
+        assert u_counts.get(word, 0) <= cap_floor, (
+            f"ES R8: U('{word}')={u_counts.get(word,0)} should be <= {cap_floor}"
+        )
+
+    # --- _recompute_freq_ranks R8 ---------------------------------------------
+
+    def test_recompute_r8_caps_homograph_rank(self) -> None:
+        """_recompute_freq_ranks R8: a word in both lemma_words and fo_multi
+        gets its adjusted rank capped so it falls out of the top words.
+
+        Scenario: form "est" is in lemma_words (independent noun) AND in
+        fo_multi (also a form-of key → etre).  raw_freq("est") = 6.9M which
+        should be redirected to "etre", not kept by "est".
+        """
+        # Build a 50-word frequency list where "est" has rank 1 by raw count.
+        # After the R8 cap, "etre" should be ranked far above "est".
+        raw_freq: dict[str, tuple[int, int]] = {}
+        # "est" is #1 by raw count (all that verb frequency)
+        raw_freq['est']  = (1, 6_900_000)
+        raw_freq['etre'] = (2,   500_000)
+        # Pad with 48 other words at lower counts so we can check rank.
+        for i in range(48):
+            raw_freq[f'word{i}'] = (i + 3, 400_000 - i * 8_000)
+
+        # form_of_map: "est" maps to "etre" (the R8 case)
+        form_of_map = {'est': 'etre'}
+        lemma_words = {'est'}  # est has an independent headword entry
+        fo_multi = {
+            'est':   ['etre'],    # est is a form-of key
+            'l_est': ['est'],     # another form maps to est (puts est in candidates)
+        }
+
+        new_ranks = _recompute_freq_ranks(
+            raw_freq, form_of_map, lemma_words, fo_multi=fo_multi
+        )
+
+        # "etre" must receive the bulk of "est"'s count → its rank must be very high.
+        rank_etre = new_ranks.get('etre', 9999)
+        rank_est  = new_ranks.get('est',  9999)
+        assert rank_etre < rank_est, (
+            f"After R8: 'etre' rank ({rank_etre}) should be better than "
+            f"'est' rank ({rank_est})"
+        )
+        # "est" should be capped to ~2% of 6.9M = 138k → rank well below etre.
+        cap = max(1, int(AMBIG_INDEP_CAP_FLOOR * 6_900_000))
+        assert new_ranks.get('est', 9999) > 1, (
+            f"'est' should not be rank 1 after R8 cap; got rank {new_ranks.get('est')}"
+        )
+        # Confirm etre absorbed most of the mass: its adjusted count must be large.
+        # We can't directly read adjusted from new_ranks, but rank 1 or 2 implies it.
+        assert rank_etre <= 2, (
+            f"'etre' should rank #1 or #2 after absorbing est's freq; got {rank_etre}"
+        )
+
+    @pytest.mark.parametrize("word,parent,count", [
+        # FR — raw counts dominated by verb conjugation
+        ('est',   'etre',   6_900_000),
+        ('a',     'avoir',  4_200_000),
+        ('as',    'avoir',  1_200_000),
+        # DE
+        ('habe',  'haben',    500_000),
+        ('hast',  'haben',    400_000),
+        ('muss',  'mussen',   350_000),
+        ('soll',  'sollen',   300_000),
+        # NL
+        ('was',   'zijn',     450_000),
+        ('kan',   'kunnen',   350_000),
+        # ES
+        ('era',   'ser',      280_000),
+        ('ve',    'ver',      200_000),
+    ])
+    def test_recompute_r8_parent_outranks_form(
+        self, word: str, parent: str, count: int
+    ) -> None:
+        """After R8, the parent lemma must rank higher (lower rank number) than
+        the capped form-of word.
+
+        This is the key invariant: "être" should rank above "est", "haben" above
+        "habe", etc.  The specific numeric threshold depends on the full frequency
+        distribution and is tested against real packs; here we verify the
+        mechanism produces the correct ordering.
+        """
+        # 600 "normal" words with counts from 600k down to 1k (step 1k).
+        # At step 1k, rank-300 word has count = 600k − 299k = 301k.
+        # For words with cap floors below 301k (which covers all test cases
+        # except est/a whose caps are still below 301k at 2%), the form is
+        # pushed past rank 300.  For the others, the invariant is rank ordering.
+        raw_freq: dict[str, tuple[int, int]] = {}
+        for i in range(600):
+            raw_freq[f'word{i}'] = (i + 1, max(1, 600_000 - i * 1_000))
+
+        raw_freq[word]   = (1, count)
+        raw_freq[parent] = (2, max(1, count // 10))
+
+        form_of_map = {word: parent}
+        lemma_words = {word}
+        fo_multi    = {
+            word:       [parent],
+            f'x_{word}': [word],   # puts word in all_cands
+        }
+
+        new_ranks = _recompute_freq_ranks(
+            raw_freq, form_of_map, lemma_words, fo_multi=fo_multi
+        )
+
+        rank_word   = new_ranks.get(word,   9999)
+        rank_parent = new_ranks.get(parent, 9999)
+
+        # Core invariant: parent must outrank the capped form.
+        assert rank_parent < rank_word, (
+            f"R8 regression: '{parent}' rank {rank_parent} should be better than "
+            f"'{word}' rank {rank_word}"
+        )
+
+        # For words where 2% cap < 301k (count at rank 300), word must be > 300.
+        cap_floor = max(1, int(AMBIG_INDEP_CAP_FLOOR * count))
+        rank_300_count = 600_000 - 299 * 1_000  # = 301_000
+        if cap_floor < rank_300_count:
+            assert rank_word > 300, (
+                f"R8 regression: '{word}' cap_floor={cap_floor} < rank-300 count "
+                f"{rank_300_count}, so '{word}' should rank > 300, got {rank_word}"
+            )
