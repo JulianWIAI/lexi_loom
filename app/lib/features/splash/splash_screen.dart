@@ -18,7 +18,9 @@ import '../../core/constants.dart';
 import '../../core/router.dart';
 import '../../data/pack_manager.dart';
 import '../../data/pack_manager_provider.dart';
+import '../../data/settings_providers.dart';
 import '../../l10n/app_localizations.dart';
+import '../../services/notification_service_provider.dart';
 
 /// Splash / initialisation screen.
 ///
@@ -37,6 +39,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   /// so we don't call goNamed twice if the provider rebuilds.
   bool _navigated = false;
 
+  /// Tracks whether the reminder reschedule has already run this session.
+  bool _reminderRescheduled = false;
+
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
@@ -53,6 +58,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) context.goNamed(kRouteBrowse);
         });
+      }
+
+      // Reschedule the daily reminder once per session so changes to the
+      // device's local timezone (e.g. travel) are picked up on restart.
+      if (!_reminderRescheduled) {
+        _reminderRescheduled = true;
+        _rescheduleReminderIfEnabled();
       }
     });
 
@@ -74,6 +86,26 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
         ),
       ),
     );
+  }
+
+  /// Reads the reminder settings and re-applies the daily notification schedule.
+  ///
+  /// Called once after packs load so that timezone changes (e.g. travel) are
+  /// picked up on the next app start without requiring the user to re-open Settings.
+  Future<void> _rescheduleReminderIfEnabled() async {
+    final bool enabled = await ref
+        .read(reminderEnabledProvider.future)
+        .catchError((_) => false);
+    if (!enabled) return;
+    final int hour = await ref
+        .read(reminderHourProvider.future)
+        .catchError((_) => kPracticeReminderHourDefault);
+    final int minute = await ref
+        .read(reminderMinuteProvider.future)
+        .catchError((_) => kPracticeReminderMinuteDefault);
+    await ref
+        .read(notificationServiceProvider)
+        .scheduleDailyReminder(hour: hour, minute: minute);
   }
 }
 

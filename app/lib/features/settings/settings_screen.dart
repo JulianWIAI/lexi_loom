@@ -30,6 +30,7 @@ import '../../data/pack_manager_provider.dart';
 import '../../data/settings_providers.dart';
 import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
+import '../../services/notification_service_provider.dart';
 
 /// Language codes for which an ARB file exists.
 ///
@@ -69,6 +70,18 @@ class SettingsScreen extends ConsumerWidget {
         kJapaneseDisplayKanaRomaji;
     final bool allowOnlineSpeech =
         ref.watch(allowOnlineSpeechProvider).asData?.value ?? false;
+
+    // Practice settings.
+    final int practiceCap =
+        ref.watch(practiceCapProvider).asData?.value ?? kPracticeCapDefault;
+    final bool reminderEnabled =
+        ref.watch(reminderEnabledProvider).asData?.value ?? false;
+    final int reminderHour =
+        ref.watch(reminderHourProvider).asData?.value ??
+        kPracticeReminderHourDefault;
+    final int reminderMinute =
+        ref.watch(reminderMinuteProvider).asData?.value ??
+        kPracticeReminderMinuteDefault;
 
     // Available languages come from the language table in base.db.
     final AsyncValue<PackManager> pmAsync = ref.watch(packManagerProvider);
@@ -246,6 +259,98 @@ class SettingsScreen extends ConsumerWidget {
 
           const Divider(),
 
+          // ── Practice ─────────────────────────────────────────────────────────
+          _SectionHeader(label: l10n.settingsSectionPractice),
+
+          // Cards per session picker.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.settingsPracticeCap,
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+                const SizedBox(height: 8),
+                DropdownButton<int>(
+                  value: practiceCap,
+                  isExpanded: true,
+                  items: kPracticeCapOptions
+                      .map(
+                        (v) => DropdownMenuItem<int>(
+                          value: v,
+                          child: Text(v.toString()),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) {
+                      ref.read(practiceCapProvider.notifier).set(v);
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+
+          // Daily reminder toggle.
+          SwitchListTile(
+            title: Text(l10n.settingsReminderEnabled),
+            value: reminderEnabled,
+            onChanged: (bool v) async {
+              final notifier = ref.read(reminderEnabledProvider.notifier);
+              final svc = ref.read(notificationServiceProvider);
+              if (v) {
+                final bool granted = await svc.requestPermission();
+                if (!granted) return;
+                await svc.scheduleDailyReminder(
+                  hour: reminderHour,
+                  minute: reminderMinute,
+                );
+              } else {
+                await svc.cancelReminder();
+              }
+              await notifier.set(v);
+            },
+          ),
+
+          // Time picker shown only when the reminder is enabled.
+          if (reminderEnabled)
+            ListTile(
+              leading: const Icon(Icons.access_time),
+              title: Text(l10n.settingsReminderTime),
+              trailing: Text(
+                '${reminderHour.toString().padLeft(2, '0')}:'
+                '${reminderMinute.toString().padLeft(2, '0')}',
+              ),
+              onTap: () async {
+                final TimeOfDay? picked = await showTimePicker(
+                  context: context,
+                  initialTime: TimeOfDay(
+                    hour: reminderHour,
+                    minute: reminderMinute,
+                  ),
+                );
+                if (picked == null) return;
+                await ref.read(reminderHourProvider.notifier).set(picked.hour);
+                await ref
+                    .read(reminderMinuteProvider.notifier)
+                    .set(picked.minute);
+                // Reschedule with the new time if the reminder is active.
+                // ignore: use_build_context_synchronously — context checked via mounted
+                if (!context.mounted) return;
+                await ref
+                    .read(notificationServiceProvider)
+                    .scheduleDailyReminder(
+                      hour: picked.hour,
+                      minute: picked.minute,
+                    );
+              },
+            ),
+
+          const Divider(),
+
           // ── History ──────────────────────────────────────────────────────────
           _SectionHeader(label: l10n.settingsClearHistory),
 
@@ -298,6 +403,36 @@ class SettingsScreen extends ConsumerWidget {
               title: const Text('Speech spike (4A)'),
               subtitle: const Text('speech_to_text — accuracy measurement'),
               onTap: () => context.pushNamed(kRouteSpeechSpike),
+            ),
+            // Clock-advance tile: shifts the SRS due-date clock forward by 1
+            // day per tap so that cards scheduled for future sessions become
+            // due immediately — letting reviewers test the full practice loop
+            // without waiting for real days to pass.
+            Builder(
+              builder: (context) {
+                final int offset =
+                    ref.watch(debugClockOffsetDaysProvider).asData?.value ?? 0;
+                return ListTile(
+                  leading: const Icon(Icons.fast_forward),
+                  title: Text(l10n.settingsAdvanceClock),
+                  subtitle: Text(
+                    offset == 0
+                        ? l10n.settingsClockOffset(0)
+                        : l10n.settingsClockOffset(offset),
+                  ),
+                  trailing: offset > 0
+                      ? TextButton(
+                          onPressed: () => ref
+                              .read(debugClockOffsetDaysProvider.notifier)
+                              .set(0),
+                          child: const Text('Reset'),
+                        )
+                      : null,
+                  onTap: () => ref
+                      .read(debugClockOffsetDaysProvider.notifier)
+                      .set(offset + 1),
+                );
+              },
             ),
           ],
 

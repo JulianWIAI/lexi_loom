@@ -78,6 +78,15 @@ dependencies:
   # Already a transitive dependency; made explicit for the same reason as http.
   archive: ^3.1.8
 
+  # Scheduled local notifications (practice reminders).
+  # On Android 13+ requires POST_NOTIFICATIONS permission; declared in AndroidManifest.xml.
+  flutter_local_notifications: ^18.0.1
+
+  # IANA timezone database used by flutter_local_notifications' zonedSchedule API.
+  # flutter_local_notifications ships timezone as a transitive dep, but Dart requires
+  # explicit declaration to import it directly.
+  timezone: ^0.9.4
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
