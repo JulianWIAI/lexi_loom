@@ -10,6 +10,20 @@
 # Applied in run_build_pack before U scoring: fo_multi[form] is replaced with the
 # specified targets (or deleted for no-target entries), overriding the dump.
 #
+# German adjective declension forms: Wiktextract has headword entries for
+# strong/weak inflections (kleine, alter, etc.) which accumulate high U scores
+# and can win over the base form.  Hard-pin these to the base adjective.
+de,kleine,klein
+de,kleinen,klein
+de,kleiner,klein
+de,kleines,klein
+de,kleinem,klein
+de,alte,alt
+de,alten,alt
+de,alter,alt
+de,altes,alt
+de,altem,alt
+#
 de,mir,ich
 de,mich,ich
 de,dich,du
@@ -24,6 +38,11 @@ de,eure,euer
 de,seiner,sein
 de,dem,der
 de,des,der
+# Dutch adjective declension: jonge = weak form of jong (young), but the noun
+# jongen (boy, rank ~236) has higher U than jong (adj, rank ~667) and wins
+# without this override.
+nl,jonge,jong
+#
 nl,we,wij
 nl,ze,zij
 nl,mijne,mijn

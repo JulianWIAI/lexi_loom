@@ -869,6 +869,7 @@ def _write_homograph_report(
     resolved: dict[str, str],
     out_dir: Path,
     lang_code: str,
+    lemma_words: set[str] | None = None,
 ) -> None:
     """Write homograph report and auto-fill homograph_priors.csv.
 
@@ -879,21 +880,23 @@ def _write_homograph_report(
       manual review (40 entries per language sorted by frequency).
 
     Args:
-        fo_multi:  Multi-valued map: form → [candidate, ...].
-        raw_freq:  {word_lower: (rank, count)}.
-        resolved:  Single-valued winner map from _resolve_fo_winners().
-        out_dir:   Output directory for the report file.
-        lang_code: BCP-47 code for labelling.
+        fo_multi:    Multi-valued map: form → [candidate, ...].
+        raw_freq:    {word_lower: (rank, count)}.
+        resolved:    Single-valued winner map from _resolve_fo_winners().
+        out_dir:     Output directory for the report file.
+        lang_code:   BCP-47 code for labelling.
+        lemma_words: Set of independent headword strings (lowercase).  When
+                     supplied, the Phase-1 U computation applies the same
+                     lemma_words guard as _resolve_fo_winners so displayed U
+                     scores exactly match the resolver's U scores.
     """
-    # Recompute U for reporting using the identical logic as _resolve_fo_winners.
-    # Bug fixed: previously the outer fo_multi loop added each candidate's own
-    # count once PER FORM it appeared under, inflating U scores for candidates
-    # that are targets of many forms.  Now we iterate a set of all candidates
-    # so each candidate's own count is added exactly once.
+    # Recompute U for reporting using the identical logic as _resolve_fo_winners,
+    # including the lemma_words guard so reported U values match actual winners.
+    lemma_words_safe: set[str] = lemma_words if lemma_words is not None else set()
     u_counts: dict[str, int] = {}
     for form, targets in fo_multi.items():
         unique = list(dict.fromkeys(targets))
-        if len(unique) == 1:
+        if len(unique) == 1 and form not in lemma_words_safe:
             cnt = raw_freq.get(form, (0, 0))[1]
             u_counts[unique[0]] = u_counts.get(unique[0], 0) + cnt
     # Add each candidate's own raw count exactly once (set-based iteration).
@@ -1361,7 +1364,9 @@ def run_build_pack(
               f"from {form_of_count:,} form-of entries.")
 
         # Write homograph report and auto-fill priors for resolved ambiguous forms.
-        _write_homograph_report(fo_multi, raw_freq, form_of_map, out_dir, lang_code)
+        # Pass lemma_words so reported U scores match _resolve_fo_winners exactly.
+        _write_homograph_report(fo_multi, raw_freq, form_of_map, out_dir, lang_code,
+                                lemma_words=lemma_words)
 
         # --- Step 2b: compute core exclusion sets (Rules A1, A2, manual) ------
 
