@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants.dart';
 import '../../data/user_database.dart';
+import '../word_detail/speaker_button.dart';
 import 'session_item.dart';
 
 /// A multiple-choice question card for one [SessionItem].
@@ -102,6 +103,13 @@ class _MultipleChoiceWidgetState extends State<MultipleChoiceWidget> {
                     questionText,
                     style: theme.textTheme.headlineMedium,
                     textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  // Speaker always speaks the foreign headword so the user can
+                  // hear pronunciation in both directions.
+                  SpeakerButton(
+                    text: correct.headwordText,
+                    langCode: correct.language,
                   ),
                 ],
               ),

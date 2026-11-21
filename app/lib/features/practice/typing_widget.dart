@@ -14,6 +14,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../data/user_database.dart';
+import '../word_detail/speaker_button.dart';
 import 'session_item.dart';
 
 /// Typing-mode card for one [SessionItem].
@@ -146,12 +147,24 @@ class _TypingWidgetState extends State<TypingWidget> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    feedbackLabel,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: theme.colorScheme.onSurface,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          feedbackLabel,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: theme.colorScheme.onSurface,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      // Speaker so the user can hear the correct pronunciation
+                      // after submitting their answer.
+                      SpeakerButton(
+                        text: entry.headwordText,
+                        langCode: entry.language,
+                      ),
+                    ],
                   ),
                   if (answer != SessionAnswer.correct)
                     Text(

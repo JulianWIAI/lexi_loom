@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants.dart';
 import '../../data/user_database.dart';
+import '../word_detail/speaker_button.dart';
 
 /// A two-sided flashcard for one [VocabEntry].
 class FlashcardWidget extends StatelessWidget {
@@ -70,30 +71,40 @@ class FlashcardWidget extends StatelessWidget {
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
                 onTap: flipped ? null : onFlip,
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      child: flipped
-                          ? _CardFace(
-                              key: const ValueKey('back'),
-                              text: backText,
-                              label: foreignFirst
-                                  ? 'English'
-                                  : entry.language.toUpperCase(),
-                              color: theme.colorScheme.primaryContainer,
-                            )
-                          : _CardFace(
-                              key: const ValueKey('front'),
-                              text: frontText,
-                              label: foreignFirst
-                                  ? entry.language.toUpperCase()
-                                  : 'English',
-                              color: theme.colorScheme.surfaceContainerHighest,
-                              hint: 'Tap to reveal',
-                            ),
-                    ),
+                child: Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 200),
+                        child: flipped
+                            ? _CardFace(
+                                key: const ValueKey('back'),
+                                text: backText,
+                                label: foreignFirst
+                                    ? 'English'
+                                    : entry.language.toUpperCase(),
+                                color: theme.colorScheme.primaryContainer,
+                              )
+                            : _CardFace(
+                                key: const ValueKey('front'),
+                                text: frontText,
+                                label: foreignFirst
+                                    ? entry.language.toUpperCase()
+                                    : 'English',
+                                color:
+                                    theme.colorScheme.surfaceContainerHighest,
+                                hint: 'Tap to reveal',
+                              ),
+                      ),
+                      // Speaker always speaks the foreign word so the user
+                      // can hear pronunciation regardless of which side is shown.
+                      SpeakerButton(
+                        text: entry.headwordText,
+                        langCode: entry.language,
+                      ),
+                    ],
                   ),
                 ),
               ),
