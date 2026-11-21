@@ -854,6 +854,12 @@ abstract class AppLocalizations {
   /// **'Come back tomorrow, or add more words to your vocabulary.'**
   String get practiceEmptySessionHint;
 
+  /// One-line info banner shown at the top of the practice screen when multiple-choice mode falls back to flashcard because fewer than 4 vocab entries exist.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiple-choice needs at least 4 saved words — using flashcard mode instead.'**
+  String get practiceChoiceFallbackBanner;
+
   /// Progress counter shown in the practice AppBar subtitle.
   ///
   /// In en, this message translates to:

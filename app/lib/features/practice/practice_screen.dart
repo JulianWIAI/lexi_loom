@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/constants.dart';
+import '../../l10n/app_localizations.dart';
 import 'flashcard_widget.dart';
 import 'multiple_choice_widget.dart';
 import 'practice_session_notifier.dart';
@@ -44,9 +45,16 @@ class PracticeScreen extends ConsumerWidget {
       body: sessionAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Could not load session: $e')),
-        data: (state) => state.isComplete
-            ? SessionSummaryScreen(state: state, onDone: () => context.pop())
-            : _SessionBody(state: state),
+        data: (state) {
+          // No entries were due or queued — show a friendly empty state
+          // instead of the summary screen (which would say "0 cards reviewed").
+          if (state.items.isEmpty) {
+            return _EmptySessionView();
+          }
+          return state.isComplete
+              ? SessionSummaryScreen(state: state, onDone: () => context.pop())
+              : _SessionBody(state: state);
+        },
       ),
     );
   }
@@ -88,34 +96,126 @@ class _SessionBody extends ConsumerWidget {
     final item = state.currentItem!;
     final mode = state.effectiveMode;
 
+    // Show a one-time info banner when multiple-choice was requested but falls
+    // back to flashcard because there are fewer than 4 saved vocab entries.
+    final bool showFallbackBanner =
+        state.mode == kPracticeModeChoice && !state.hasEnoughForChoice;
+
+    Widget body;
+
     if (mode == kPracticeModeTyping) {
-      return TypingWidget(
+      body = TypingWidget(
         key: ValueKey('typing-${item.entry.id}'),
         item: item,
         onSubmit: notifier.submitTyping,
         onNext: notifier.next,
       );
-    }
-
-    if (mode == kPracticeModeChoice && item.choiceOptions.isNotEmpty) {
-      return MultipleChoiceWidget(
+    } else if (mode == kPracticeModeChoice && item.choiceOptions.isNotEmpty) {
+      body = MultipleChoiceWidget(
         key: ValueKey('choice-${item.entry.id}'),
         item: item,
         direction: state.direction,
         onSelect: notifier.selectChoice,
         onNext: notifier.next,
       );
+    } else {
+      // Flashcard mode (default and fallback when choice has insufficient entries).
+      body = FlashcardWidget(
+        key: ValueKey('flashcard-${item.entry.id}'),
+        entry: item.entry,
+        direction: state.direction,
+        flipped: state.flipped,
+        onFlip: notifier.flipCard,
+        onCorrect: () => notifier.answerFlashcard(true),
+        onWrong: () => notifier.answerFlashcard(false),
+      );
     }
 
-    // Flashcard mode (default and fallback when choice has insufficient entries).
-    return FlashcardWidget(
-      key: ValueKey('flashcard-${item.entry.id}'),
-      entry: item.entry,
-      direction: state.direction,
-      flipped: state.flipped,
-      onFlip: notifier.flipCard,
-      onCorrect: () => notifier.answerFlashcard(true),
-      onWrong: () => notifier.answerFlashcard(false),
+    if (!showFallbackBanner) return body;
+
+    return Column(
+      children: [
+        _ChoiceFallbackBanner(),
+        Expanded(child: body),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Empty-session view
+// ---------------------------------------------------------------------------
+
+/// Shown when no entries are due and no new entries were queued.
+///
+/// Displayed instead of the session-complete summary (which would show
+/// "0 cards reviewed") to give the user a friendlier, context-appropriate message.
+class _EmptySessionView extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.check_circle_outline, size: 72, color: colors.primary),
+            const SizedBox(height: 16),
+            Text(
+              l10n.practiceEmptySession,
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.bold),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              l10n.practiceEmptySessionHint,
+              style: Theme.of(context).textTheme.bodyLarge
+                  ?.copyWith(color: colors.onSurfaceVariant),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Choice-fallback banner
+// ---------------------------------------------------------------------------
+
+/// Thin info banner shown once per session when multiple-choice mode falls
+/// back to flashcard because fewer than 4 vocab entries are saved.
+class _ChoiceFallbackBanner extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          children: [
+            Icon(
+              Icons.info_outline,
+              size: 18,
+              color: colors.onSecondaryContainer,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                l10n.practiceChoiceFallbackBanner,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: colors.onSecondaryContainer),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

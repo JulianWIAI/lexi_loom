@@ -431,6 +431,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Come back tomorrow, or add more words to your vocabulary.';
 
   @override
+  String get practiceChoiceFallbackBanner =>
+      'Multiple-choice needs at least 4 saved words — using flashcard mode instead.';
+
+  @override
   String practiceProgress(int current, int total) {
     return '$current / $total';
   }

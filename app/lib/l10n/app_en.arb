@@ -537,6 +537,9 @@
   "practiceEmptySessionHint": "Come back tomorrow, or add more words to your vocabulary.",
   "@practiceEmptySessionHint": {"description": "Hint text shown below the empty-session headline."},
 
+  "practiceChoiceFallbackBanner": "Multiple-choice needs at least 4 saved words — using flashcard mode instead.",
+  "@practiceChoiceFallbackBanner": {"description": "One-line info banner shown at the top of the practice screen when multiple-choice mode falls back to flashcard because fewer than 4 vocab entries exist."},
+
   "practiceProgress": "{current} / {total}",
   "@practiceProgress": {
     "description": "Progress counter shown in the practice AppBar subtitle.",
