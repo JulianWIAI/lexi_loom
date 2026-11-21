@@ -37,9 +37,21 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
+            // TODO: Replace with a production keystore before distributing the APK.
+            // Signing with the debug keys for now so `flutter run --release` works
+            // for sideload testing. See docs/HANDOFF_app.md "Release / signing" section.
             signingConfig = signingConfigs.getByName("debug")
+
+            // Enable R8 code shrinking and resource shrinking for release APKs.
+            // Keep rules for Vosk, ML Kit, drift/sqlite3 and notifications are in
+            // proguard-rules.pro.  The Flutter Gradle plugin adds its own
+            // consumer rules automatically.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }
