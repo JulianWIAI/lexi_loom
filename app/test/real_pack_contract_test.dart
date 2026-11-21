@@ -33,8 +33,22 @@ void main() {
   final String? packsDir = Platform.environment[envKey];
 
   if (packsDir == null) {
+    // This test file requires real pipeline output that is not committed to
+    // the repository (.db files are gitignored).  The placeholder test below
+    // is intentionally skipped in CI and in everyday runs.  To run the full
+    // contract suite, build the packs with the data pipeline and set the
+    // environment variable before invoking flutter test:
+    //
+    //   $env:LEXILOOM_REAL_PACKS_DIR = 'path\to\data-pipeline\out\app'
+    //   flutter test test/real_pack_contract_test.dart
     group('real_pack_contract (skipped — set $envKey to run)', () {
-      test('placeholder (env var not set)', () {}, skip: 'Set $envKey');
+      test(
+        'placeholder — run with $envKey set to a folder containing the built packs',
+        () {},
+        skip:
+            'Set environment variable $envKey to the pipeline out/app directory, '
+            'then re-run this file to execute the real-pack contract checks.',
+      );
     });
     return;
   }
