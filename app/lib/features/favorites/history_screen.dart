@@ -1,7 +1,8 @@
 /// Screen showing recently-viewed words, ordered most-recent first.
 ///
 /// Each tile shows the headword and language badge.  Swipe-to-delete removes
-/// a single entry.  Tapping opens the word detail screen.
+/// a single entry and shows an undo snackbar.  An overflow menu in the AppBar
+/// provides a "Clear history" action with a confirmation dialog.
 ///
 /// Architecture position: features/favorites layer.
 library;
@@ -17,18 +18,40 @@ import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../word_detail/word_detail_args.dart';
 
-/// Full-page history list.
-class HistoryScreen extends ConsumerWidget {
+/// Full-page history list with swipe-to-delete (with undo) and clear-all.
+class HistoryScreen extends ConsumerStatefulWidget {
   /// Creates the history screen.
   const HistoryScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
+}
+
+class _HistoryScreenState extends ConsumerState<HistoryScreen> {
+  @override
+  Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
     final HistoryRepository repo = ref.watch(historyRepositoryProvider);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.navHistory)),
+      appBar: AppBar(
+        title: Text(l10n.navHistory),
+        actions: [
+          PopupMenuButton<_MenuAction>(
+            onSelected: (action) {
+              if (action == _MenuAction.clearAll) {
+                _confirmClearAll(context, repo, l10n);
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: _MenuAction.clearAll,
+                child: Text(l10n.settingsClearHistory),
+              ),
+            ],
+          ),
+        ],
+      ),
       body: StreamBuilder<List<HistoryData>>(
         stream: repo.watchAll(),
         builder: (BuildContext context, AsyncSnapshot<List<HistoryData>> snap) {
@@ -52,7 +75,7 @@ class HistoryScreen extends ConsumerWidget {
                 key: ValueKey(entry.id),
                 direction: DismissDirection.endToStart,
                 background: _deleteBg(context),
-                onDismissed: (_) => repo.deleteEntry(entry.id),
+                onDismissed: (_) => _onDismissed(context, repo, entry, l10n),
                 child: ListTile(
                   leading: _LangBadge(lang: entry.lang),
                   title: Text(entry.lemmaText),
@@ -81,7 +104,64 @@ class HistoryScreen extends ConsumerWidget {
       color: Theme.of(context).colorScheme.onError,
     ),
   );
+
+  /// Deletes [entry] and shows an undo snackbar.
+  void _onDismissed(
+    BuildContext ctx,
+    HistoryRepository repo,
+    HistoryData entry,
+    AppLocalizations l10n,
+  ) {
+    repo.deleteEntry(entry.id);
+    // Clear any queued snackbars before showing the new one so they never stack.
+    ScaffoldMessenger.of(ctx).clearSnackBars();
+    ScaffoldMessenger.of(ctx).showSnackBar(
+      SnackBar(
+        content: Text(l10n.historyDeletedSnackbar),
+        duration: const Duration(seconds: 4),
+        behavior: SnackBarBehavior.floating,
+        action: SnackBarAction(
+          label: l10n.vocabUndo,
+          onPressed: () =>
+              repo.record(entry.lemmaText, entry.lang, lemmaId: entry.lemmaId),
+        ),
+      ),
+    );
+  }
+
+  /// Shows a confirmation dialog, then clears all history if confirmed.
+  Future<void> _confirmClearAll(
+    BuildContext ctx,
+    HistoryRepository repo,
+    AppLocalizations l10n,
+  ) async {
+    final bool confirmed =
+        await showDialog<bool>(
+          context: ctx,
+          builder: (_) => AlertDialog(
+            title: Text(l10n.settingsClearHistoryConfirm),
+            content: Text(l10n.settingsClearHistoryConfirmBody),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: Text(l10n.cancel),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: Text(l10n.dialogClear),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (confirmed && ctx.mounted) {
+      await repo.clearAll();
+    }
+  }
 }
+
+/// Menu actions available in the AppBar overflow menu.
+enum _MenuAction { clearAll }
 
 /// Small circular language badge.
 class _LangBadge extends StatelessWidget {

@@ -261,6 +261,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get historyEmpty => 'No recently viewed words yet.';
 
   @override
+  String get historyDeletedSnackbar => 'Removed from history';
+
+  @override
   String get settingsClearHistory => 'Clear history';
 
   @override

@@ -366,6 +366,9 @@
   "historyEmpty": "No recently viewed words yet.",
   "@historyEmpty": {"description": "Placeholder shown on the History screen when the list is empty."},
 
+  "historyDeletedSnackbar": "Removed from history",
+  "@historyDeletedSnackbar": {"description": "Snackbar message after a history entry is swiped to delete."},
+
   "settingsClearHistory": "Clear history",
   "@settingsClearHistory": {"description": "Settings action that deletes all recently-viewed words."},
 

@@ -1,0 +1,171 @@
+/// Widget tests for the HistoryScreen.
+///
+/// Verifies:
+///   1. Swipe-to-delete calls deleteEntry and shows an undo snackbar.
+///   2. Tapping "Undo" on the snackbar restores the entry via repo.record.
+///   3. "Clear history" overflow menu item shows a confirmation dialog;
+///      confirming calls repo.clearAll.
+///   4. Cancelling the confirmation dialog does not call clearAll.
+///
+/// Architecture position: test layer.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:lexi_loom/data/repositories/history_repository.dart';
+import 'package:lexi_loom/data/user_database.dart';
+import 'package:lexi_loom/data/user_database_provider.dart';
+import 'package:lexi_loom/features/favorites/history_screen.dart';
+import 'package:lexi_loom/l10n/app_localizations.dart';
+
+// ---------------------------------------------------------------------------
+// Stub HistoryRepository
+// ---------------------------------------------------------------------------
+
+class _StubHistoryRepo implements HistoryRepository {
+  /// Entries that the stream will emit.
+  List<HistoryData> entries;
+
+  bool deleteCalled = false;
+  int? deletedId;
+  bool clearAllCalled = false;
+  bool recordCalled = false;
+
+  _StubHistoryRepo(this.entries);
+
+  @override
+  Stream<List<HistoryData>> watchAll() => Stream.value(entries);
+
+  @override
+  Future<void> deleteEntry(int id) async {
+    deleteCalled = true;
+    deletedId = id;
+    entries = entries.where((e) => e.id != id).toList();
+  }
+
+  @override
+  Future<void> clearAll() async {
+    clearAllCalled = true;
+    entries = [];
+  }
+
+  @override
+  Future<void> record(String lemmaText, String lang, {int? lemmaId}) async {
+    recordCalled = true;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Helper: build a HistoryData row (all fields that the UI uses)
+// ---------------------------------------------------------------------------
+
+HistoryData _entry(int id, String text, String lang) => HistoryData(
+  id: id,
+  lemmaText: text,
+  lang: lang,
+  lemmaId: null,
+  viewedAt: DateTime(2026, 1, id),
+);
+
+// ---------------------------------------------------------------------------
+// App builder
+// ---------------------------------------------------------------------------
+
+Widget _buildApp(_StubHistoryRepo repo) => ProviderScope(
+  overrides: [historyRepositoryProvider.overrideWithValue(repo)],
+  child: MaterialApp(
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: const HistoryScreen(),
+  ),
+);
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+void main() {
+  group('HistoryScreen — swipe-to-delete + undo', () {
+    testWidgets('swiping an entry calls deleteEntry and shows undo snackbar', (
+      tester,
+    ) async {
+      final stub = _StubHistoryRepo([_entry(1, 'Hund', 'de')]);
+      await tester.pumpWidget(_buildApp(stub));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Hund'), findsOneWidget);
+
+      // Swipe the tile to the left to dismiss it.
+      await tester.drag(find.text('Hund'), const Offset(-500, 0));
+      await tester.pumpAndSettle();
+
+      expect(stub.deleteCalled, isTrue);
+      expect(stub.deletedId, 1);
+
+      // Undo snackbar should be visible.
+      expect(find.text('Removed from history'), findsOneWidget);
+      expect(find.text('Undo'), findsOneWidget);
+    });
+
+    testWidgets('tapping Undo on the snackbar calls repo.record', (
+      tester,
+    ) async {
+      final stub = _StubHistoryRepo([_entry(1, 'Hund', 'de')]);
+      await tester.pumpWidget(_buildApp(stub));
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.text('Hund'), const Offset(-500, 0));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+
+      expect(stub.recordCalled, isTrue);
+    });
+  });
+
+  group('HistoryScreen — clear history', () {
+    testWidgets('confirming clear all calls repo.clearAll', (tester) async {
+      final stub = _StubHistoryRepo([_entry(1, 'Hund', 'de')]);
+      await tester.pumpWidget(_buildApp(stub));
+      await tester.pumpAndSettle();
+
+      // Open the overflow menu.
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Clear history'));
+      await tester.pumpAndSettle();
+
+      // Confirmation dialog should be visible.
+      expect(find.text('Clear all history?'), findsOneWidget);
+
+      // Tap the "Clear" button.
+      await tester.tap(find.text('Clear'));
+      await tester.pumpAndSettle();
+
+      expect(stub.clearAllCalled, isTrue);
+    });
+
+    testWidgets('cancelling clear dialog does NOT call clearAll', (
+      tester,
+    ) async {
+      final stub = _StubHistoryRepo([_entry(1, 'Hund', 'de')]);
+      await tester.pumpWidget(_buildApp(stub));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Clear history'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(stub.clearAllCalled, isFalse);
+    });
+  });
+}
