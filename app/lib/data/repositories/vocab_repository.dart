@@ -159,9 +159,12 @@ abstract class VocabRepository {
   ///
   /// [language]: restrict to one language, or null for all.
   /// [category]: category name, [kVocabUncategorized], or null for all.
+  /// [listId]: restrict to entries that are members of this vocab list, or
+  ///   null to include all entries regardless of list membership.
   Future<List<VocabEntry>> findSessionEntries({
     String? language,
     String? category,
+    int? listId,
     required int cap,
     required int dueBefore,
   });

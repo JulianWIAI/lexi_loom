@@ -115,22 +115,33 @@ class DriftVocabRepository implements VocabRepository {
           );
 
   @override
-  Future<void> removeById(int id) =>
-      (_db.delete(_db.vocabEntries)..where((t) => t.id.equals(id))).go();
+  Future<void> removeById(int id) => _db.transaction(() async {
+    // Remove list memberships before deleting the entry (no FK CASCADE in
+    // the schema; must be handled in code to satisfy the spec invariant that
+    // "deleting an entry removes it from all lists").
+    await (_db.delete(_db.vocabListEntries)
+          ..where((t) => t.vocabEntryId.equals(id)))
+        .go();
+    await (_db.delete(_db.vocabEntries)..where((t) => t.id.equals(id))).go();
+  });
 
   @override
   Future<void> removeByKey(
     String language,
     String headwordText,
     String englishGloss,
-  ) =>
-      (_db.delete(_db.vocabEntries)..where(
+  ) async {
+    // Find the row's id so removeById can handle the cascade uniformly.
+    final existing = await (_db.select(_db.vocabEntries)
+          ..where(
             (t) =>
                 t.language.equals(language) &
                 t.headwordText.equals(headwordText) &
                 t.englishGloss.equals(englishGloss),
           ))
-          .go();
+        .getSingleOrNull();
+    if (existing != null) await removeById(existing.id);
+  }
 
   // -------------------------------------------------------------------------
   // Query methods
@@ -250,9 +261,15 @@ class DriftVocabRepository implements VocabRepository {
   Future<List<VocabEntry>> findSessionEntries({
     String? language,
     String? category,
+    int? listId,
     required int cap,
     required int dueBefore,
   }) async {
+    // When a list filter is requested, use a subquery-style approach: collect
+    // the entry IDs in the list first, then filter by them.  For small lists
+    // (up to a few thousand entries) this is efficient without a JOIN.
+    final Set<int>? listEntryIds = await _loadListEntryIds(listId);
+
     // --- Step 1: due entries (box > 0, due_at ≤ dueBefore, not mastered) ---
     final dueStmt = _db.select(_db.vocabEntries);
     dueStmt.where((t) {
@@ -261,7 +278,12 @@ class DriftVocabRepository implements VocabRepository {
           t.dueAt.isNotNull() &
           t.dueAt.isSmallerOrEqualValue(dueBefore) &
           t.masteredAt.isNull();
-      cond = _applyExprFilters(t, cond, language: language, category: category);
+      cond = _applyExprFilters(
+        t, cond,
+        language: language,
+        category: category,
+        listEntryIds: listEntryIds,
+      );
       return cond;
     });
     dueStmt.orderBy([(t) => OrderingTerm.asc(t.dueAt)]);
@@ -275,7 +297,12 @@ class DriftVocabRepository implements VocabRepository {
     final newStmt = _db.select(_db.vocabEntries);
     newStmt.where((t) {
       Expression<bool> cond = t.box.equals(0) & t.masteredAt.isNull();
-      cond = _applyExprFilters(t, cond, language: language, category: category);
+      cond = _applyExprFilters(
+        t, cond,
+        language: language,
+        category: category,
+        listEntryIds: listEntryIds,
+      );
       return cond;
     });
     newStmt.orderBy([(t) => OrderingTerm.desc(t.addedAt)]);
@@ -328,19 +355,45 @@ class DriftVocabRepository implements VocabRepository {
     }
   }
 
-  /// Appends optional language/category conditions to a Drift [Expression].
+  /// Loads the set of vocab entry IDs that belong to [listId].
+  ///
+  /// Returns null when [listId] is null (meaning "no list filter").  Returns an
+  /// empty set when the list exists but has no entries — queries against an
+  /// empty set will return no rows, which is the correct behaviour.
+  Future<Set<int>?> _loadListEntryIds(int? listId) async {
+    if (listId == null) return null;
+    final rows = await (_db.select(_db.vocabListEntries)
+          ..where((t) => t.listId.equals(listId)))
+        .get();
+    return {for (final r in rows) r.vocabEntryId};
+  }
+
+  /// Appends optional language/category/list conditions to a Drift [Expression].
   /// Used by [findSessionEntries] and [watchDueCount].
+  ///
+  /// [listEntryIds]: when non-null, restricts results to this set of entry IDs.
+  /// Pass null to disable the list filter.
   Expression<bool> _applyExprFilters(
     $VocabEntriesTable t,
     Expression<bool> cond, {
     String? language,
     String? category,
+    Set<int>? listEntryIds,
   }) {
     if (language != null) cond = cond & t.language.equals(language);
     if (category == kVocabUncategorized) {
       cond = cond & t.categoryName.isNull();
     } else if (category != null) {
       cond = cond & t.categoryName.equals(category);
+    }
+    if (listEntryIds != null) {
+      // isIn requires a non-empty list; an empty list means "no matches".
+      if (listEntryIds.isEmpty) {
+        // Always-false condition: no entry can be in an empty set.
+        cond = cond & const Constant(false);
+      } else {
+        cond = cond & t.id.isIn(listEntryIds.toList());
+      }
     }
     return cond;
   }

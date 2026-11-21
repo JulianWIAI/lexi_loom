@@ -1,0 +1,123 @@
+/// Abstract interface for custom vocabulary list operations.
+///
+/// A vocab list is a named, optionally color-coded collection of [VocabEntry]
+/// rows.  Entries may belong to any number of lists; deleting a list never
+/// deletes the underlying entries.
+///
+/// Architecture position: data/repositories layer.
+library;
+
+import '../user_database.dart';
+
+// ---------------------------------------------------------------------------
+// Export data models
+// ---------------------------------------------------------------------------
+
+/// A single entry in a [VocabListExport].
+///
+/// Contains only plain Dart types so the export is decoupled from Drift and
+/// safe to pass to any serialization or share layer.
+class VocabListExportEntry {
+  /// Creates an export entry.
+  const VocabListExportEntry({
+    required this.language,
+    required this.headwordText,
+    required this.englishGloss,
+    required this.addedAt,
+    this.senseDefinition,
+    this.categoryName,
+  });
+
+  /// BCP-47 language code, e.g. 'de'.
+  final String language;
+
+  /// Display form of the headword, e.g. 'Hand'.
+  final String headwordText;
+
+  /// English headword(s) used as the stable key, e.g. 'hand / arm'.
+  final String englishGloss;
+
+  /// Long-form sense definition; null for entries that have not been re-resolved.
+  final String? senseDefinition;
+
+  /// Category display name; null if uncategorised.
+  final String? categoryName;
+
+  /// When this entry was added to the vocabulary (from [VocabEntry.addedAt]).
+  final DateTime addedAt;
+}
+
+/// A snapshot of one vocabulary list and all its entries.
+///
+/// Returned by [VocabListRepository.exportList]; suitable for serialization
+/// to CSV, JSON, or any future share format without further DB access.
+class VocabListExport {
+  /// Creates a list export snapshot.
+  const VocabListExport({required this.name, required this.entries});
+
+  /// User-visible name of the list.
+  final String name;
+
+  /// All entries in the list at the time of the export, ordered by headword.
+  final List<VocabListExportEntry> entries;
+}
+
+// ---------------------------------------------------------------------------
+// Abstract interface
+// ---------------------------------------------------------------------------
+
+/// Abstract interface for custom vocabulary list (CRUD + membership) operations.
+///
+/// Implementations must be injected via Riverpod; widgets must not instantiate
+/// them directly.
+abstract class VocabListRepository {
+  /// Creates a new list with the given [name] and optional hex [color].
+  ///
+  /// [color]: CSS-style hex string, e.g. '#FF5722', or null for the default
+  /// tint.  Returns the auto-generated id of the new list.
+  Future<int> createList(String name, {String? color});
+
+  /// Renames list [id] to [name].  No-op if [id] does not exist.
+  Future<void> renameList(int id, String name);
+
+  /// Sets or clears the accent [color] for list [id].
+  ///
+  /// Pass null to remove the color (revert to default tint).
+  Future<void> recolorList(int id, String? color);
+
+  /// Deletes list [id] and all its [VocabListEntry] membership rows.
+  ///
+  /// The underlying [VocabEntry] rows are NOT deleted; only the list and its
+  /// membership records are removed.
+  Future<void> deleteList(int id);
+
+  /// Adds [entryId] to list [listId].
+  ///
+  /// No-op (INSERT OR IGNORE) if the membership already exists.
+  Future<void> addEntryToList(int listId, int entryId);
+
+  /// Removes [entryId] from list [listId].  No-op if not a member.
+  Future<void> removeEntryFromList(int listId, int entryId);
+
+  /// Stream of all lists ordered by [VocabList.createdAt] ascending.
+  ///
+  /// Re-emits whenever any list row is created, renamed, recolored or deleted.
+  Stream<List<VocabList>> watchLists();
+
+  /// Stream of list IDs that currently contain [entryId].
+  ///
+  /// Used by the "Add to list" bottom sheet to show which checkboxes are
+  /// checked.  Re-emits on membership changes for this entry.
+  Stream<List<int>> watchListIdsForEntry(int entryId);
+
+  /// Stream of [VocabEntry] rows in list [listId], newest-added first.
+  ///
+  /// Re-emits whenever the membership or the entries themselves change.
+  Stream<List<VocabEntry>> watchEntriesForList(int listId);
+
+  /// Returns the list name and all its entries as a plain data snapshot.
+  ///
+  /// Throws [StateError] if [listId] does not exist.  Useful for export and
+  /// share features.
+  Future<VocabListExport> exportList(int listId);
+}

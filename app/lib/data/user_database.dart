@@ -5,7 +5,7 @@
 /// (or `lemmaText + lang` for History) as the durable key; `lemmaId` is stored as
 /// a fast-lookup cache but may become stale if a pack is rebuilt.
 ///
-/// Schema version: 5
+/// Schema version: 6
 ///   v1 → v2: Favorites table removed, VocabEntries added.  Existing favorite
 ///   rows are migrated: headword and language are preserved; englishGloss is set
 ///   to '' since favorites carried no sense information.
@@ -19,6 +19,8 @@
 ///   maps to the new band boundaries.  Prototype migration: all path progress
 ///   rows are cleared.  A future version could convert rows if the original
 ///   band size is stored in meta.
+///   v5 → v6: vocab_lists and vocab_list_entries tables added for custom
+///   vocabulary list feature.  No data migration needed (new empty tables).
 ///
 /// The generated companion file `user_database.g.dart` is produced by running:
 ///   flutter pub run build_runner build --delete-conflicting-outputs
@@ -143,6 +145,47 @@ class PathProgressEntries extends Table {
   ];
 }
 
+/// User-created vocabulary lists (named collections of vocab entries).
+///
+/// [color] is an optional hex color string (e.g. '#FF5722') chosen by the
+/// user to tint the list chip in the vocabulary tab.
+class VocabLists extends Table {
+  /// Auto-generated row ID.
+  IntColumn get id => integer().autoIncrement()();
+
+  /// User-visible list name, e.g. 'Travel words'.
+  TextColumn get name => text()();
+
+  /// When the list was created.
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  /// Optional hex color string for the list chip (e.g. '#FF5722').  Null = default.
+  TextColumn get color => text().nullable()();
+}
+
+/// Join table linking [VocabLists] to [VocabEntries].
+///
+/// A vocab entry may belong to any number of lists.  Deleting a list requires
+/// the caller to first delete the corresponding rows from this table (see
+/// [DriftVocabListRepository.deleteList]).  Deleting a vocab entry triggers a
+/// cascade delete of its rows here via [DriftVocabRepository.removeById].
+class VocabListEntries extends Table {
+  /// Foreign key into [VocabLists].
+  IntColumn get listId => integer()();
+
+  /// Foreign key into [VocabEntries].
+  IntColumn get vocabEntryId => integer()();
+
+  /// When this entry was added to the list.
+  DateTimeColumn get addedAt => dateTime().withDefault(currentDateAndTime)();
+
+  /// Only one membership record per (list, entry) pair.
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {listId, vocabEntryId},
+  ];
+}
+
 /// Recently viewed words (capped at 200, deduplicated per headword+language).
 ///
 /// Deduplication is handled in code via upsert, not via a unique constraint,
@@ -172,7 +215,9 @@ class History extends Table {
 ///
 /// Open with the default constructor in production; use [UserDatabase.forTesting]
 /// to inject a custom executor (in-memory SQLite) in unit tests.
-@DriftDatabase(tables: [VocabEntries, History, PathProgressEntries])
+@DriftDatabase(
+  tables: [VocabEntries, History, PathProgressEntries, VocabLists, VocabListEntries],
+)
 class UserDatabase extends _$UserDatabase {
   /// Opens the user database from the app documents directory.
   UserDatabase() : super(_openConnection());
@@ -181,7 +226,7 @@ class UserDatabase extends _$UserDatabase {
   UserDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -273,6 +318,32 @@ class UserDatabase extends _$UserDatabase {
         // the new band boundaries, so old progress is incompatible.
         // Prototype migration: clear all path progress rows.
         await customStatement('DELETE FROM path_progress_entries');
+      }
+      if (from < 6) {
+        // v5 → v6: add vocab_lists and vocab_list_entries for custom
+        // vocabulary lists.  Raw SQL is used (same rationale as previous
+        // migrations) so the generated accessors are not needed at compile time.
+        await customStatement('''
+          CREATE TABLE IF NOT EXISTS vocab_lists (
+            id         INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+            name       TEXT    NOT NULL,
+            created_at INTEGER NOT NULL DEFAULT (strftime('%s','now') * 1000),
+            color      TEXT
+          )
+        ''');
+        await customStatement('''
+          CREATE TABLE IF NOT EXISTS vocab_list_entries (
+            list_id        INTEGER NOT NULL,
+            vocab_entry_id INTEGER NOT NULL,
+            added_at       INTEGER NOT NULL DEFAULT (strftime('%s','now') * 1000),
+            UNIQUE (list_id, vocab_entry_id)
+          )
+        ''');
+        // Index to speed up "which lists contain this entry?" lookups.
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS idx_vle_entry '
+          'ON vocab_list_entries(vocab_entry_id)',
+        );
       }
     },
   );

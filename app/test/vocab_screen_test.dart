@@ -105,6 +105,7 @@ class _ControlledVocabRepo implements VocabRepository {
   Future<List<VocabEntry>> findSessionEntries({
     String? language,
     String? category,
+    int? listId,
     required int cap,
     required int dueBefore,
   }) async => [];

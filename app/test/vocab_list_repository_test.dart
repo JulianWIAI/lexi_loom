@@ -1,0 +1,324 @@
+/// Unit tests for [DriftVocabListRepository] and the cascade-delete behaviour
+/// of [DriftVocabRepository] regarding list membership.
+///
+/// Each test uses a fresh in-memory [UserDatabase] created via
+/// [UserDatabase.forTesting] with [NativeDatabase.memory], so tests are
+/// isolated and do not touch the filesystem.
+///
+/// Architecture position: test layer.
+library;
+
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:lexi_loom/data/repositories/drift_vocab_list_repository.dart';
+import 'package:lexi_loom/data/repositories/drift_vocab_repository.dart';
+import 'package:lexi_loom/data/user_database.dart';
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+/// Creates a fresh in-memory database with both repositories for a single test.
+({
+  DriftVocabRepository vocab,
+  DriftVocabListRepository lists,
+  UserDatabase db,
+}) _makeRepos() {
+  final db = UserDatabase.forTesting(NativeDatabase.memory());
+  return (
+    vocab: DriftVocabRepository(db),
+    lists: DriftVocabListRepository(db),
+    db: db,
+  );
+}
+
+/// Adds a German vocab entry and returns its [VocabEntry.id].
+Future<int> _addEntry(
+  DriftVocabRepository vocab,
+  String headword, {
+  String gloss = 'gloss',
+}) async {
+  await vocab.add(
+    language: 'de',
+    headwordText: headword,
+    englishGloss: gloss,
+  );
+  final rows = await vocab.findByWord('de', headword);
+  return rows.first.id;
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+void main() {
+  late DriftVocabRepository vocab;
+  late DriftVocabListRepository lists;
+  late UserDatabase db;
+
+  setUp(() {
+    final r = _makeRepos();
+    vocab = r.vocab;
+    lists = r.lists;
+    db = r.db;
+  });
+
+  tearDown(() async => db.close());
+
+  // ── List CRUD ──────────────────────────────────────────────────────────────
+
+  test('createList() creates a list that appears in watchLists()', () async {
+    final id = await lists.createList('Travel words');
+    final all = await lists.watchLists().first;
+    expect(all, hasLength(1));
+    expect(all.first.id, id);
+    expect(all.first.name, 'Travel words');
+    expect(all.first.color, isNull);
+  });
+
+  test('createList() with color stores the color', () async {
+    await lists.createList('Animals', color: '#FF5722');
+    final all = await lists.watchLists().first;
+    expect(all.first.color, '#FF5722');
+  });
+
+  test('renameList() updates the list name', () async {
+    final id = await lists.createList('Old name');
+    await lists.renameList(id, 'New name');
+    final all = await lists.watchLists().first;
+    expect(all.first.name, 'New name');
+  });
+
+  test('recolorList() sets and clears the color', () async {
+    final id = await lists.createList('Foods');
+    await lists.recolorList(id, '#4CAF50');
+    final colored = await lists.watchLists().first;
+    expect(colored.first.color, '#4CAF50');
+
+    await lists.recolorList(id, null);
+    final cleared = await lists.watchLists().first;
+    expect(cleared.first.color, isNull);
+  });
+
+  test('deleteList() removes the list from watchLists()', () async {
+    final id = await lists.createList('To delete');
+    await lists.deleteList(id);
+    final all = await lists.watchLists().first;
+    expect(all, isEmpty);
+  });
+
+  // ── List membership ────────────────────────────────────────────────────────
+
+  test('addEntryToList() — entry appears in watchEntriesForList()', () async {
+    final listId = await lists.createList('My list');
+    final entryId = await _addEntry(vocab, 'Hand');
+
+    await lists.addEntryToList(listId, entryId);
+
+    final entries = await lists.watchEntriesForList(listId).first;
+    expect(entries, hasLength(1));
+    expect(entries.first.headwordText, 'Hand');
+  });
+
+  test(
+    'addEntryToList() twice with same pair is a no-op (INSERT OR IGNORE)',
+    () async {
+      final listId = await lists.createList('My list');
+      final entryId = await _addEntry(vocab, 'Hand');
+
+      await lists.addEntryToList(listId, entryId);
+      await lists.addEntryToList(listId, entryId); // duplicate — no exception
+
+      final entries = await lists.watchEntriesForList(listId).first;
+      expect(entries, hasLength(1));
+    },
+  );
+
+  test('removeEntryFromList() removes the membership only', () async {
+    final listId = await lists.createList('My list');
+    final entryId = await _addEntry(vocab, 'Hand');
+    await lists.addEntryToList(listId, entryId);
+
+    await lists.removeEntryFromList(listId, entryId);
+
+    final entries = await lists.watchEntriesForList(listId).first;
+    expect(entries, isEmpty);
+    // The vocab entry itself must still exist.
+    final still = await vocab.findByWord('de', 'Hand');
+    expect(still, hasLength(1));
+  });
+
+  test('entry can belong to multiple lists simultaneously', () async {
+    final listA = await lists.createList('List A');
+    final listB = await lists.createList('List B');
+    final entryId = await _addEntry(vocab, 'Hand');
+
+    await lists.addEntryToList(listA, entryId);
+    await lists.addEntryToList(listB, entryId);
+
+    final inA = await lists.watchEntriesForList(listA).first;
+    final inB = await lists.watchEntriesForList(listB).first;
+    expect(inA, hasLength(1));
+    expect(inB, hasLength(1));
+
+    final listIds = await lists.watchListIdsForEntry(entryId).first;
+    expect(listIds, containsAll([listA, listB]));
+  });
+
+  // ── Delete-entry cascade ───────────────────────────────────────────────────
+
+  test(
+    'VocabRepository.removeById() removes the entry from all lists',
+    () async {
+      final listA = await lists.createList('List A');
+      final listB = await lists.createList('List B');
+      final entryId = await _addEntry(vocab, 'Hand');
+      await lists.addEntryToList(listA, entryId);
+      await lists.addEntryToList(listB, entryId);
+
+      await vocab.removeById(entryId);
+
+      // List membership rows must be gone.
+      final inA = await lists.watchEntriesForList(listA).first;
+      final inB = await lists.watchEntriesForList(listB).first;
+      expect(inA, isEmpty);
+      expect(inB, isEmpty);
+      // Vocab entry itself is gone.
+      expect(await vocab.findByWord('de', 'Hand'), isEmpty);
+    },
+  );
+
+  test(
+    'VocabRepository.removeByKey() removes the entry from all lists',
+    () async {
+      final listId = await lists.createList('My list');
+      final entryId = await _addEntry(vocab, 'Hund', gloss: 'dog');
+      await lists.addEntryToList(listId, entryId);
+
+      await vocab.removeByKey('de', 'Hund', 'dog');
+
+      expect(await lists.watchEntriesForList(listId).first, isEmpty);
+      expect(await vocab.findByWord('de', 'Hund'), isEmpty);
+    },
+  );
+
+  // ── Delete-list cascade ────────────────────────────────────────────────────
+
+  test(
+    'deleteList() removes memberships but NOT the vocab entries themselves',
+    () async {
+      final listId = await lists.createList('To delete');
+      final entryId = await _addEntry(vocab, 'Katze');
+      await lists.addEntryToList(listId, entryId);
+
+      await lists.deleteList(listId);
+
+      // List and memberships are gone.
+      expect(await lists.watchLists().first, isEmpty);
+      // Vocab entry still exists.
+      final still = await vocab.findByWord('de', 'Katze');
+      expect(still, hasLength(1));
+    },
+  );
+
+  test(
+    'deleting one list leaves another list and its entries intact',
+    () async {
+      final listA = await lists.createList('Keep me');
+      final listB = await lists.createList('Delete me');
+      final entryId = await _addEntry(vocab, 'Hund');
+      await lists.addEntryToList(listA, entryId);
+      await lists.addEntryToList(listB, entryId);
+
+      await lists.deleteList(listB);
+
+      final remaining = await lists.watchLists().first;
+      expect(remaining, hasLength(1));
+      expect(remaining.first.name, 'Keep me');
+      // Entry is still a member of list A.
+      final inA = await lists.watchEntriesForList(listA).first;
+      expect(inA, hasLength(1));
+    },
+  );
+
+  // ── Vocab-tab list filter ──────────────────────────────────────────────────
+
+  test(
+    'watchEntriesForList() returns only entries in that list',
+    () async {
+      final listId = await lists.createList('Animals');
+      final handId = await _addEntry(vocab, 'Hand');
+      final hundId = await _addEntry(vocab, 'Hund');
+      await _addEntry(vocab, 'Katze'); // not added to the list
+
+      await lists.addEntryToList(listId, handId);
+      await lists.addEntryToList(listId, hundId);
+
+      final entries = await lists.watchEntriesForList(listId).first;
+      final texts = entries.map((e) => e.headwordText).toSet();
+      expect(texts, containsAll(['Hand', 'Hund']));
+      expect(texts, isNot(contains('Katze')));
+    },
+  );
+
+  // ── Practice queue limited to a list ──────────────────────────────────────
+
+  test(
+    'VocabRepository.findSessionEntries(listId:) returns only list members',
+    () async {
+      final listId = await lists.createList('Practice list');
+      final handId = await _addEntry(vocab, 'Hand');
+      await _addEntry(vocab, 'Hund'); // new entry NOT in the list
+      await lists.addEntryToList(listId, handId);
+
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final session = await vocab.findSessionEntries(
+        listId: listId,
+        cap: 10,
+        dueBefore: now,
+      );
+
+      expect(session, hasLength(1));
+      expect(session.first.headwordText, 'Hand');
+    },
+  );
+
+  test(
+    'VocabRepository.findSessionEntries(listId:) with empty list returns nothing',
+    () async {
+      final listId = await lists.createList('Empty list');
+      await _addEntry(vocab, 'Hand'); // in db but not the list
+
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final session = await vocab.findSessionEntries(
+        listId: listId,
+        cap: 10,
+        dueBefore: now,
+      );
+
+      expect(session, isEmpty);
+    },
+  );
+
+  // ── exportList ─────────────────────────────────────────────────────────────
+
+  test('exportList() returns name and entries as plain data', () async {
+    final listId = await lists.createList('My export', color: '#FF5722');
+    final id1 = await _addEntry(vocab, 'Hand', gloss: 'hand');
+    final id2 = await _addEntry(vocab, 'Auge', gloss: 'eye');
+    await lists.addEntryToList(listId, id1);
+    await lists.addEntryToList(listId, id2);
+
+    final export = await lists.exportList(listId);
+    expect(export.name, 'My export');
+    expect(export.entries, hasLength(2));
+    // Entries are ordered by headword alphabetically.
+    expect(export.entries.first.headwordText, 'Auge');
+    expect(export.entries.last.headwordText, 'Hand');
+  });
+
+  test('exportList() throws StateError for unknown id', () async {
+    expect(() => lists.exportList(999), throwsStateError);
+  });
+}
