@@ -44,6 +44,19 @@ class CategoryAccent {
   /// [key] is the stable string from the base.db [category.key] column.
   static CategoryAccent of(String key) => _map[key] ?? fallback;
 
+  /// Returns the [CategoryAccent] for a localised display [name].
+  ///
+  /// Extracts the first run of lowercase ASCII letters from [name] and uses
+  /// that as the lookup key.  Examples: 'Body' → 'body', 'Food & Drink' →
+  /// 'food'.  Returns [fallback] when no match is found or [name] is null.
+  static CategoryAccent ofCategoryName(String? name) {
+    if (name == null || name.isEmpty) return fallback;
+    final RegExpMatch? m =
+        RegExp(r'^[a-zA-Z]+').firstMatch(name.trim());
+    if (m == null) return fallback;
+    return _map[m.group(0)!.toLowerCase()] ?? fallback;
+  }
+
   /// Returns the accent color for [brightness].
   Color colorFor(Brightness brightness) =>
       brightness == Brightness.dark ? dark : light;

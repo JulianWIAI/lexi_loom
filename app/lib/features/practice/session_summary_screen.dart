@@ -10,6 +10,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../ui/theme/app_colors.dart';
 import 'practice_session_state.dart';
 
 /// Summary view shown when [PracticeSessionState.isComplete] is true.
@@ -38,10 +39,11 @@ class SessionSummaryScreen extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            // Trophy in accent orange to feel celebratory rather than neutral.
             Icon(
               Icons.emoji_events_outlined,
               size: 72,
-              color: theme.colorScheme.primary,
+              color: theme.colorScheme.secondary,
             ),
             const SizedBox(height: 16),
             Text(
@@ -60,7 +62,9 @@ class SessionSummaryScreen extends StatelessWidget {
             const SizedBox(height: 32),
             _StatRow(
               icon: Icons.check_circle_outline,
-              color: theme.colorScheme.primary,
+              // practiceCorrect is the semantic green for correct answers,
+              // distinct from the brand primary to signal "you got it right".
+              color: practiceCorrect,
               label: 'Correct',
               count: state.correctCount,
             ),
@@ -73,7 +77,7 @@ class SessionSummaryScreen extends StatelessWidget {
               ),
             _StatRow(
               icon: Icons.cancel_outlined,
-              color: theme.colorScheme.error,
+              color: practiceWrong,
               label: 'Wrong',
               count: state.wrongCount,
             ),
