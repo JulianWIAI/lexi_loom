@@ -531,6 +531,15 @@
   "cancel": "Cancel",
   "@cancel": {"description": "Generic cancel button label."},
 
+  "practiceStartTitle": "Start Practice",
+  "@practiceStartTitle": {"description": "Title row of the practice start bottom sheet."},
+
+  "practiceStartButton": "Start",
+  "@practiceStartButton": {"description": "Button that launches a practice session from the start sheet."},
+
+  "practiceStartChoiceDisabledHint": "Multiple choice needs at least 4 saved words.",
+  "@practiceStartChoiceDisabledHint": {"description": "Tooltip/hint shown when the Multiple choice option is disabled in the start sheet because fewer than 4 vocab entries exist."},
+
   "practiceTitle": "Practice",
   "@practiceTitle": {"description": "AppBar title for the practice screen."},
 

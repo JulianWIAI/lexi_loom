@@ -424,6 +424,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cancel => 'Cancel';
 
   @override
+  String get practiceStartTitle => 'Start Practice';
+
+  @override
+  String get practiceStartButton => 'Start';
+
+  @override
+  String get practiceStartChoiceDisabledHint =>
+      'Multiple choice needs at least 4 saved words.';
+
+  @override
   String get practiceTitle => 'Practice';
 
   @override

@@ -26,6 +26,7 @@ import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/srs_service.dart';
 import '../practice/practice_session_args.dart';
+import '../practice/practice_start_sheet.dart';
 import 'vocab_entry_row.dart';
 
 /// Full-page vocabulary list with language chips, category filter, and search.
@@ -166,13 +167,7 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
       floatingActionButton: stats.total > 0
           ? FloatingActionButton.extended(
               heroTag: 'practice-fab',
-              onPressed: () => context.pushNamed(
-                kRoutePractice,
-                extra: PracticeSessionArgs(
-                  language: _filterLang,
-                  category: _filterCategory,
-                ),
-              ),
+              onPressed: () => _openStartSheet(context, stats.total),
               icon: const Icon(Icons.play_arrow),
               label: Text(l10n.vocabPracticeButton(dueCount)),
             )
@@ -420,6 +415,25 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
       }
     }
     if (ctx.mounted) setState(() => _filterMastered = false);
+  }
+
+  /// Shows the [PracticeStartSheet] and, if the user taps Start, pushes the
+  /// practice route with the current language and category filters.
+  Future<void> _openStartSheet(BuildContext ctx, int vocabTotal) async {
+    final bool? start = await showModalBottomSheet<bool>(
+      context: ctx,
+      isScrollControlled: true,
+      builder: (_) => PracticeStartSheet(vocabTotal: vocabTotal),
+    );
+    if (start == true && ctx.mounted) {
+      ctx.pushNamed(
+        kRoutePractice,
+        extra: PracticeSessionArgs(
+          language: _filterLang,
+          category: _filterCategory,
+        ),
+      );
+    }
   }
 }
 
