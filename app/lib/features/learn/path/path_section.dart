@@ -28,8 +28,8 @@ import 'path_word.dart';
 /// The Learning Path section shown on the Learn tab.
 ///
 /// Pass [language] as the BCP-47 code of the currently selected dictionary
-/// language.  Item 5 will replace the hardcoded value with the real
-/// [dictLanguageProvider].
+/// language (resolved from [dictLanguageProvider] in [LearnScreen]).
+/// The caller is responsible for hiding this widget when the language is 'en'.
 class PathSection extends ConsumerWidget {
   /// Creates the path section.
   const PathSection({super.key, required this.language});

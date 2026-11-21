@@ -16,6 +16,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/router.dart';
 import '../../data/pack_manager_provider.dart';
+import '../../data/settings_providers.dart';
 import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../practice/practice_start_sheet.dart';
@@ -51,13 +52,19 @@ class LearnScreen extends ConsumerWidget {
     final packState = ref.watch(packManagerProvider);
     final bool jaInstalled = packState.asData?.value.packFor('ja') != null;
 
+    // The learning path is only available for non-English dictionary languages.
+    // English ('en') has no path because it is the UI language and the app
+    // ships no English pack with a learning path at this stage.
+    final String? dictLang = ref.watch(dictLanguageProvider).asData?.value;
+    final bool showPath = dictLang != null && dictLang != 'en';
+
     return Scaffold(
       appBar: AppBar(title: Text(l10n.navLearn)),
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
           // ── Learning Path ─────────────────────────────────────────────────
-          const PathSection(language: 'de'), // TODO: replace with dictLanguageProvider in Item 5
+          if (showPath) PathSection(language: dictLang),
 
           const Divider(indent: 16, endIndent: 16),
 
