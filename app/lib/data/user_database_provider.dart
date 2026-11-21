@@ -8,8 +8,10 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'pack_manager_provider.dart';
 import 'repositories/drift_vocab_repository.dart';
 import 'repositories/history_repository.dart';
+import 'repositories/vocab_re_resolver.dart';
 import 'repositories/vocab_repository.dart';
 import 'user_database.dart';
 
@@ -30,3 +32,16 @@ final vocabRepositoryProvider = Provider<VocabRepository>(
 final historyRepositoryProvider = Provider<HistoryRepository>(
   (ref) => HistoryRepository(ref.watch(userDatabaseProvider)),
 );
+
+/// FutureProvider that runs [VocabReResolver.reResolve] once after packs load.
+///
+/// Resolves English headwords for pre-schema-v3 vocab entries.  The operation
+/// is idempotent — entries that already have senseDefinition set are skipped,
+/// so subsequent launches are a cheap no-op.  The provider depends on
+/// [packManagerProvider] so it only runs after packs are ready.
+final vocabReResolveProvider = FutureProvider<int>((ref) async {
+  // Wait for packs to be ready before attempting any pack queries.
+  final packManager = await ref.watch(packManagerProvider.future);
+  final db = ref.watch(userDatabaseProvider);
+  return VocabReResolver(db: db, packManager: packManager).reResolve();
+});

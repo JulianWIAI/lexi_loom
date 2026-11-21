@@ -19,6 +19,7 @@ import '../../core/router.dart';
 import '../../data/pack_manager.dart';
 import '../../data/pack_manager_provider.dart';
 import '../../data/settings_providers.dart';
+import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/notification_service_provider.dart';
 
@@ -59,6 +60,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
           if (mounted) context.goNamed(kRouteBrowse);
         });
       }
+
+      // Back-fill English headwords for pre-v3 vocab entries.  The provider
+      // is idempotent; subsequent calls are no-ops once all rows are resolved.
+      ref.read(vocabReResolveProvider);
 
       // Reschedule the daily reminder once per session so changes to the
       // device's local timezone (e.g. travel) are picked up on restart.
