@@ -336,7 +336,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get translateMicInput => 'Dictate input';
 
   @override
-  String get navVocab => 'Vocabulary';
+  String get navVocab => 'Vocab';
 
   @override
   String get vocabTitle => 'Vocabulary';

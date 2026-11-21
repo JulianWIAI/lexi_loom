@@ -441,8 +441,8 @@
   "translateMicInput": "Dictate input",
   "@translateMicInput": {"description": "Tooltip for the mic button in the Translate screen input field."},
 
-  "navVocab": "Vocabulary",
-  "@navVocab": {"description": "Bottom-nav / rail label for the Vocabulary tab."},
+  "navVocab": "Vocab",
+  "@navVocab": {"description": "Bottom-nav / rail label for the Vocabulary tab (kept short so it fits on narrow phones)."},
 
   "vocabTitle": "Vocabulary",
   "@vocabTitle": {"description": "AppBar title for the Vocabulary screen."},

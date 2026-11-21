@@ -114,23 +114,36 @@ class AppShell extends ConsumerWidget {
 
     if (width < _kRailBreakpoint) {
       // Narrow layout: bottom navigation bar; tray bar sits above it.
+      //
+      // The NavigationBarTheme override reduces label text to labelSmall
+      // (11 sp) so that all six tab labels stay on one line at default and
+      // 1.3× font scales on narrow phones (~360 dp).
       return Scaffold(
         body: child,
         bottomNavigationBar: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (hasTray) const CompareTrayBar(),
-            NavigationBar(
-              selectedIndex: selectedIndex,
-              onDestinationSelected: (int i) => _navigate(context, i),
-              destinations: [
-                for (final _Destination d in destinations)
-                  NavigationDestination(
-                    icon: d.icon,
-                    selectedIcon: d.selectedIcon,
-                    label: d.label,
+            Theme(
+              data: Theme.of(context).copyWith(
+                navigationBarTheme: NavigationBarThemeData(
+                  labelTextStyle: WidgetStateProperty.all(
+                    Theme.of(context).textTheme.labelSmall,
                   ),
-              ],
+                ),
+              ),
+              child: NavigationBar(
+                selectedIndex: selectedIndex,
+                onDestinationSelected: (int i) => _navigate(context, i),
+                destinations: [
+                  for (final _Destination d in destinations)
+                    NavigationDestination(
+                      icon: d.icon,
+                      selectedIcon: d.selectedIcon,
+                      label: d.label,
+                    ),
+                ],
+              ),
             ),
           ],
         ),
