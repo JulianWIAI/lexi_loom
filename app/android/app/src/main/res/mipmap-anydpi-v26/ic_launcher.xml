@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Adaptive icon (API 26+) for Lexi Loom.
+  Foreground: white translate icon (drawable/ic_launcher_foreground.xml).
+  Background: teal (#007A7A) from values/ic_launcher_background.xml.
+  Replace both layers with production assets before publishing.
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>
