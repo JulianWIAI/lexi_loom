@@ -715,5 +715,48 @@
   "@settingsClockOffset": {
     "description": "Debug label showing the current SRS clock offset in days.",
     "placeholders": {"days": {"type": "int"}}
+  },
+
+  "learnPath": "Learning Path",
+  "@learnPath": {
+    "description": "Section heading on the Learn screen for the structured learning path."
+  },
+
+  "learnPathContinue": "Continue",
+  "@learnPathContinue": {
+    "description": "Button label to continue to the next incomplete lesson in the learning path."
+  },
+
+  "learnPathAllDone": "All done!",
+  "@learnPathAllDone": {
+    "description": "Button label shown on the Learn screen when all path lessons are complete."
+  },
+
+  "learnPathLevel": "Level {level}",
+  "@learnPathLevel": {
+    "description": "Title for a path level section (e.g. Level 1).",
+    "placeholders": {
+      "level": {
+        "type": "int",
+        "description": "1-based level number."
+      }
+    }
+  },
+
+  "learnPathLessonProgress": "{done}/{total} lessons",
+  "@learnPathLessonProgress": {
+    "description": "Subtitle showing how many lessons are complete in a level.",
+    "placeholders": {
+      "done": { "type": "int", "description": "Number of completed lessons." },
+      "total": { "type": "int", "description": "Total lessons in this level." }
+    }
+  },
+
+  "learnPathLesson": "Lesson {n}",
+  "@learnPathLesson": {
+    "description": "Label for a single lesson tile.",
+    "placeholders": {
+      "n": { "type": "int", "description": "1-based lesson number within the unit." }
+    }
   }
 }

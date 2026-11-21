@@ -19,6 +19,7 @@ import '../../data/pack_manager_provider.dart';
 import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../practice/practice_start_sheet.dart';
+import 'path/path_section.dart';
 
 /// Total number of saved vocab entries (all languages, no filter).
 ///
@@ -55,6 +56,11 @@ class LearnScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
+          // ── Learning Path ─────────────────────────────────────────────────
+          const PathSection(language: 'de'), // TODO: replace with dictLanguageProvider in Item 5
+
+          const Divider(indent: 16, endIndent: 16),
+
           // ── My Vocabulary ─────────────────────────────────────────────────
           _SectionHeader(label: l10n.learnMyVocab, theme: theme),
           _LearnTile(

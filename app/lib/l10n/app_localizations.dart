@@ -1141,6 +1141,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clock offset: {days} day(s)'**
   String settingsClockOffset(int days);
+
+  /// Section heading on the Learn screen for the structured learning path.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning Path'**
+  String get learnPath;
+
+  /// Button label to continue to the next incomplete lesson in the learning path.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get learnPathContinue;
+
+  /// Button label shown on the Learn screen when all path lessons are complete.
+  ///
+  /// In en, this message translates to:
+  /// **'All done!'**
+  String get learnPathAllDone;
+
+  /// Title for a path level section (e.g. Level 1).
+  ///
+  /// In en, this message translates to:
+  /// **'Level {level}'**
+  String learnPathLevel(int level);
+
+  /// Subtitle showing how many lessons are complete in a level.
+  ///
+  /// In en, this message translates to:
+  /// **'{done}/{total} lessons'**
+  String learnPathLessonProgress(int done, int total);
+
+  /// Label for a single lesson tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Lesson {n}'**
+  String learnPathLesson(int n);
 }
 
 class _AppLocalizationsDelegate

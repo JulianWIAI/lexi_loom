@@ -589,4 +589,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String settingsClockOffset(int days) {
     return 'Clock offset: $days day(s)';
   }
+
+  @override
+  String get learnPath => 'Learning Path';
+
+  @override
+  String get learnPathContinue => 'Continue';
+
+  @override
+  String get learnPathAllDone => 'All done!';
+
+  @override
+  String learnPathLevel(int level) {
+    return 'Level $level';
+  }
+
+  @override
+  String learnPathLessonProgress(int done, int total) {
+    return '$done/$total lessons';
+  }
+
+  @override
+  String learnPathLesson(int n) {
+    return 'Lesson $n';
+  }
 }
