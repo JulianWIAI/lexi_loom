@@ -760,6 +760,11 @@
     }
   },
 
+  "learnPathNoData": "The language pack for this language doesn't have enough vocabulary data to build a learning path yet.",
+  "@learnPathNoData": {
+    "description": "Shown on the Learn tab when a pack is installed but has too few core words to build a path."
+  },
+
   "lessonNextWord": "Next",
   "@lessonNextWord": {
     "description": "Button label to advance to the next word in the learn step."

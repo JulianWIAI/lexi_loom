@@ -615,6 +615,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get learnPathNoData =>
+      'The language pack for this language doesn\'t have enough vocabulary data to build a learning path yet.';
+
+  @override
   String get lessonNextWord => 'Next';
 
   @override

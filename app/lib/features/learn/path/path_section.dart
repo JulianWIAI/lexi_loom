@@ -44,6 +44,8 @@ class PathSection extends ConsumerWidget {
 
     final pathAsync = ref.watch(learningPathProvider(language));
     final completedAsync = ref.watch(completedLessonsProvider(language));
+    final bool packInstalled =
+        ref.watch(pathRepositoryProvider(language)) != null;
 
     // Show a spinner while either provider is loading.
     if (pathAsync.isLoading) {
@@ -71,8 +73,34 @@ class PathSection extends ConsumerWidget {
 
     final LearningPath? path = pathAsync.asData?.value;
 
-    // No pack installed or too few words — hide the section entirely.
-    if (path == null) return const SizedBox.shrink();
+    // No pack installed → hide the section silently.
+    if (!packInstalled) return const SizedBox.shrink();
+
+    // Pack is installed but has too few core words to generate any lessons.
+    if (path == null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.info_outline,
+              color: theme.colorScheme.onSurfaceVariant,
+              size: 20,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                l10n.learnPathNoData,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     final Set<LessonKey> completed =
         completedAsync.asData?.value ?? const {};

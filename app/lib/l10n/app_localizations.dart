@@ -1178,6 +1178,12 @@ abstract class AppLocalizations {
   /// **'Lesson {n}'**
   String learnPathLesson(int n);
 
+  /// Shown on the Learn tab when a pack is installed but has too few core words to build a path.
+  ///
+  /// In en, this message translates to:
+  /// **'The language pack for this language doesn\'t have enough vocabulary data to build a learning path yet.'**
+  String get learnPathNoData;
+
   /// Button label to advance to the next word in the learn step.
   ///
   /// In en, this message translates to:
