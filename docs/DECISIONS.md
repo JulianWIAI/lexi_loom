@@ -75,3 +75,14 @@ here with its date, rationale, and alternatives considered.
 **How the app should show Italian gender:** Display gender badge (m/f/n) only, omit the article slot. The word detail card shows e.g. "m" rather than "il m". This matches the approach used for English, which also has no stored article.
 
 **Follow-up:** If Wiktextract ever exposes a canonical article per headword (some entries include it in the head template expansion), revisit and populate the column in a rebuild.
+
+
+## 2026-11-21 — Practice reminder uses inexact alarm (no SCHEDULE_EXACT_ALARM)
+
+**Decision:** `FlutterLocalNotificationsService.scheduleDailyReminder` uses `AndroidScheduleMode.inexactAllowWhileIdle` instead of `exactAllowWhileIdle`. `SCHEDULE_EXACT_ALARM` is not declared in `AndroidManifest.xml`.
+
+**Rationale:** `SCHEDULE_EXACT_ALARM` is a restricted permission on Android 12+ (API 31+). Google Play requires a declared use-case justification and may revoke it on install for apps without a valid reason (alarms, calendar). A daily vocabulary reminder tolerates a few minutes of Doze-mode delay; exact timing is not required. `inexactAllowWhileIdle` wakes the device during Doze maintenance windows and is sufficient.
+
+**Alternatives considered:** Exact alarm — rejected due to Play Store friction and unnecessary permission scope. `USE_EXACT_ALARM` (softer alternative) — deferred unless reports show inexact reminders failing.
+
+**Follow-up:** If reminders consistently fail on a specific device, re-evaluate `USE_EXACT_ALARM` or switch to `WorkManager` for the daily trigger.

@@ -97,16 +97,20 @@ class FlutterLocalNotificationsService implements NotificationService {
       android: androidDetails,
     );
 
-    // DateTimeComponents.time makes the trigger repeat at the same time each day.
-    // uiLocalNotificationDateInterpretation is required by the API (iOS legacy
-    // parameter); absoluteTime is the correct value for a fixed wall-clock time.
+    // DateTimeComponents.time makes the trigger repeat at the same wall-clock
+    // time each day regardless of DST transitions.
+    // inexactAllowWhileIdle avoids the SCHEDULE_EXACT_ALARM permission (required
+    // since Android 12) while still waking the device; the system may delay
+    // delivery by a few minutes during Doze — acceptable for a daily reminder.
+    // uiLocalNotificationDateInterpretation is a required iOS legacy parameter;
+    // absoluteTime is correct for a fixed time-of-day trigger.
     await _plugin.zonedSchedule(
       _kReminderId,
       'Time to practice!',
       'Open Lexi Loom to review your vocabulary.',
       scheduledDate,
       details,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       uiLocalNotificationDateInterpretation:
           UILocalNotificationDateInterpretation.absoluteTime,
       matchDateTimeComponents: DateTimeComponents.time,
