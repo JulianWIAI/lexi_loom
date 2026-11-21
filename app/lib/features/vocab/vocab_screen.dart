@@ -166,7 +166,7 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
       floatingActionButton: stats.total > 0
           ? FloatingActionButton.extended(
               heroTag: 'practice-fab',
-              onPressed: () => context.goNamed(
+              onPressed: () => context.pushNamed(
                 kRoutePractice,
                 extra: PracticeSessionArgs(
                   language: _filterLang,
