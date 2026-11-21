@@ -88,7 +88,9 @@ abstract class VocabRepository {
   /// - [language]: BCP-47 code, e.g. 'de'.
   /// - [headwordText]: display form, e.g. 'Hand'.
   /// - [lemmaId]: optional soft reference to the pack lemma row; may go stale.
-  /// - [englishGloss]: English sense label used as a stable key.
+  /// - [englishGloss]: English headword(s), e.g. 'hand / arm'; used as stable key.
+  /// - [senseDefinition]: long-form sense definition for display, e.g. 'body
+  ///   part at the end of the arm'.  Null when no definition is available.
   /// - [senseLabel]: human-readable sense label for future display use.
   /// - [categoryName]: category display name, e.g. 'Finance'.
   /// - [note]: free-text note; reserved for a future note feature.
@@ -97,6 +99,7 @@ abstract class VocabRepository {
     required String headwordText,
     int? lemmaId,
     required String englishGloss,
+    String? senseDefinition,
     String? senseLabel,
     String? categoryName,
     String? note,

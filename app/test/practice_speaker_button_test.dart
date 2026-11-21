@@ -46,9 +46,6 @@ class _StubTts implements TtsService {
   Future<void> setSpeechRate(double rate) async {}
 
   @override
-  Future<List<String>> listVoices(String langCode) async => [];
-
-  @override
   Future<void> openVoiceInstallSettings() async {}
 
   @override

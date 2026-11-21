@@ -5,10 +5,13 @@
 /// (or `lemmaText + lang` for History) as the durable key; `lemmaId` is stored as
 /// a fast-lookup cache but may become stale if a pack is rebuilt.
 ///
-/// Schema version: 2
+/// Schema version: 3
 ///   v1 → v2: Favorites table removed, VocabEntries added.  Existing favorite
 ///   rows are migrated: headword and language are preserved; englishGloss is set
 ///   to '' since favorites carried no sense information.
+///   v2 → v3: sense_definition column added.  englishGloss now stores the
+///   English headword(s) (e.g. 'hand / arm') instead of the sense definition;
+///   the definition moves to sense_definition.
 ///
 /// The generated companion file `user_database.g.dart` is produced by running:
 ///   flutter pub run build_runner build --delete-conflicting-outputs
@@ -58,6 +61,14 @@ class VocabEntries extends Table {
 
   /// Human-readable sense label; reserved for future UI use.
   TextColumn get senseLabel => text().nullable()();
+
+  /// Long-form sense definition, e.g. "body part at the end of the arm".
+  ///
+  /// Stores the definition text separately from [englishGloss] so the headword
+  /// can serve as a stable unique key while the definition is still displayable.
+  /// Null for entries created before schema v3 that have not yet been
+  /// re-resolved by [VocabReResolver].
+  TextColumn get senseDefinition => text().nullable()();
 
   /// Category display name, e.g. 'Finance'.  Null = uncategorised.
   TextColumn get categoryName => text().nullable()();
@@ -128,7 +139,7 @@ class UserDatabase extends _$UserDatabase {
   UserDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -187,6 +198,15 @@ class UserDatabase extends _$UserDatabase {
 
         // Drop the old favorites table now that data has been copied.
         await customStatement('DROP TABLE IF EXISTS favorites');
+      }
+      if (from < 3) {
+        // v2 → v3: add nullable sense_definition column.
+        // englishGloss now holds headwords ('hand / arm'); the definition text
+        // moves here.  NULL means the row predates v3 and needs re-resolution
+        // by VocabReResolver on first launch after the upgrade.
+        await customStatement(
+          'ALTER TABLE vocab_entries ADD COLUMN sense_definition TEXT',
+        );
       }
     },
   );

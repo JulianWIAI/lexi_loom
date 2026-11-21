@@ -56,6 +56,7 @@ class _StubRepo implements VocabRepository {
     required String headwordText,
     int? lemmaId,
     required String englishGloss,
+    String? senseDefinition,
     String? senseLabel,
     String? categoryName,
     String? note,
