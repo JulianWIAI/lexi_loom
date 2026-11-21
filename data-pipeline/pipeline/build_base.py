@@ -21,7 +21,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from pipeline.category_mapper import get_all_categories, map_topics
+from pipeline.category_mapper import get_all_categories, map_topics, map_wikt_categories
 from pipeline.db_schema import SCHEMA_VERSION, create_base_db
 from pipeline.entry_filter import EntryFilter
 from pipeline.entry_utils import stable_entry_key
@@ -310,9 +310,26 @@ def run_build_base(raw_dir: Path, out_dir: Path) -> None:
                 concept_id = cur.lastrowid
                 concept_count += 1
 
-                # Assign categories from the sense topics.
-                topics: list[str] = sense.get('topics', [])
-                for cat_key in map_topics(topics):
+                # Assign categories from the sense.
+                # Primary source: senses[].categories[].name (structured objects
+                # like {"name": "en:Food and drink", "kind": "topical", ...}).
+                # Fallback: senses[].topics (plain string list, noisier).
+                # Using senses[].categories is more reliable because the names are
+                # curated Wiktionary category page titles; topics are user tags and
+                # can appear on many entries for non-category reasons (e.g. "work"
+                # appearing in a usage label).
+                wikt_cat_names: list[str] = [
+                    c.get('name', '')
+                    for c in sense.get('categories', [])
+                    if isinstance(c, dict)
+                ]
+                cat_keys: list[str] = map_wikt_categories(wikt_cat_names)
+                if not cat_keys:
+                    # Fall back to topics when structured categories give nothing.
+                    topics: list[str] = sense.get('topics', [])
+                    cat_keys = map_topics(topics)
+
+                for cat_key in cat_keys:
                     cat_id = cat_key_to_id.get(cat_key)
                     if cat_id is not None:
                         cc_buffer.append((concept_id, cat_id))

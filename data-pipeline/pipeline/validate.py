@@ -326,8 +326,15 @@ def _write_core_top300(
            LIMIT 300"""
     ).fetchall()
 
+    # Read build_id from the pack's meta table for traceability.
+    meta_row = pack_conn.execute(
+        "SELECT value FROM meta WHERE key = 'build_id'"
+    ).fetchone()
+    build_id = meta_row[0] if meta_row else "unknown"
+
     path = out_dir / f'core_top300_{lang}.txt'
     with path.open('w', encoding='utf-8') as fh:
+        fh.write(f"build_id: {build_id}\n")
         fh.write(f"Core top 300 headwords: pack_{lang}.db\n")
         fh.write("=" * 70 + "\n\n")
         for hw, rank, pos_str, concept_cnt in rows:
@@ -398,8 +405,15 @@ def _write_review_file(
     sample = rng.sample(headwords, min(_REVIEW_SAMPLE_SIZE, len(headwords)))
     sample.sort()
 
+    # Read build_id from the pack's meta table for traceability.
+    meta_row = pack_conn.execute(
+        "SELECT value FROM meta WHERE key = 'build_id'"
+    ).fetchone()
+    build_id = meta_row[0] if meta_row else "unknown"
+
     review_path = out_dir / f'review_{lang}.txt'
     with review_path.open('w', encoding='utf-8') as fh:
+        fh.write(f"build_id: {build_id}\n")
         fh.write(f"Review sample for pack_{lang}.db — {len(sample)} core headwords\n")
         fh.write("=" * 70 + "\n\n")
 
@@ -454,6 +468,169 @@ def _write_review_file(
                 fh.write("\n")
 
     print(f"  Review file written: {review_path}")
+
+
+def _write_category_quality_report(
+    base_conn: sqlite3.Connection,
+    pack_conns: dict[str, sqlite3.Connection],
+    out_dir: Path,
+) -> None:
+    """Write out/category_quality.txt: category sizes, size-limit warnings,
+    and coverage of the gold standard entries from curation/category_gold.csv.
+
+    Size limit check: each category with >CATEGORY_SIZE_LIMIT fraction of all
+    concepts is flagged.  Work and nature tend to be large; check and curate if
+    they exceed the threshold.
+
+    Gold coverage: for each gold entry (category, english_headword), look up
+    whether the EN pack contains a core lemma for that headword and whether the
+    corresponding concept(s) are assigned to the expected category.
+
+    Args:
+        base_conn:  Open read-only connection to base.db.
+        pack_conns: {lang: connection} for all loaded packs.
+        out_dir:    Directory for the output file and the curation folder.
+    """
+    from pipeline.category_mapper import CATEGORY_SIZE_LIMIT
+
+    # --- Category sizes (concept counts per category) -------------------------
+
+    total_concepts = base_conn.execute("SELECT COUNT(*) FROM concept").fetchone()[0]
+    cat_rows = base_conn.execute(
+        """SELECT c.key, c.sort_order,
+                  COUNT(cc.concept_id) AS cnt
+           FROM category c
+           LEFT JOIN concept_category cc ON cc.category_id = c.id
+           GROUP BY c.id
+           ORDER BY c.sort_order"""
+    ).fetchall()
+
+    output_lines: list[str] = []
+    output_lines.append("Category quality report")
+    output_lines.append("=" * 70)
+    output_lines.append(
+        f"Total concepts in base.db: {total_concepts:,}  "
+        f"(size limit flag: > {CATEGORY_SIZE_LIMIT * 100:.0f}% = "
+        f"{int(CATEGORY_SIZE_LIMIT * total_concepts):,} concepts)"
+    )
+    output_lines.append("")
+    output_lines.append(f"{'Category':<18} {'Concepts':>10} {'%Total':>8}  Status")
+    output_lines.append("-" * 55)
+
+    size_flags: list[str] = []
+    for key, sort_order, cnt in cat_rows:
+        pct = cnt * 100.0 / max(total_concepts, 1)
+        flag = "LARGE" if pct > CATEGORY_SIZE_LIMIT * 100 else "ok"
+        output_lines.append(f"  {key:<16} {cnt:>10,} {pct:>7.1f}%  {flag}")
+        if flag == "LARGE":
+            size_flags.append(f"  WARNING: {key} has {pct:.1f}% of concepts — review mapping rules")
+
+    if size_flags:
+        output_lines.append("")
+        output_lines.extend(size_flags)
+
+    # --- First 40 core members of key categories (EN + DE) -------------------
+
+    for lang in ('en', 'de'):
+        if lang not in pack_conns:
+            continue
+        conn = pack_conns[lang]
+        output_lines.append("")
+        output_lines.append(f"First 40 core members per category ({lang.upper()}):")
+        output_lines.append("-" * 55)
+        for cat_key, _, cnt in cat_rows:
+            if cnt == 0:
+                continue
+            # Find core lemmas in this language that have at least one concept
+            # linked to this category.
+            members = conn.execute(
+                """SELECT DISTINCT lower(l.text), MIN(l.freq_rank)
+                   FROM lemma l
+                   JOIN lemma_concept lc ON lc.lemma_id = l.id
+                   JOIN concept_category cc ON cc.concept_id = lc.concept_id
+                   JOIN category cat ON cat.id = cc.category_id
+                   WHERE cat.key = ? AND l.is_core = 1
+                   GROUP BY lower(l.text)
+                   ORDER BY MIN(l.freq_rank) ASC
+                   LIMIT 40""",
+                (cat_key,),
+            ).fetchall()
+            if not members:
+                continue
+            words_str = ", ".join(w for w, _ in members)
+            output_lines.append(f"  {cat_key} ({len(members)} shown): {words_str}")
+
+    # --- Gold standard coverage (curation/category_gold.csv) -----------------
+
+    gold_path = out_dir.parent / 'curation' / 'category_gold.csv'
+    if gold_path.exists() and 'en' in pack_conns:
+        en_conn = pack_conns['en']
+        gold_entries: list[tuple[str, str]] = []
+        for line in gold_path.read_text(encoding='utf-8').splitlines():
+            line = line.strip()
+            if not line or line.startswith('#'):
+                continue
+            parts = [p.strip() for p in line.split(',')]
+            if len(parts) >= 2:
+                gold_entries.append((parts[0], parts[1]))
+
+        output_lines.append("")
+        output_lines.append("Gold standard coverage (EN pack, core lemmas):")
+        output_lines.append("-" * 55)
+
+        # Group by category for a tidy report.
+        from itertools import groupby
+        gold_by_cat = {}
+        for cat_key, hw in gold_entries:
+            gold_by_cat.setdefault(cat_key, []).append(hw)
+
+        total_gold = 0
+        total_hit = 0
+        for cat_key, hws in sorted(gold_by_cat.items()):
+            hits = []
+            misses = []
+            for hw in hws:
+                # Does EN pack have a core lemma for this word linked to the category?
+                row = en_conn.execute(
+                    """SELECT COUNT(*) FROM lemma l
+                       JOIN lemma_concept lc ON lc.lemma_id = l.id
+                       JOIN concept_category cc ON cc.concept_id = lc.concept_id
+                       JOIN category cat ON cat.id = cc.category_id
+                       WHERE lower(l.text) = ? AND l.is_core = 1 AND cat.key = ?""",
+                    (hw.lower(), cat_key),
+                ).fetchone()[0]
+                if row:
+                    hits.append(hw)
+                else:
+                    misses.append(hw)
+            pct = len(hits) * 100.0 / max(len(hws), 1)
+            total_gold += len(hws)
+            total_hit  += len(hits)
+            output_lines.append(
+                f"  {cat_key:<16} {len(hits):>2}/{len(hws):<2}  ({pct:.0f}%)  "
+                f"miss: {', '.join(misses) if misses else '—'}"
+            )
+
+        overall_pct = total_hit * 100.0 / max(total_gold, 1)
+        output_lines.append("")
+        output_lines.append(
+            f"  Overall gold precision: {total_hit}/{total_gold} ({overall_pct:.1f}%)"
+        )
+    else:
+        output_lines.append("")
+        output_lines.append("[SKIP] category_gold.csv not found or EN pack not loaded")
+
+    # --- Write file and print summary to stdout ------------------------------
+
+    report_path = out_dir / 'category_quality.txt'
+    report_path.write_text('\n'.join(output_lines) + '\n', encoding='utf-8')
+    print(f"  Category quality report written: {report_path}")
+
+    # Print summary to stdout (sizes only, details are in the file).
+    for key, _, cnt in cat_rows:
+        pct = cnt * 100.0 / max(total_concepts, 1)
+        flag = " <-- LARGE" if pct > CATEGORY_SIZE_LIMIT * 100 else ""
+        print(f"  {key:<18} {cnt:>8,}  ({pct:.1f}%){flag}")
 
 
 def run_validate(out_dir: Path) -> None:
@@ -679,6 +856,14 @@ def run_validate(out_dir: Path) -> None:
     print("=" * 60)
     for lang, conn in pack_conns.items():
         _report_first_sense_heuristic(lang, conn)
+    print()
+
+    # --- Category quality report (size limit + gold coverage) ----------------
+
+    print("=" * 60)
+    print("Category quality report")
+    print("=" * 60)
+    _write_category_quality_report(base_conn, pack_conns, out_dir)
     print()
 
     # --- Write review files and top-300 lists --------------------------------
