@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/empty_view.dart';
 import '../../core/error_view.dart';
+import '../../data/models/sense_group.dart';
 import '../../data/models/word_detail.dart';
 import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
@@ -102,13 +103,16 @@ class _WordDetailScaffoldState extends ConsumerState<_WordDetailScaffold> {
     );
 
     // English gloss for the add-to-vocab button: use the first sense group's
-    // label of the first POS section.  The per-sense button inside
-    // PosSectionWidget can override this for a specific sense.
-    final String firstGloss =
+    // englishGlossLabel (English headword(s) if available, else the concept
+    // description).  The per-sense button inside PosSectionWidget can override
+    // this for a specific sense.
+    final SenseGroup? firstGroup =
         widget.detail.posSections.isNotEmpty &&
             widget.detail.posSections.first.senseGroups.isNotEmpty
-        ? widget.detail.posSections.first.senseGroups.first.label
-        : '';
+        ? widget.detail.posSections.first.senseGroups.first
+        : null;
+    final String firstGloss = firstGroup?.englishGlossLabel ?? '';
+    final String? firstSenseDefinition = firstGroup?.label;
 
     return Scaffold(
       appBar: AppBar(
@@ -155,6 +159,7 @@ class _WordDetailScaffoldState extends ConsumerState<_WordDetailScaffold> {
               language: widget.detail.dictLang,
               headwordText: widget.detail.text,
               englishGloss: firstGloss,
+              senseDefinition: firstSenseDefinition,
               lemmaId: widget.detail.posSections.isNotEmpty
                   ? widget.detail.posSections.first.lemmaRow.id
                   : null,

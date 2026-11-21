@@ -33,6 +33,7 @@ class AddVocabButton extends ConsumerWidget {
     required this.language,
     required this.headwordText,
     required this.englishGloss,
+    this.senseDefinition,
     this.lemmaId,
     this.senseLabel,
     this.categoryName,
@@ -44,12 +45,19 @@ class AddVocabButton extends ConsumerWidget {
   /// Display form of the word to save (e.g. 'Hand').
   final String headwordText;
 
-  /// English sense label stored as the vocabulary entry's gloss.
+  /// English headword(s) stored as the vocabulary entry's stable key.
   ///
-  /// Uses the currently selected sense group's label, or the first sense's
-  /// label when no specific sense is selected.  Pass '' when no gloss is
-  /// available (e.g. from the browse-list quick-add path).
+  /// Up to 3 English headwords joined with ' / ' (e.g. 'hand / arm'), derived
+  /// from [SenseGroup.englishGlossLabel].  Falls back to the sense label text
+  /// when no English pack is installed.
   final String englishGloss;
+
+  /// Long-form sense definition (e.g. 'body part at the end of the arm').
+  ///
+  /// Stored separately from [englishGloss] so the headword serves as a stable
+  /// unique key while the definition is still displayable.  Null when not
+  /// available.
+  final String? senseDefinition;
 
   /// Optional lemma ID for fast lookup; may become stale after a pack rebuild.
   final int? lemmaId;
@@ -120,6 +128,7 @@ class AddVocabButton extends ConsumerWidget {
                 headwordText: headwordText,
                 lemmaId: lemmaId,
                 englishGloss: englishGloss,
+                senseDefinition: senseDefinition,
                 senseLabel: senseLabel,
                 categoryName: categoryName,
               ),
@@ -133,6 +142,7 @@ class AddVocabButton extends ConsumerWidget {
         headwordText: headwordText,
         lemmaId: lemmaId,
         englishGloss: englishGloss,
+        senseDefinition: senseDefinition,
         senseLabel: senseLabel,
         categoryName: categoryName,
       );

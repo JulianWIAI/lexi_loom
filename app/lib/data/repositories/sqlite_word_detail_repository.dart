@@ -73,6 +73,13 @@ class SqliteWordDetailRepository implements WordDetailRepository {
           if (lang != langCode)
             if (_packManager.packPathFor(lang) case final String path)
               lang: path,
+        // Always include the English pack when the dictionary language is not
+        // English, so SenseMerger can extract English headwords for the vocab
+        // englishGloss key.  English cards are only rendered when 'en' is a
+        // user-selected target language; this extra query is invisible to the UI.
+        if (langCode != 'en')
+          if (_packManager.packPathFor('en') case final String enPath)
+            'en': enPath,
       };
       result = await Isolate.run(
         () => _fetchWordDetailIsolated(
@@ -99,6 +106,9 @@ class SqliteWordDetailRepository implements WordDetailRepository {
         for (final String lang in targetLangCodes)
           if (lang != langCode)
             if (_packManager.packFor(lang) case final Database db) lang: db,
+        // Always include English pack for headword extraction (see production path).
+        if (langCode != 'en')
+          if (_packManager.packFor('en') case final Database db) 'en': db,
       };
       result = _queryWordDetail(
         text: text,
@@ -229,13 +239,13 @@ WordDetail _queryWordDetail({
 
   // ── Step 4: fetch translations per concept from each target pack ──────────
   // translsByConceptId[conceptId] → list of Translation (all target languages)
+  // We loop over targetDbs.keys rather than targetLangCodes so that the English
+  // pack (added unconditionally when dictLang != 'en') is always queried for
+  // headword extraction, even if 'en' is not a user-selected target language.
   final Map<int, List<Translation>> translsByConceptId = {};
 
-  for (final String targetLang in targetLangCodes) {
-    if (targetLang == langCode) continue;
-    final Database? targetDb = targetDbs[targetLang];
-    if (targetDb == null) continue;
-
+  for (final String targetLang in targetDbs.keys) {
+    final Database targetDb = targetDbs[targetLang]!;
     final ResultSet tRows = targetDb.select('''
       SELECT l.id AS lemma_id, l.text, l.article, l.gender, l.ipa,
              l.reading, l.freq_rank, lc.concept_id

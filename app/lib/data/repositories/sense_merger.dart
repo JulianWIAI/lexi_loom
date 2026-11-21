@@ -241,9 +241,20 @@ class SenseMerger {
       if (example != null) break;
     }
 
+    // Extract up to 3 English headword texts for the englishGloss vocab key.
+    // byLang['en'] is populated only when the English pack was included in the
+    // query (see SqliteWordDetailRepository Step 4).  Translations are already
+    // sorted (support-count desc, freq_rank asc) so the most useful word leads.
+    final List<String> englishHeadwords = byLang['en']
+            ?.take(3)
+            .map((t) => t.lemmaText)
+            .toList() ??
+        const [];
+
     return SenseGroup(
       conceptIds: {for (final c in members) c.id},
       label: label,
+      englishHeadwords: englishHeadwords,
       translationsByLang: byLang,
       example: example,
       isNoTranslation: isNoTranslation,

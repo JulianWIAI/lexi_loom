@@ -157,7 +157,8 @@ class _PosSectionWidgetState extends ConsumerState<PosSectionWidget> {
                 child: AddVocabButton(
                   language: widget.dictLang,
                   headwordText: section.lemmaRow.text,
-                  englishGloss: selected.label,
+                  englishGloss: selected.englishGlossLabel,
+                  senseDefinition: selected.label,
                   lemmaId: section.lemmaRow.id,
                 ),
               ),

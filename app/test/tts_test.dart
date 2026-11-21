@@ -252,6 +252,7 @@ void main() {
       final senseGroup = SenseGroup(
         conceptIds: const {1},
         label: 'financial institution',
+        englishHeadwords: const ['bank'],
         translationsByLang: const {
           'de': [
             Translation(langCode: 'de', lemmaText: 'Bank'),
@@ -284,6 +285,7 @@ void main() {
       final senseGroup = SenseGroup(
         conceptIds: const {2},
         label: 'river bank',
+        englishHeadwords: const ['bank'],
         translationsByLang: const {
           'de': [Translation(langCode: 'de', lemmaText: 'Ufer')],
         },
