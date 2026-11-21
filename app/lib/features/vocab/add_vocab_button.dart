@@ -20,6 +20,7 @@ import '../../data/repositories/vocab_repository.dart';
 import '../../data/user_database.dart';
 import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
+import 'add_to_list_sheet.dart';
 
 /// Bookmark-style icon button that adds [headwordText] in [language] to the
 /// vocabulary list with [englishGloss] as the sense label.
@@ -146,21 +147,40 @@ class AddVocabButton extends ConsumerWidget {
         senseLabel: senseLabel,
         categoryName: categoryName,
       );
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).clearSnackBars();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.vocabAdded),
-            duration: const Duration(seconds: 4),
-            behavior: SnackBarBehavior.floating,
-            action: SnackBarAction(
-              label: l10n.vocabUndo,
-              onPressed: () =>
-                  repo.removeByKey(language, headwordText, englishGloss),
-            ),
-          ),
+      if (!context.mounted) return;
+
+      // Find the entry we just inserted so we can pass its id to AddToListSheet.
+      final List<VocabEntry> added = await repo.findByWord(language, headwordText);
+      final VocabEntry? saved = added.where(
+        (e) => e.englishGloss == englishGloss,
+      ).firstOrNull;
+
+      if (!context.mounted) return;
+
+      // Show the add-to-list sheet as an optional second step.  The undo snackbar
+      // is shown AFTER the sheet is dismissed so both are reachable.
+      if (saved != null) {
+        await showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          builder: (_) => AddToListSheet(entryIds: [saved.id]),
         );
       }
+
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).clearSnackBars();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(l10n.vocabAdded),
+          duration: const Duration(seconds: 4),
+          behavior: SnackBarBehavior.floating,
+          action: SnackBarAction(
+            label: l10n.vocabUndo,
+            onPressed: () =>
+                repo.removeByKey(language, headwordText, englishGloss),
+          ),
+        ),
+      );
     }
   }
 }

@@ -1,10 +1,15 @@
 /// Learn tab screen for Lexi Loom.
 ///
-/// Presents three sections:
-///   1. **My Vocabulary** — taps into the saved-words screen ([kRouteVocab]).
-///   2. **Practice** — opens the practice-start sheet so the user can choose
+/// Presents four sections:
+///   1. **Learning Path** (conditional) — shown for non-English dictionary
+///      languages.
+///   2. **My Vocabulary** — taps into the saved-words screen ([kRouteVocab]).
+///   3. **My Lists** (conditional) — one card per custom vocab list with word
+///      count and due count.  Tapping opens [PracticeStartSheet] with the list
+///      pre-selected.
+///   4. **Practice** — opens the practice-start sheet so the user can choose
 ///      a mode and begin a session.
-///   3. **Japanese** (conditional) — a placeholder section shown only when the
+///   5. **Japanese** (conditional) — a placeholder section shown only when the
 ///      Japanese pack is installed; it will be fleshed out in Phase 2.
 ///
 /// Architecture position: features/learn layer — routed to by [kRouteLearn].
@@ -17,8 +22,10 @@ import 'package:go_router/go_router.dart';
 import '../../core/router.dart';
 import '../../data/pack_manager_provider.dart';
 import '../../data/settings_providers.dart';
+import '../../data/user_database.dart';
 import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
+import '../practice/practice_session_args.dart';
 import '../practice/practice_start_sheet.dart';
 import 'path/path_section.dart';
 
@@ -32,6 +39,23 @@ final _totalVocabProvider = StreamProvider.autoDispose<int>((ref) {
       .watchAll()
       .map((entries) => entries.length);
 });
+
+/// StreamProvider for all custom vocab lists — shown in the My Lists section.
+final _learnListsProvider = StreamProvider.autoDispose<List<VocabList>>((ref) {
+  return ref.watch(vocabListRepositoryProvider).watchLists();
+});
+
+/// Argument record for the per-list entry-count provider.
+typedef _ListCountKey = ({int listId});
+
+/// StreamProvider.family for the number of entries in a vocab list.
+final _listEntryCountProvider = StreamProvider.autoDispose
+    .family<int, _ListCountKey>((ref, key) {
+      return ref
+          .watch(vocabListRepositoryProvider)
+          .watchEntriesForList(key.listId)
+          .map((entries) => entries.length);
+    });
 
 /// Learn tab: vocabulary management and practice entry points.
 class LearnScreen extends ConsumerWidget {
@@ -58,6 +82,10 @@ class LearnScreen extends ConsumerWidget {
     final String? dictLang = ref.watch(dictLanguageProvider).asData?.value;
     final bool showPath = dictLang != null && dictLang != 'en';
 
+    // All custom vocab lists for the My Lists section.
+    final List<VocabList> lists =
+        ref.watch(_learnListsProvider).asData?.value ?? [];
+
     return Scaffold(
       appBar: AppBar(title: Text(l10n.navLearn)),
       body: ListView(
@@ -76,6 +104,21 @@ class LearnScreen extends ConsumerWidget {
             subtitle: 'Browse and manage your saved words',
             onTap: () => context.goNamed(kRouteVocab),
           ),
+
+          // ── My Lists ──────────────────────────────────────────────────────
+          if (lists.isNotEmpty) ...[
+            const Divider(indent: 16, endIndent: 16),
+            _SectionHeader(label: l10n.learnMyLists, theme: theme),
+            for (final VocabList list in lists)
+              _ListCard(
+                list: list,
+                onTap: () => _openPracticeSheetForList(
+                  context,
+                  vocabTotal,
+                  list,
+                ),
+              ),
+          ],
 
           const Divider(indent: 16, endIndent: 16),
 
@@ -107,16 +150,37 @@ class LearnScreen extends ConsumerWidget {
     );
   }
 
-  /// Opens the practice-start bottom sheet, then navigates to the practice
-  /// screen once the user confirms mode and direction.
+  /// Opens the practice-start bottom sheet (no list pre-selected).
   Future<void> _openPracticeSheet(BuildContext context, int vocabTotal) async {
-    final bool? start = await showModalBottomSheet<bool>(
+    final PracticeSessionArgs? args =
+        await showModalBottomSheet<PracticeSessionArgs>(
       context: context,
       isScrollControlled: true,
       builder: (_) => PracticeStartSheet(vocabTotal: vocabTotal),
     );
-    if (start == true && context.mounted) {
-      context.pushNamed(kRoutePractice);
+    if (args != null && context.mounted) {
+      context.pushNamed(kRoutePractice, extra: args);
+    }
+  }
+
+  /// Opens [PracticeStartSheet] with [list] pre-selected, then navigates.
+  Future<void> _openPracticeSheetForList(
+    BuildContext context,
+    int vocabTotal,
+    VocabList list,
+  ) async {
+    final PracticeSessionArgs? args =
+        await showModalBottomSheet<PracticeSessionArgs>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => PracticeStartSheet(
+        vocabTotal: vocabTotal,
+        preselectedListId: list.id,
+        preselectedListName: list.name,
+      ),
+    );
+    if (args != null && context.mounted) {
+      context.pushNamed(kRoutePractice, extra: args);
     }
   }
 }
@@ -141,6 +205,38 @@ class _SectionHeader extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Card for a custom vocab list in the My Lists section.
+///
+/// Shows the list name, word count, and due count.  Tapping opens the
+/// practice start sheet with this list pre-selected.
+class _ListCard extends ConsumerWidget {
+  const _ListCard({required this.list, required this.onTap});
+
+  final VocabList list;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final int wordCount = ref
+            .watch(_listEntryCountProvider((listId: list.id)))
+            .asData
+            ?.value ??
+        0;
+
+    return ListTile(
+      leading: Icon(
+        Icons.list_alt_outlined,
+        color: Theme.of(context).colorScheme.primary,
+      ),
+      title: Text(list.name),
+      subtitle: Text(l10n.learnListWords(wordCount)),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: onTap,
+    );
+  }
 }
 
 /// A single tappable row in the Learn screen.

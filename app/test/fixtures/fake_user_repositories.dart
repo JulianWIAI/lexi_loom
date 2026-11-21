@@ -13,6 +13,7 @@ library;
 import 'package:drift/native.dart';
 
 import 'package:lexi_loom/data/repositories/history_repository.dart';
+import 'package:lexi_loom/data/repositories/vocab_list_repository.dart';
 import 'package:lexi_loom/data/repositories/vocab_repository.dart';
 import 'package:lexi_loom/data/user_database.dart';
 import 'package:lexi_loom/data/user_database_provider.dart';
@@ -39,6 +40,78 @@ List<dynamic> fakeUserRepoOverrides() {
     vocabRepositoryProvider.overrideWithValue(_FakeVocabRepository()),
     historyRepositoryProvider.overrideWithValue(_FakeHistoryRepository(db)),
   ];
+}
+
+/// Returns a Riverpod override for [vocabListRepositoryProvider] backed by a
+/// no-op fake that returns empty streams and ignores writes.
+///
+/// Include this alongside [fakeUserRepoOverrides] in any test that pumps a
+/// widget that watches [vocabListRepositoryProvider].
+List<dynamic> fakeVocabListRepoOverrides() => [
+  vocabListRepositoryTestOverride(FakeVocabListRepository()),
+];
+
+/// Returns a single Riverpod override that injects [repo] as the
+/// [vocabListRepositoryProvider].
+///
+/// Use this when you need to pre-populate a [FakeVocabListRepository] before
+/// passing it to the test.
+dynamic vocabListRepositoryTestOverride(FakeVocabListRepository repo) =>
+    vocabListRepositoryProvider.overrideWithValue(repo);
+
+/// [VocabListRepository] that returns empty streams and ignores writes.
+///
+/// Exposed publicly so callers can pre-populate it if needed (see [addList]).
+class FakeVocabListRepository implements VocabListRepository {
+  final List<VocabList> _lists = [];
+
+  /// Inserts a list directly for testing purposes; bypasses [createList].
+  void addList(VocabList list) => _lists.add(list);
+
+  @override
+  Future<int> createList(String name, {String? color}) async {
+    final int id = _lists.isEmpty ? 1 : _lists.last.id + 1;
+    _lists.add(
+      VocabList(
+        id: id,
+        name: name,
+        color: color,
+        createdAt: DateTime.now(),
+      ),
+    );
+    return id;
+  }
+
+  @override
+  Future<void> renameList(int id, String name) async {}
+
+  @override
+  Future<void> recolorList(int id, String? color) async {}
+
+  @override
+  Future<void> deleteList(int id) async => _lists.removeWhere((l) => l.id == id);
+
+  @override
+  Future<void> addEntryToList(int listId, int entryId) async {}
+
+  @override
+  Future<void> removeEntryFromList(int listId, int entryId) async {}
+
+  @override
+  Stream<List<VocabList>> watchLists() => Stream.value(List.unmodifiable(_lists));
+
+  @override
+  Stream<List<int>> watchListIdsForEntry(int entryId) => Stream.value([]);
+
+  @override
+  Stream<List<VocabEntry>> watchEntriesForList(int listId) =>
+      Stream.value([]);
+
+  @override
+  Future<VocabListExport> exportList(int listId) async {
+    final VocabList list = _lists.firstWhere((l) => l.id == listId);
+    return VocabListExport(name: list.name, entries: []);
+  }
 }
 
 // ---------------------------------------------------------------------------

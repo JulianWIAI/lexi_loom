@@ -22,6 +22,8 @@ import 'package:lexi_loom/services/srs_service.dart';
 import 'package:lexi_loom/features/vocab/vocab_screen.dart';
 import 'package:lexi_loom/l10n/app_localizations.dart';
 
+import 'fixtures/fake_user_repositories.dart';
+
 // ---------------------------------------------------------------------------
 // Test doubles
 // ---------------------------------------------------------------------------
@@ -152,7 +154,11 @@ Future<void> _pumpVocabScreen(
 ) async {
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [vocabRepositoryProvider.overrideWithValue(repo)],
+      overrides: [
+        vocabRepositoryProvider.overrideWithValue(repo),
+        // Provide an empty list repo so the My Lists chip row stays hidden.
+        ...fakeVocabListRepoOverrides(),
+      ],
       child: const MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,

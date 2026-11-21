@@ -561,6 +561,75 @@
   "cancel": "Cancel",
   "@cancel": {"description": "Generic cancel button label."},
 
+  "vocabAddToList": "Add to list",
+  "@vocabAddToList": {"description": "Snackbar action / button that opens the add-to-list bottom sheet."},
+
+  "vocabAddToListTitle": "Add to list",
+  "@vocabAddToListTitle": {"description": "Title row of the add-to-list bottom sheet."},
+
+  "vocabAddToListDone": "Done",
+  "@vocabAddToListDone": {"description": "Done button at the bottom of the add-to-list sheet."},
+
+  "vocabNewList": "New list",
+  "@vocabNewList": {"description": "Action chip / list tile that opens the new-list dialog."},
+
+  "vocabListNameHint": "List name",
+  "@vocabListNameHint": {"description": "Placeholder text in the new-list name text field."},
+
+  "vocabCreateList": "Create",
+  "@vocabCreateList": {"description": "Confirm button in the new-list dialog."},
+
+  "vocabListRename": "Rename",
+  "@vocabListRename": {"description": "Long-press menu option to rename a vocab list chip."},
+
+  "vocabListDelete": "Delete",
+  "@vocabListDelete": {"description": "Long-press menu option to delete a vocab list."},
+
+  "vocabListDeleteTitle": "Delete \"{name}\"?",
+  "@vocabListDeleteTitle": {
+    "description": "Title of the delete-list confirmation dialog.",
+    "placeholders": {"name": {"type": "String"}}
+  },
+
+  "vocabListDeleteBody": "Your saved words will not be deleted.",
+  "@vocabListDeleteBody": {"description": "Body text explaining that deleting a list does not delete vocab entries."},
+
+  "vocabMyLists": "My lists",
+  "@vocabMyLists": {"description": "Section label above the list filter chips on the vocab screen."},
+
+  "vocabListSelected": "{count} selected",
+  "@vocabListSelected": {
+    "description": "Bottom bar label showing how many entries are selected in multi-select mode.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+
+  "practiceStartFrom": "Practice from",
+  "@practiceStartFrom": {"description": "Label above the 'Practice from' list selector in the practice start sheet."},
+
+  "practiceFromAll": "All my vocabulary",
+  "@practiceFromAll": {"description": "Option in the 'Practice from' selector meaning no list filter."},
+
+  "practiceSummaryListFilter": "List: {name}",
+  "@practiceSummaryListFilter": {
+    "description": "Subtitle on the session summary screen when practicing from a specific list.",
+    "placeholders": {"name": {"type": "String"}}
+  },
+
+  "learnMyLists": "My Lists",
+  "@learnMyLists": {"description": "Section header on the Learn screen for the My Lists section."},
+
+  "learnListWords": "{count, plural, =1{1 word} other{{count} words}}",
+  "@learnListWords": {
+    "description": "Word count badge on a My Lists card.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+
+  "learnListDue": "{count, plural, =0{all done} =1{1 due} other{{count} due}}",
+  "@learnListDue": {
+    "description": "Due-count badge on a My Lists card.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+
   "practiceStartTitle": "Start Practice",
   "@practiceStartTitle": {"description": "Title row of the practice start bottom sheet."},
 

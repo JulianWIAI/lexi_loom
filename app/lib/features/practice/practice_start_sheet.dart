@@ -1,17 +1,21 @@
 /// Bottom sheet shown before a practice session starts.
 ///
-/// Lets the user pick the practice mode (flashcard / multiple-choice / typing),
-/// direction (foreign→English or English→foreign), and session card cap
-/// without having to go into Settings first.  Tapping "Start" persists the
-/// selection to [PracticeModeNotifier], [PracticeDirectionNotifier] and
-/// [PracticeCapNotifier], then returns [true] to the caller so the route can
-/// be pushed.  Dismissing or tapping the close icon returns null/false.
+/// Lets the user pick:
+///   - Practice from: all vocabulary, or a specific [VocabList].
+///   - Practice mode: flashcard / multiple-choice / typing / dictation.
+///   - Direction: foreign→English or English→foreign.
+///   - Session card cap.
+///
+/// Tapping "Start" persists mode/direction/cap to their settings notifiers and
+/// returns a [PracticeSessionArgs] with the chosen list filter.  Dismissing or
+/// tapping the close icon returns null so the caller knows not to push the route.
 ///
 /// Multiple-choice mode is disabled (shown with a tooltip) when [vocabTotal]
 /// is fewer than 4, matching the minimum distractor count enforced by
 /// [PracticeSessionNotifier].
 ///
-/// Architecture position: features/practice layer — shown by [VocabScreen].
+/// Architecture position: features/practice layer — shown by [VocabScreen] and
+/// [LearnScreen].
 library;
 
 import 'package:flutter/material.dart';
@@ -19,18 +23,47 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants.dart';
 import '../../data/settings_providers.dart';
+import '../../data/user_database.dart';
+import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
+import 'practice_session_args.dart';
+
+// ---------------------------------------------------------------------------
+// File-scoped provider helpers
+// ---------------------------------------------------------------------------
+
+/// StreamProvider for all vocab lists — populates the "Practice from" selector.
+final _startSheetListsProvider = StreamProvider.autoDispose<List<VocabList>>(
+  (ref) => ref.watch(vocabListRepositoryProvider).watchLists(),
+);
+
+// ---------------------------------------------------------------------------
+// Widget
+// ---------------------------------------------------------------------------
 
 /// Bottom sheet for practice session configuration.
 ///
-/// [vocabTotal] is the number of saved vocabulary entries under the current
-/// filter; it controls whether multiple-choice mode is selectable.
+/// [vocabTotal] is the total saved vocab entries under the current filter;
+/// it controls whether multiple-choice mode is selectable.
+/// [preselectedListId] / [preselectedListName] let callers (e.g. the My Lists
+/// section) open the sheet with a list already chosen.
 class PracticeStartSheet extends ConsumerStatefulWidget {
   /// Creates the practice start sheet.
-  const PracticeStartSheet({required this.vocabTotal, super.key});
+  const PracticeStartSheet({
+    required this.vocabTotal,
+    this.preselectedListId,
+    this.preselectedListName,
+    super.key,
+  });
 
   /// Total saved vocab entries in the current filter scope.
   final int vocabTotal;
+
+  /// Pre-selected list id; null means "All my vocabulary".
+  final int? preselectedListId;
+
+  /// Display name for [preselectedListId]; shown as the initial chip label.
+  final String? preselectedListName;
 
   @override
   ConsumerState<PracticeStartSheet> createState() => _PracticeStartSheetState();
@@ -41,6 +74,10 @@ class _PracticeStartSheetState extends ConsumerState<PracticeStartSheet> {
   String _mode = kPracticeModeDefault;
   String _direction = kPracticeDirectionDefault;
   int _cap = kPracticeCapDefault;
+
+  /// Selected list id; null = "All my vocabulary".
+  int? _selectedListId;
+  String? _selectedListName;
 
   /// True once the providers have delivered their initial values.
   bool _ready = false;
@@ -56,6 +93,8 @@ class _PracticeStartSheetState extends ConsumerState<PracticeStartSheet> {
         if (modeVal != null) _mode = modeVal;
         if (dirVal != null) _direction = dirVal;
         if (capVal != null) _cap = capVal;
+        _selectedListId = widget.preselectedListId;
+        _selectedListName = widget.preselectedListName;
         _ready = true;
       });
     }
@@ -67,9 +106,11 @@ class _PracticeStartSheetState extends ConsumerState<PracticeStartSheet> {
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final List<VocabList> lists =
+        ref.watch(_startSheetListsProvider).asData?.value ?? [];
 
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -87,12 +128,29 @@ class _PracticeStartSheetState extends ConsumerState<PracticeStartSheet> {
                 IconButton(
                   icon: const Icon(Icons.close),
                   tooltip: l10n.cancel,
-                  onPressed: () => Navigator.of(context).pop(false),
+                  onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
             ),
 
             const SizedBox(height: 8),
+
+            // ── Practice from (list selector) ─────────────────────────────────
+            // Only shown when at least one list exists.
+            if (lists.isNotEmpty) ...[
+              Text(l10n.practiceStartFrom),
+              const SizedBox(height: 4),
+              _ListSelectorChips(
+                lists: lists,
+                selectedListId: _selectedListId,
+                allLabel: l10n.practiceFromAll,
+                onSelected: (id, name) => setState(() {
+                  _selectedListId = id;
+                  _selectedListName = name;
+                }),
+              ),
+              const SizedBox(height: 12),
+            ],
 
             // ── Mode selector ─────────────────────────────────────────────────
             Text(l10n.settingsPracticeMode),
@@ -141,22 +199,65 @@ class _PracticeStartSheetState extends ConsumerState<PracticeStartSheet> {
     );
   }
 
-  /// Persists the user's selections and closes the sheet with [true].
+  /// Persists the user's selections and closes the sheet with [PracticeSessionArgs].
   Future<void> _start() async {
-    // Persist all three settings before returning so the session notifier picks
-    // them up when it reads SettingsService in build().
     await Future.wait([
       ref.read(practiceModeProvider.notifier).set(_mode),
       ref.read(practiceDirectionProvider.notifier).set(_direction),
       ref.read(practiceCapProvider.notifier).set(_cap),
     ]);
-    if (mounted) Navigator.of(context).pop(true);
+    if (mounted) {
+      Navigator.of(context).pop(
+        PracticeSessionArgs(
+          listId: _selectedListId,
+          listName: _selectedListName,
+        ),
+      );
+    }
   }
 }
 
 // ---------------------------------------------------------------------------
 // Private chip-group widgets
 // ---------------------------------------------------------------------------
+
+/// Chip row for selecting "All my vocabulary" or one specific list.
+class _ListSelectorChips extends StatelessWidget {
+  const _ListSelectorChips({
+    required this.lists,
+    required this.selectedListId,
+    required this.allLabel,
+    required this.onSelected,
+  });
+
+  final List<VocabList> lists;
+  final int? selectedListId;
+  final String allLabel;
+
+  /// Called with (listId, listName); listId is null for "All".
+  final void Function(int? listId, String? listName) onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        _Chip(
+          label: allLabel,
+          selected: selectedListId == null,
+          onSelected: (_) => onSelected(null, null),
+        ),
+        for (final VocabList list in lists)
+          _Chip(
+            label: list.name,
+            selected: selectedListId == list.id,
+            onSelected: (_) => onSelected(list.id, list.name),
+          ),
+      ],
+    );
+  }
+}
 
 /// Three-way chip selector for practice mode.
 class _ModeChips extends StatelessWidget {

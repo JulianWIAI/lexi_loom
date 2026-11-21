@@ -19,9 +19,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:lexi_loom/core/constants.dart';
 import 'package:lexi_loom/data/settings_providers.dart';
+import 'package:lexi_loom/features/practice/practice_session_args.dart';
 import 'package:lexi_loom/features/practice/practice_start_sheet.dart';
 import 'package:lexi_loom/l10n/app_localizations.dart';
 import 'package:lexi_loom/services/settings_service.dart';
+
+import 'fixtures/fake_user_repositories.dart';
 
 // ---------------------------------------------------------------------------
 // App builder
@@ -34,6 +37,8 @@ Widget _buildApp({required int vocabTotal}) {
       settingsServiceProvider.overrideWith(
         (ref) async => SettingsService(await SharedPreferences.getInstance()),
       ),
+      // Supply empty list repo so the "Practice from" section stays hidden.
+      ...fakeVocabListRepoOverrides(),
     ],
     child: MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -41,7 +46,7 @@ Widget _buildApp({required int vocabTotal}) {
       home: Scaffold(
         body: Builder(
           builder: (ctx) => ElevatedButton(
-            onPressed: () => showModalBottomSheet<bool>(
+            onPressed: () => showModalBottomSheet<PracticeSessionArgs>(
               context: ctx,
               isScrollControlled: true,
               builder: (_) => PracticeStartSheet(vocabTotal: vocabTotal),

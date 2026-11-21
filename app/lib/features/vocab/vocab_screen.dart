@@ -1,10 +1,14 @@
 /// Vocabulary tab screen.
 ///
 /// Lists all words the user has saved, with filtering by language (filter
-/// chips), by category (dropdown), and by free-text search over headword and
-/// English gloss.  Each row shows the headword, English meaning, and a speaker
-/// button; tapping opens the word detail screen.  Swipe-to-delete removes an
-/// entry with an undo snackbar.
+/// chips), by vocabulary list (filter chips), by category (dropdown), and by
+/// free-text search over headword and English gloss.  Each row shows the
+/// headword, English meaning, and a speaker button; tapping opens the word
+/// detail screen.  Swipe-to-delete removes an entry with an undo snackbar.
+///
+/// Long-pressing an entry activates multi-select mode; a bottom action bar
+/// appears with "Add to list" and "Cancel".  Swipe-to-delete is disabled while
+/// in multi-select mode.
 ///
 /// Language filter chips appear only for languages that have at least one
 /// saved entry OR have a pack currently installed (non-English only).  The
@@ -27,9 +31,12 @@ import '../../l10n/app_localizations.dart';
 import '../../services/srs_service.dart';
 import '../practice/practice_session_args.dart';
 import '../practice/practice_start_sheet.dart';
+import 'add_to_list_sheet.dart';
+import 'new_list_dialog.dart';
 import 'vocab_entry_row.dart';
 
-/// Full-page vocabulary list with language chips, category filter, and search.
+/// Full-page vocabulary list with language chips, list chips, category filter,
+/// search, and multi-select mode.
 class VocabScreen extends ConsumerStatefulWidget {
   /// Creates the vocabulary screen.
   const VocabScreen({super.key});
@@ -42,6 +49,9 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
   /// Currently active language filter; null means show all languages.
   String? _filterLang;
 
+  /// Currently active vocabulary list filter; null means show all lists.
+  int? _filterListId;
+
   /// Currently active category filter; null means show all categories.
   /// [kVocabUncategorized] means "entries with no category".
   String? _filterCategory;
@@ -52,7 +62,12 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
   /// Free-text search term applied client-side after the DB filter.
   String _search = '';
 
+  /// Entry IDs selected in multi-select mode.  Empty = multi-select inactive.
+  Set<int> _selectedIds = {};
+
   late final TextEditingController _searchCtrl;
+
+  bool get _selecting => _selectedIds.isNotEmpty;
 
   @override
   void initState() {
@@ -76,13 +91,20 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
     final int endOfToday =
         DateTime(now.year, now.month, now.day + 1).millisecondsSinceEpoch - 1;
 
+    // All vocab lists for the list-filter chips row.
+    final List<VocabList> allLists =
+        ref.watch(_allListsProvider).asData?.value ?? [];
+
     // All entries matching the current DB-level filter (language + category).
-    final AsyncValue<List<VocabEntry>> entriesAsync = ref.watch(
-      _filteredVocabProvider((
-        language: _filterLang,
-        category: _filterCategory,
-      )),
-    );
+    // When a list filter is active, entries come from that list instead.
+    final AsyncValue<List<VocabEntry>> entriesAsync = _filterListId != null
+        ? ref.watch(_listEntriesProvider((listId: _filterListId!)))
+        : ref.watch(
+            _filteredVocabProvider((
+              language: _filterLang,
+              category: _filterCategory,
+            )),
+          );
 
     // Language counts for the filter chip badges.
     final Map<String, int> langCounts =
@@ -107,32 +129,40 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
     };
 
     // Stats for the stats row.
-    final VocabStats stats =
-        ref
-            .watch(
-              _statsProvider((
-                language: _filterLang,
-                category: _filterCategory,
-                dueBefore: endOfToday,
-              )),
-            )
-            .asData
-            ?.value ??
-        const VocabStats(total: 0, dueToday: 0, mastered: 0);
+    final VocabStats stats = _filterListId == null
+        ? (ref
+                  .watch(
+                    _statsProvider((
+                      language: _filterLang,
+                      category: _filterCategory,
+                      dueBefore: endOfToday,
+                    )),
+                  )
+                  .asData
+                  ?.value ??
+              const VocabStats(total: 0, dueToday: 0, mastered: 0))
+        : const VocabStats(total: 0, dueToday: 0, mastered: 0);
 
     // Due count for the Practice FAB label.
-    final int dueCount =
-        ref
-            .watch(
-              _dueCountProvider((
-                language: _filterLang,
-                category: _filterCategory,
-                dueBefore: endOfToday,
-              )),
-            )
-            .asData
-            ?.value ??
-        0;
+    final int dueCount = _filterListId == null
+        ? (ref
+                  .watch(
+                    _dueCountProvider((
+                      language: _filterLang,
+                      category: _filterCategory,
+                      dueBefore: endOfToday,
+                    )),
+                  )
+                  .asData
+                  ?.value ??
+              0)
+        : 0;
+
+    // Total entries — used for enabling multiple-choice mode in the start sheet.
+    // When a list is selected, use the entry count from that list directly.
+    final int totalForSheet = _filterListId == null
+        ? stats.total
+        : (entriesAsync.asData?.value.length ?? 0);
 
     return Scaffold(
       appBar: AppBar(
@@ -163,19 +193,28 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
           ),
         ),
       ),
-      // Practice FAB: shown when at least one entry is due today.
-      floatingActionButton: stats.total > 0
+      // Practice FAB: shown when at least one entry exists and not selecting.
+      floatingActionButton: (stats.total > 0 && !_selecting)
           ? FloatingActionButton.extended(
               heroTag: 'practice-fab',
-              onPressed: () => _openStartSheet(context, stats.total),
+              onPressed: () => _openStartSheet(context, totalForSheet),
               icon: const Icon(Icons.play_arrow),
               label: Text(l10n.vocabPracticeButton(dueCount)),
+            )
+          : null,
+      // Multi-select bottom action bar.
+      bottomNavigationBar: _selecting
+          ? _SelectionBar(
+              count: _selectedIds.length,
+              onAddToList: () => _addSelectedToList(context),
+              onCancel: () => setState(() => _selectedIds = {}),
+              l10n: l10n,
             )
           : null,
       body: Column(
         children: [
           // ── Stats row ───────────────────────────────────────────────────
-          if (stats.total > 0)
+          if (stats.total > 0 && _filterListId == null)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
               child: Row(
@@ -204,10 +243,13 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
                     padding: const EdgeInsets.only(right: 6),
                     child: FilterChip(
                       label: Text(l10n.vocabFilterAll),
-                      selected: _filterLang == null && !_filterMastered,
+                      selected: _filterLang == null &&
+                          !_filterMastered &&
+                          _filterListId == null,
                       onSelected: (_) => setState(() {
                         _filterLang = null;
                         _filterMastered = false;
+                        _filterListId = null;
                       }),
                     ),
                   ),
@@ -220,10 +262,13 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
                               ? '${lang.toUpperCase()} (${langCounts[lang]})'
                               : lang.toUpperCase(),
                         ),
-                        selected: _filterLang == lang && !_filterMastered,
+                        selected: _filterLang == lang &&
+                            !_filterMastered &&
+                            _filterListId == null,
                         onSelected: (_) => setState(() {
                           _filterLang = lang;
                           _filterMastered = false;
+                          _filterListId = null;
                         }),
                       ),
                     ),
@@ -237,9 +282,10 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
                           FilterChip(
                             label: Text(l10n.vocabFilterMastered),
                             selected: _filterMastered,
-                            onSelected: (_) => setState(
-                              () => _filterMastered = !_filterMastered,
-                            ),
+                            onSelected: (_) => setState(() {
+                              _filterMastered = !_filterMastered;
+                              _filterListId = null;
+                            }),
                           ),
                           if (_filterMastered)
                             IconButton(
@@ -254,8 +300,52 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
               ),
             ),
 
+          // ── My Lists chips ──────────────────────────────────────────────
+          if (allLists.isNotEmpty)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Row(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: Text(
+                      '${l10n.vocabMyLists}:',
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  for (final VocabList list in allLists)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: GestureDetector(
+                        onLongPress: () =>
+                            _showListMenu(context, list),
+                        child: FilterChip(
+                          label: Text(list.name),
+                          selected: _filterListId == list.id,
+                          onSelected: (_) => setState(() {
+                            _filterListId =
+                                _filterListId == list.id ? null : list.id;
+                            _filterMastered = false;
+                          }),
+                        ),
+                      ),
+                    ),
+                  // "+ New list" action chip.
+                  ActionChip(
+                    avatar: const Icon(Icons.add, size: 16),
+                    label: Text(l10n.vocabNewList),
+                    onPressed: () => _createNewList(context),
+                  ),
+                ],
+              ),
+            ),
+
           // ── Category dropdown ───────────────────────────────────────────
-          if (categories.isNotEmpty)
+          // Hidden when a list filter is active (the list defines the scope).
+          if (categories.isNotEmpty && _filterListId == null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               child: InputDecorator(
@@ -296,8 +386,9 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (_, _) => const SizedBox.shrink(),
               data: (entries) {
-                // Apply client-side mastered filter.
-                List<VocabEntry> visible = _filterMastered
+                // Apply client-side mastered filter (not relevant for list view).
+                List<VocabEntry> visible = (_filterMastered &&
+                        _filterListId == null)
                     ? entries.where((e) => e.masteredAt != null).toList()
                     : entries;
 
@@ -324,12 +415,34 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
                   padding: const EdgeInsets.only(bottom: 80),
                   itemBuilder: (BuildContext ctx, int i) {
                     final VocabEntry entry = visible[i];
+                    final bool isSelected = _selectedIds.contains(entry.id);
+
+                    // In multi-select mode, disable swipe-to-delete and show
+                    // a colored tint for selected rows.
+                    if (_selecting) {
+                      return GestureDetector(
+                        onTap: () => _toggleSelection(entry.id),
+                        child: ColoredBox(
+                          color: isSelected
+                              ? Theme.of(ctx)
+                                    .colorScheme
+                                    .primaryContainer
+                                    .withValues(alpha: 0.5)
+                              : Colors.transparent,
+                          child: VocabEntryRow(entry: entry),
+                        ),
+                      );
+                    }
+
                     return Dismissible(
                       key: ValueKey(entry.id),
                       direction: DismissDirection.endToStart,
                       background: _deleteBg(context),
                       onDismissed: (_) => _onDismissed(ctx, repo, entry),
-                      child: VocabEntryRow(entry: entry),
+                      child: GestureDetector(
+                        onLongPress: () => _toggleSelection(entry.id),
+                        child: VocabEntryRow(entry: entry),
+                      ),
                     );
                   },
                 );
@@ -339,6 +452,30 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
         ],
       ),
     );
+  }
+
+  /// Toggles [entryId] in the selection set.
+  void _toggleSelection(int entryId) {
+    setState(() {
+      final updated = Set<int>.from(_selectedIds);
+      if (updated.contains(entryId)) {
+        updated.remove(entryId);
+      } else {
+        updated.add(entryId);
+      }
+      _selectedIds = updated;
+    });
+  }
+
+  /// Opens the add-to-list sheet for all currently selected entries.
+  Future<void> _addSelectedToList(BuildContext ctx) async {
+    final List<int> ids = _selectedIds.toList();
+    await showModalBottomSheet<void>(
+      context: ctx,
+      isScrollControlled: true,
+      builder: (_) => AddToListSheet(entryIds: ids),
+    );
+    if (mounted) setState(() => _selectedIds = {});
   }
 
   /// Red delete background shown while swiping.
@@ -417,29 +554,138 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
     if (ctx.mounted) setState(() => _filterMastered = false);
   }
 
-  /// Shows the [PracticeStartSheet] and, if the user taps Start, pushes the
-  /// practice route with the current language and category filters.
+  /// Shows the [PracticeStartSheet] and, if the user confirms, pushes the
+  /// practice route with the current filters.
   Future<void> _openStartSheet(BuildContext ctx, int vocabTotal) async {
-    final bool? start = await showModalBottomSheet<bool>(
+    final PracticeSessionArgs? args = await showModalBottomSheet<PracticeSessionArgs>(
       context: ctx,
       isScrollControlled: true,
-      builder: (_) => PracticeStartSheet(vocabTotal: vocabTotal),
+      builder: (_) => PracticeStartSheet(
+        vocabTotal: vocabTotal,
+        preselectedListId: _filterListId,
+      ),
     );
-    if (start == true && ctx.mounted) {
+    if (args != null && ctx.mounted) {
       ctx.pushNamed(
         kRoutePractice,
         extra: PracticeSessionArgs(
-          language: _filterLang,
-          category: _filterCategory,
+          language: args.listId != null ? null : _filterLang,
+          category: args.listId != null ? null : _filterCategory,
+          listId: args.listId,
+          listName: args.listName,
         ),
       );
     }
+  }
+
+  /// Shows a bottom-sheet menu for rename / delete on a list chip.
+  Future<void> _showListMenu(BuildContext ctx, VocabList list) async {
+    final AppLocalizations l10n = AppLocalizations.of(ctx)!;
+    await showModalBottomSheet<void>(
+      context: ctx,
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: Text(l10n.vocabListRename),
+              onTap: () {
+                Navigator.pop(ctx);
+                _renameList(ctx, list);
+              },
+            ),
+            ListTile(
+              leading: Icon(
+                Icons.delete_outline,
+                color: Theme.of(ctx).colorScheme.error,
+              ),
+              title: Text(
+                l10n.vocabListDelete,
+                style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                _deleteList(ctx, list);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Opens a dialog to rename [list].
+  Future<void> _renameList(BuildContext ctx, VocabList list) async {
+    final String? newName = await showDialog<String>(
+      context: ctx,
+      builder: (_) => NewListDialog(initialName: list.name),
+    );
+    if (newName == null || !ctx.mounted) return;
+    await ref.read(vocabListRepositoryProvider).renameList(list.id, newName);
+  }
+
+  /// Confirms and deletes [list].
+  Future<void> _deleteList(BuildContext ctx, VocabList list) async {
+    final AppLocalizations l10n = AppLocalizations.of(ctx)!;
+    final bool? confirmed = await showDialog<bool>(
+      context: ctx,
+      builder: (_) => AlertDialog(
+        title: Text(l10n.vocabListDeleteTitle(list.name)),
+        content: Text(l10n.vocabListDeleteBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(
+              l10n.vocabListDelete,
+              style: TextStyle(
+                color: Theme.of(ctx).colorScheme.error,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !ctx.mounted) return;
+    // Clear the list filter if the deleted list was active.
+    if (_filterListId == list.id) setState(() => _filterListId = null);
+    await ref.read(vocabListRepositoryProvider).deleteList(list.id);
+  }
+
+  /// Opens [NewListDialog] and creates a new list.
+  Future<void> _createNewList(BuildContext ctx) async {
+    final String? name = await showDialog<String>(
+      context: ctx,
+      builder: (_) => const NewListDialog(),
+    );
+    if (name == null || !ctx.mounted) return;
+    await ref.read(vocabListRepositoryProvider).createList(name);
   }
 }
 
 // ---------------------------------------------------------------------------
 // Private provider helpers
 // ---------------------------------------------------------------------------
+
+/// StreamProvider for all vocab lists — used by the list chips row.
+final _allListsProvider = StreamProvider.autoDispose<List<VocabList>>((ref) {
+  return ref.watch(vocabListRepositoryProvider).watchLists();
+});
+
+/// Argument record for the list-entries provider family key.
+typedef _ListKey = ({int listId});
+
+/// StreamProvider.family for entries in a specific vocab list.
+final _listEntriesProvider = StreamProvider.autoDispose
+    .family<List<VocabEntry>, _ListKey>((ref, key) {
+      return ref
+          .watch(vocabListRepositoryProvider)
+          .watchEntriesForList(key.listId);
+    });
 
 /// Argument record for the filtered vocab provider family key.
 typedef _FilterKey = ({String? language, String? category});
@@ -501,6 +747,54 @@ final _dueCountProvider = StreamProvider.autoDispose.family<int, _StatsKey>((
 // ---------------------------------------------------------------------------
 // Private widgets
 // ---------------------------------------------------------------------------
+
+/// Bottom action bar shown while in multi-select mode.
+class _SelectionBar extends StatelessWidget {
+  const _SelectionBar({
+    required this.count,
+    required this.onAddToList,
+    required this.onCancel,
+    required this.l10n,
+  });
+
+  final int count;
+  final VoidCallback onAddToList;
+  final VoidCallback onCancel;
+  final AppLocalizations l10n;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ColoredBox(
+      color: theme.colorScheme.surfaceContainerHigh,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Row(
+            children: [
+              IconButton(
+                icon: const Icon(Icons.close),
+                tooltip: l10n.cancel,
+                onPressed: onCancel,
+              ),
+              Expanded(
+                child: Text(
+                  l10n.vocabListSelected(count),
+                  style: theme.textTheme.titleSmall,
+                ),
+              ),
+              TextButton.icon(
+                icon: const Icon(Icons.playlist_add),
+                label: Text(l10n.vocabAddToList),
+                onPressed: onAddToList,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// Small read-only chip used in the stats row.
 class _StatChip extends StatelessWidget {

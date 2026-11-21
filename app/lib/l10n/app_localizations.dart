@@ -878,6 +878,114 @@ abstract class AppLocalizations {
   /// **'Cancel'**
   String get cancel;
 
+  /// Snackbar action / button that opens the add-to-list bottom sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to list'**
+  String get vocabAddToList;
+
+  /// Title row of the add-to-list bottom sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to list'**
+  String get vocabAddToListTitle;
+
+  /// Done button at the bottom of the add-to-list sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get vocabAddToListDone;
+
+  /// Action chip / list tile that opens the new-list dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'New list'**
+  String get vocabNewList;
+
+  /// Placeholder text in the new-list name text field.
+  ///
+  /// In en, this message translates to:
+  /// **'List name'**
+  String get vocabListNameHint;
+
+  /// Confirm button in the new-list dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get vocabCreateList;
+
+  /// Long-press menu option to rename a vocab list chip.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get vocabListRename;
+
+  /// Long-press menu option to delete a vocab list.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get vocabListDelete;
+
+  /// Title of the delete-list confirmation dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete \"{name}\"?'**
+  String vocabListDeleteTitle(String name);
+
+  /// Body text explaining that deleting a list does not delete vocab entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Your saved words will not be deleted.'**
+  String get vocabListDeleteBody;
+
+  /// Section label above the list filter chips on the vocab screen.
+  ///
+  /// In en, this message translates to:
+  /// **'My lists'**
+  String get vocabMyLists;
+
+  /// Bottom bar label showing how many entries are selected in multi-select mode.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String vocabListSelected(int count);
+
+  /// Label above the 'Practice from' list selector in the practice start sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice from'**
+  String get practiceStartFrom;
+
+  /// Option in the 'Practice from' selector meaning no list filter.
+  ///
+  /// In en, this message translates to:
+  /// **'All my vocabulary'**
+  String get practiceFromAll;
+
+  /// Subtitle on the session summary screen when practicing from a specific list.
+  ///
+  /// In en, this message translates to:
+  /// **'List: {name}'**
+  String practiceSummaryListFilter(String name);
+
+  /// Section header on the Learn screen for the My Lists section.
+  ///
+  /// In en, this message translates to:
+  /// **'My Lists'**
+  String get learnMyLists;
+
+  /// Word count badge on a My Lists card.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 word} other{{count} words}}'**
+  String learnListWords(int count);
+
+  /// Due-count badge on a My Lists card.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{all done} =1{1 due} other{{count} due}}'**
+  String learnListDue(int count);
+
   /// Title row of the practice start bottom sheet.
   ///
   /// In en, this message translates to:

@@ -442,6 +442,83 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cancel => 'Cancel';
 
   @override
+  String get vocabAddToList => 'Add to list';
+
+  @override
+  String get vocabAddToListTitle => 'Add to list';
+
+  @override
+  String get vocabAddToListDone => 'Done';
+
+  @override
+  String get vocabNewList => 'New list';
+
+  @override
+  String get vocabListNameHint => 'List name';
+
+  @override
+  String get vocabCreateList => 'Create';
+
+  @override
+  String get vocabListRename => 'Rename';
+
+  @override
+  String get vocabListDelete => 'Delete';
+
+  @override
+  String vocabListDeleteTitle(String name) {
+    return 'Delete \"$name\"?';
+  }
+
+  @override
+  String get vocabListDeleteBody => 'Your saved words will not be deleted.';
+
+  @override
+  String get vocabMyLists => 'My lists';
+
+  @override
+  String vocabListSelected(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get practiceStartFrom => 'Practice from';
+
+  @override
+  String get practiceFromAll => 'All my vocabulary';
+
+  @override
+  String practiceSummaryListFilter(String name) {
+    return 'List: $name';
+  }
+
+  @override
+  String get learnMyLists => 'My Lists';
+
+  @override
+  String learnListWords(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count words',
+      one: '1 word',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String learnListDue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count due',
+      one: '1 due',
+      zero: 'all done',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get practiceStartTitle => 'Start Practice';
 
   @override

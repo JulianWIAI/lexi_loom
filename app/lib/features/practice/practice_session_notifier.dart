@@ -79,9 +79,12 @@ class PracticeSessionNotifier extends AsyncNotifier<PracticeSessionState> {
     final int endOfTodayMs =
         DateTime(now.year, now.month, now.day + 1).millisecondsSinceEpoch - 1;
 
+    // When a list filter is active it overrides language/category — the list is
+    // the authoritative scope and may contain words from multiple languages.
     final entries = await repo.findSessionEntries(
-      language: args.language,
-      category: args.category,
+      language: args.listId != null ? null : args.language,
+      category: args.listId != null ? null : args.category,
+      listId: args.listId,
       cap: cap,
       dueBefore: endOfTodayMs,
     );
