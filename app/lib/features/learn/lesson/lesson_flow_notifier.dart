@@ -259,11 +259,12 @@ class LessonFlowNotifier extends Notifier<LessonFlowState> {
 // Converter (top-level so it can be referenced from tests)
 // ---------------------------------------------------------------------------
 
-/// Creates a [VocabEntry] from a [PathWord] for use in quiz widgets.
+/// Creates a [VocabEntry] from a [PathWord] for saving after a lesson.
 ///
 /// Uses [PathWord.lemmaId] as the entry [id] — unique within a lesson.
-/// [box] is 0 (new word); [SrsService] will not be called until the user
-/// practices via the main practice flow after saving.
+/// [box] is 1 so the word enters the SRS at the first review interval
+/// (1 day) rather than box 0 (immediate re-review).  The lesson quiz
+/// already verified the user knows the word, so box 0 would be redundant.
 VocabEntry pathWordToVocabEntry(PathWord w, String language) => VocabEntry(
   id: w.lemmaId,
   language: language,
@@ -272,7 +273,7 @@ VocabEntry pathWordToVocabEntry(PathWord w, String language) => VocabEntry(
   englishGloss: w.englishGloss ?? '',
   categoryName: w.categoryName,
   addedAt: DateTime.now(),
-  box: 0,
+  box: 1,
   streak: 0,
 );
 

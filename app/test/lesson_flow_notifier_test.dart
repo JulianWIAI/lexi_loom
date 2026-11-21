@@ -228,7 +228,7 @@ void main() {
       expect(entry.lemmaId, w.lemmaId);
       expect(entry.englishGloss, 'Hand meaning');
       expect(entry.categoryName, 'Body');
-      expect(entry.box, 0);
+      expect(entry.box, 1);
     });
   });
 }

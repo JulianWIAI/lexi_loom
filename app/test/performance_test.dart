@@ -5,7 +5,15 @@
 /// is present, each test prints the measured wall-clock time and asserts it
 /// is under 100 ms (the user-visible latency target from docs/HANDOFF_app.md).
 ///
+/// **Tag: performance** — these tests measure real wall-clock latency and can
+/// fail under heavy system load even when the production path is fast enough.
+/// Exclude from the normal run with:
+///   flutter test --exclude-tags performance
+/// Run in isolation (quiet machine, no background tasks) with:
+///   flutter test test/performance_test.dart
+///
 /// Architecture position: test layer — not part of the production build.
+@Tags(['performance'])
 library;
 
 import 'dart:io';
