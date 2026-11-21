@@ -12,6 +12,11 @@ library;
 /// Human-readable application name shown in the title bar and about screen.
 const String kAppName = 'Lexi Loom';
 
+/// Human-readable version string shown on the About screen.
+///
+/// Keep in sync with the `version` field in pubspec.yaml.
+const String kAppVersion = '1.0.0';
+
 // ── Asset paths ───────────────────────────────────────────────────────────────
 
 /// Asset path for the placeholder application logo.

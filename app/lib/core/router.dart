@@ -32,6 +32,7 @@ import '../features/practice/practice_screen.dart';
 import '../features/practice/practice_session_args.dart';
 import '../features/practice/practice_session_notifier.dart';
 import '../features/vocab/vocab_screen.dart';
+import '../features/settings/about_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/settings/speech_models_screen.dart';
 import '../features/splash/splash_screen.dart';
@@ -98,6 +99,9 @@ const String kRouteLearn = 'learn';
 /// Must match [kRouteLesson] in constants.dart — both are 'lesson'.
 // ignore: prefer_const_declarations (kept here so router.dart is self-contained)
 const String kRouteLesson = 'lesson';
+
+/// Route name for the About & Legal screen.
+const String kRouteAbout = 'about';
 
 // ── Router instance ────────────────────────────────────────────────────────────
 
@@ -171,6 +175,14 @@ final GoRouter appRouter = GoRouter(
       name: kRouteSpeechModels,
       builder: (BuildContext context, GoRouterState state) =>
           const SpeechModelsScreen(),
+    ),
+
+    // About & Legal screen — outside the shell so it has its own AppBar.
+    GoRoute(
+      path: '/about',
+      name: kRouteAbout,
+      builder: (BuildContext context, GoRouterState state) =>
+          const AboutScreen(),
     ),
 
     // Lesson screen — full-screen push outside the shell so it has its own

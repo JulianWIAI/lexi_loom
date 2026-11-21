@@ -652,4 +652,44 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lessonDone => 'Done';
+
+  @override
+  String get settingsAbout => 'About & Legal';
+
+  @override
+  String get aboutTitle => 'About Lexi Loom';
+
+  @override
+  String aboutVersion(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get aboutDataSources => 'Data sources';
+
+  @override
+  String get aboutWiktionaryLabel => 'Dictionary data';
+
+  @override
+  String get aboutWiktionaryDetail =>
+      'Wiktionary (CC BY-SA 3.0) via kaikki.org';
+
+  @override
+  String get aboutTatoebaLabel => 'Example sentences';
+
+  @override
+  String get aboutTatoebaDetail => 'Tatoeba (CC BY 2.0 FR)';
+
+  @override
+  String get aboutPrivacy => 'Privacy';
+
+  @override
+  String get aboutPrivacyDetail =>
+      'All dictionary data is stored locally on your device. No personal data is collected or transmitted to external servers. If you enable online speech recognition in Settings, audio is sent to your device\'\'s platform speech service (e.g. Google) and is subject to that service\'\'s privacy policy.';
+
+  @override
+  String get aboutLicenses => 'Open source licenses';
+
+  @override
+  String get aboutLicensesSubtitle => 'Packages used in this app';
 }

@@ -384,6 +384,15 @@ class SettingsScreen extends ConsumerWidget {
             },
           ),
 
+          // ── About & Legal ─────────────────────────────────────────────────
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: Text(l10n.settingsAbout),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.pushNamed(kRouteAbout),
+          ),
+
           // ── Developer ────────────────────────────────────────────────────
           // Visible only in debug and profile builds (hidden in release).
           // Contains spike screens used for performance measurement decisions.

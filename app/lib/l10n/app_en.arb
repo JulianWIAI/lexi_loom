@@ -820,5 +820,44 @@
   "lessonDone": "Done",
   "@lessonDone": {
     "description": "Button on the lesson summary after words have been saved."
-  }
+  },
+
+  "settingsAbout": "About & Legal",
+  "@settingsAbout": {"description": "Settings tile that opens the About/Legal screen."},
+
+  "aboutTitle": "About Lexi Loom",
+  "@aboutTitle": {"description": "AppBar title for the About screen."},
+
+  "aboutVersion": "Version {version}",
+  "@aboutVersion": {
+    "description": "Version line on the About screen.",
+    "placeholders": {"version": {"type": "String"}}
+  },
+
+  "aboutDataSources": "Data sources",
+  "@aboutDataSources": {"description": "Section header for data-source attributions."},
+
+  "aboutWiktionaryLabel": "Dictionary data",
+  "@aboutWiktionaryLabel": {"description": "Attribution label for Wiktionary."},
+
+  "aboutWiktionaryDetail": "Wiktionary (CC BY-SA 3.0) via kaikki.org",
+  "@aboutWiktionaryDetail": {"description": "Attribution detail for Wiktionary."},
+
+  "aboutTatoebaLabel": "Example sentences",
+  "@aboutTatoebaLabel": {"description": "Attribution label for Tatoeba."},
+
+  "aboutTatoebaDetail": "Tatoeba (CC BY 2.0 FR)",
+  "@aboutTatoebaDetail": {"description": "Attribution detail for Tatoeba."},
+
+  "aboutPrivacy": "Privacy",
+  "@aboutPrivacy": {"description": "Section header for the privacy statement."},
+
+  "aboutPrivacyDetail": "All dictionary data is stored locally on your device. No personal data is collected or transmitted to external servers. If you enable online speech recognition in Settings, audio is sent to your device''s platform speech service (e.g. Google) and is subject to that service''s privacy policy.",
+  "@aboutPrivacyDetail": {"description": "Full privacy statement shown on the About screen."},
+
+  "aboutLicenses": "Open source licenses",
+  "@aboutLicenses": {"description": "Button that opens Flutter''s built-in license page."},
+
+  "aboutLicensesSubtitle": "Packages used in this app",
+  "@aboutLicensesSubtitle": {"description": "Subtitle under the open-source-licenses tile."}
 }

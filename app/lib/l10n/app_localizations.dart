@@ -1243,6 +1243,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Done'**
   String get lessonDone;
+
+  /// Settings tile that opens the About/Legal screen.
+  ///
+  /// In en, this message translates to:
+  /// **'About & Legal'**
+  String get settingsAbout;
+
+  /// AppBar title for the About screen.
+  ///
+  /// In en, this message translates to:
+  /// **'About Lexi Loom'**
+  String get aboutTitle;
+
+  /// Version line on the About screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String aboutVersion(String version);
+
+  /// Section header for data-source attributions.
+  ///
+  /// In en, this message translates to:
+  /// **'Data sources'**
+  String get aboutDataSources;
+
+  /// Attribution label for Wiktionary.
+  ///
+  /// In en, this message translates to:
+  /// **'Dictionary data'**
+  String get aboutWiktionaryLabel;
+
+  /// Attribution detail for Wiktionary.
+  ///
+  /// In en, this message translates to:
+  /// **'Wiktionary (CC BY-SA 3.0) via kaikki.org'**
+  String get aboutWiktionaryDetail;
+
+  /// Attribution label for Tatoeba.
+  ///
+  /// In en, this message translates to:
+  /// **'Example sentences'**
+  String get aboutTatoebaLabel;
+
+  /// Attribution detail for Tatoeba.
+  ///
+  /// In en, this message translates to:
+  /// **'Tatoeba (CC BY 2.0 FR)'**
+  String get aboutTatoebaDetail;
+
+  /// Section header for the privacy statement.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy'**
+  String get aboutPrivacy;
+
+  /// Full privacy statement shown on the About screen.
+  ///
+  /// In en, this message translates to:
+  /// **'All dictionary data is stored locally on your device. No personal data is collected or transmitted to external servers. If you enable online speech recognition in Settings, audio is sent to your device\'\'s platform speech service (e.g. Google) and is subject to that service\'\'s privacy policy.'**
+  String get aboutPrivacyDetail;
+
+  /// Button that opens Flutter''s built-in license page.
+  ///
+  /// In en, this message translates to:
+  /// **'Open source licenses'**
+  String get aboutLicenses;
+
+  /// Subtitle under the open-source-licenses tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Packages used in this app'**
+  String get aboutLicensesSubtitle;
 }
 
 class _AppLocalizationsDelegate
