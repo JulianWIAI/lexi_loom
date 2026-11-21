@@ -18,6 +18,7 @@ import '../../data/models/category_info.dart';
 import '../../data/repositories/category_repository.dart';
 import '../../data/settings_providers.dart';
 import '../../l10n/app_localizations.dart';
+import '../../ui/theme/category_colors.dart';
 import 'category_detail_args.dart';
 
 /// Categories tab: grid of dictionary categories backed by base.db.
@@ -123,11 +124,13 @@ class _CategoryCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme colors = theme.colorScheme;
+    final Brightness brightness = theme.brightness;
 
-    // Resolve the Material icon by name; fall back to a generic label icon.
+    // Resolve the Material icon by name; use the accent's fallback if unknown.
+    final CategoryAccent accent = CategoryAccent.of(category.key);
     final IconData iconData =
-        _materialIconByName(category.icon) ?? Icons.label_outline;
+        _materialIconByName(category.icon) ?? accent.icon;
+    final Color accentColor = accent.colorFor(brightness);
 
     return Semantics(
       label: category.name,
@@ -148,7 +151,9 @@ class _CategoryCell extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(iconData, size: 36, color: colors.primary),
+                // Category-tinted icon — text label below ensures the color is
+                // never the sole means of identifying the category.
+                Icon(iconData, size: 36, color: accentColor),
                 const SizedBox(height: 8),
                 Text(
                   category.name,
