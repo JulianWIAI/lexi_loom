@@ -765,6 +765,16 @@
     "description": "Shown on the Learn tab when a pack is installed but has too few core words to build a path."
   },
 
+  "learnPathToggleList": "Show as list",
+  "@learnPathToggleList": {
+    "description": "Tooltip on the icon button that switches the learning path to list view."
+  },
+
+  "learnPathToggleWinding": "Show as path",
+  "@learnPathToggleWinding": {
+    "description": "Tooltip on the icon button that switches the learning path back to the winding visual."
+  },
+
   "lessonNextWord": "Next",
   "@lessonNextWord": {
     "description": "Button label to advance to the next word in the learn step."

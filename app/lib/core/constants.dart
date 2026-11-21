@@ -199,15 +199,26 @@ const double kDictationSlowSpeechRate = 0.3;
 
 /// Number of frequency-rank positions covered by each path level.
 ///
-/// Level 1 = ranks 1–1000, Level 2 = 1001–2000, etc.
+/// Level 1 = ranks 1–500, Level 2 = 501–1000, up to [kPathLevelCount] levels.
+/// Six 500-word bands span the full core-3 000 vocabulary, giving roughly
+/// 30–50 lessons per level depending on the number of category units.
 /// Parameterised so [PathGenerator] can accept a different value in tests.
-const int kPathLevelBandSize = 1000;
+const int kPathLevelBandSize = 500;
 
-/// Number of levels generated from the core word list (3 × 1 000 = core 3 000).
-const int kPathLevelCount = 3;
+/// Number of levels generated from the core word list (6 × 500 = core 3 000).
+const int kPathLevelCount = 6;
 
 /// Maximum number of words in one lesson.
+///
+/// Units with fewer than this many words are merged into the next unit of the
+/// same level (or into the Everyday unit) so every lesson is at full capacity.
 const int kPathLessonSize = 10;
+
+/// Diameter of a node circle in the winding path view, in logical pixels.
+///
+/// Used by [PathWindingView] to lay out nodes and by [PathLessonNode] to size
+/// the outer [CircularProgressIndicator] ring.
+const double kPathNodeSize = 60.0;
 
 /// Unit key for the grammar-word unit at the start of Level 1.
 const String kPathBasicsUnitKey = 'basics';

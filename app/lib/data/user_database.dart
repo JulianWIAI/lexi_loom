@@ -5,7 +5,7 @@
 /// (or `lemmaText + lang` for History) as the durable key; `lemmaId` is stored as
 /// a fast-lookup cache but may become stale if a pack is rebuilt.
 ///
-/// Schema version: 4
+/// Schema version: 5
 ///   v1 → v2: Favorites table removed, VocabEntries added.  Existing favorite
 ///   rows are migrated: headword and language are preserved; englishGloss is set
 ///   to '' since favorites carried no sense information.
@@ -14,6 +14,11 @@
 ///   the definition moves to sense_definition.
 ///   v3 → v4: path_progress table added.  Tracks lesson completion for the
 ///   structured learning path feature.
+///   v4 → v5: path levels changed from 1 000-word bands to 500-word bands.
+///   The (level, unitKey) composite key in path_progress_entries no longer
+///   maps to the new band boundaries.  Prototype migration: all path progress
+///   rows are cleared.  A future version could convert rows if the original
+///   band size is stored in meta.
 ///
 /// The generated companion file `user_database.g.dart` is produced by running:
 ///   flutter pub run build_runner build --delete-conflicting-outputs
@@ -176,7 +181,7 @@ class UserDatabase extends _$UserDatabase {
   UserDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -261,6 +266,13 @@ class UserDatabase extends _$UserDatabase {
             UNIQUE (language, level, unit_key, lesson_index)
           )
         ''');
+      }
+      if (from < 5) {
+        // v4 → v5: path level band size changed from 1 000 to 500.
+        // The (level, unitKey) composite key in stored rows no longer maps to
+        // the new band boundaries, so old progress is incompatible.
+        // Prototype migration: clear all path progress rows.
+        await customStatement('DELETE FROM path_progress_entries');
       }
     },
   );

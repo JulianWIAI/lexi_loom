@@ -9,17 +9,20 @@
 ///    so each headword appears at most once in the path.
 /// 2. Sort the deduplicated list by [freqRank] ascending.
 /// 3. Split into levels: each level covers [bandSize] consecutive rank positions
-///    (Level 1 = ranks 1–1000, Level 2 = 1001–2000, …, up to [levelCount]).
+///    (Level 1 = ranks 1–500, Level 2 = 501–1000, …, up to [levelCount]).
 ///    Levels that contain no words are skipped.
-/// 4. Within each level, partition words into units:
+/// 4. Within each level, partition words into buckets:
 ///    a. Grammar words whose sole [PathWord.pos] is in [kPathGrammarPos]
-///       form a "Basics" unit **at the start of Level 1 only**.
+///       form a "Basics" bucket **at the start of Level 1 only**.
 ///    b. Words with a non-null [PathWord.categoryKey] go into that category's
-///       unit.  Category units are sorted by their key for determinism.
+///       bucket.  Category buckets are sorted by their key for determinism.
 ///    c. Remaining words (no category, or grammar words in Level 2+) go into
-///       the "Everyday words" unit appended at the end.
-/// 5. Each unit is cut into [PathLesson]s of at most [lessonSize] words,
-///    ordered by [freqRank] ascending.  The last lesson may hold fewer words.
+///       the "Everyday words" bucket appended at the end.
+/// 5. Buckets with fewer than [lessonSize] words are merged into the next
+///    bucket (or into Everyday when no next bucket exists).  Chain merges
+///    resolve in one forward pass.
+/// 6. Each (possibly merged) bucket is cut into [PathLesson]s of at most
+///    [lessonSize] words, ordered by [freqRank] ascending.
 ///
 /// Architecture position: features/learn/path layer — no Flutter dependency.
 library;
@@ -38,11 +41,13 @@ abstract final class PathGenerator {
   /// Generates the learning path for [language] from [words].
   ///
   /// [bandSize] controls the width of each frequency-rank band
-  /// (default [kPathLevelBandSize] = 1 000).
+  /// (default [kPathLevelBandSize] = 500).
   ///
-  /// [levelCount] caps the number of levels (default [kPathLevelCount] = 3).
+  /// [levelCount] caps the number of levels (default [kPathLevelCount] = 6).
   ///
   /// [lessonSize] caps words per lesson (default [kPathLessonSize] = 10).
+  /// Any unit with fewer than [lessonSize] words is merged into the next unit
+  /// of the same level before splitting into lessons.
   ///
   /// Returns a [LearningPath] with zero or more levels.  Levels that contain
   /// no words after filtering are omitted from the result.
@@ -80,7 +85,7 @@ abstract final class PathGenerator {
 
       if (levelWords.isEmpty) continue;
 
-      // ── Step 4: partition into units ───────────────────────────────────────
+      // ── Steps 4–6: partition, merge small units, split into lessons ────────
       final List<PathUnit> units = _buildUnits(
         words: levelWords,
         isFirstLevel: lvl == 0,
@@ -102,9 +107,12 @@ abstract final class PathGenerator {
 
   // ── Private helpers ─────────────────────────────────────────────────────────
 
-  /// Partitions [words] into ordered [PathUnit]s.
+  /// Partitions [words] into ordered [PathUnit]s, merging small units first.
   ///
   /// Order: Basics (Level 1 only) → category units (sorted by key) → Everyday.
+  /// Any unit (except Everyday) with fewer than [lessonSize] words is merged
+  /// into the next unit of the same level, or into Everyday when no next unit
+  /// exists.
   static List<PathUnit> _buildUnits({
     required List<PathWord> words,
     required bool isFirstLevel,
@@ -115,6 +123,7 @@ abstract final class PathGenerator {
     final Map<String, List<PathWord>> byCategory = {};
     // Category name parallel map (first word wins).
     final Map<String, String> categoryNames = {};
+    // Catch-all bucket for uncategorised words and grammar words in Level 2+.
     final List<PathWord> everyday = [];
 
     for (final PathWord w in words) {
@@ -122,41 +131,74 @@ abstract final class PathGenerator {
         basics.add(w);
       } else if (w.categoryKey != null) {
         byCategory.putIfAbsent(w.categoryKey!, () => []).add(w);
-        categoryNames.putIfAbsent(w.categoryKey!, () => w.categoryName ?? w.categoryKey!);
+        categoryNames.putIfAbsent(
+          w.categoryKey!,
+          () => w.categoryName ?? w.categoryKey!,
+        );
       } else {
         everyday.add(w);
       }
     }
 
-    final List<PathUnit> units = [];
-
-    // 1. Basics unit (Level 1 only)
+    // Build ordered list of non-Everyday buckets: Basics first, then categories
+    // sorted by key for determinism.
+    final List<_UnitBucket> buckets = [];
     if (basics.isNotEmpty) {
-      units.add(
-        PathUnit(
-          key: kPathBasicsUnitKey,
-          name: 'Basics',
-          categoryKey: null,
-          lessons: _splitIntoLessons(basics, lessonSize),
-        ),
-      );
+      buckets.add(_UnitBucket(kPathBasicsUnitKey, 'Basics', null, basics));
     }
-
-    // 2. Category units sorted by key for determinism.
     final List<String> sortedKeys = byCategory.keys.toList()..sort();
     for (final String catKey in sortedKeys) {
-      units.add(
-        PathUnit(
-          key: catKey,
-          name: categoryNames[catKey]!,
-          categoryKey: catKey,
-          lessons: _splitIntoLessons(byCategory[catKey]!, lessonSize),
+      buckets.add(
+        _UnitBucket(
+          catKey,
+          categoryNames[catKey]!,
+          catKey,
+          byCategory[catKey]!,
         ),
       );
     }
 
-    // 3. Everyday words unit.
+    // Merge buckets that have fewer than [lessonSize] words into the next
+    // bucket (or into Everyday when no next bucket exists).  Iterating forward
+    // handles chain merges (A<10 → merged into B; if B+A<10 → merged into C)
+    // in a single pass without backtracking.
+    int i = 0;
+    while (i < buckets.length) {
+      if (buckets[i].words.length < lessonSize) {
+        final _UnitBucket small = buckets.removeAt(i);
+        if (i < buckets.length) {
+          // Merge into the next bucket and re-sort by freqRank so words stay
+          // in frequency order after mixing two previously separate lists.
+          buckets[i].words
+            ..addAll(small.words)
+            ..sort((a, b) => a.freqRank.compareTo(b.freqRank));
+          // Don't advance i — the recipient bucket (now at position i) may
+          // still be smaller than lessonSize after receiving the extra words.
+        } else {
+          // No next bucket; fall back to the Everyday unit.
+          everyday.addAll(small.words);
+        }
+      } else {
+        i++;
+      }
+    }
+
+    // Build PathUnit objects from the (possibly merged) buckets.
+    final List<PathUnit> units = [];
+    for (final _UnitBucket bucket in buckets) {
+      units.add(
+        PathUnit(
+          key: bucket.key,
+          name: bucket.name,
+          categoryKey: bucket.categoryKey,
+          lessons: _splitIntoLessons(bucket.words, lessonSize),
+        ),
+      );
+    }
+
+    // Everyday unit is always last (never a merge source, only a destination).
     if (everyday.isNotEmpty) {
+      everyday.sort((a, b) => a.freqRank.compareTo(b.freqRank));
       units.add(
         PathUnit(
           key: kPathEverydayUnitKey,
@@ -192,4 +234,26 @@ abstract final class PathGenerator {
     }
     return lessons;
   }
+}
+
+// ── Private helper class ──────────────────────────────────────────────────────
+
+/// Mutable word accumulator used during unit construction in [PathGenerator].
+///
+/// Intentionally mutable so small adjacent buckets can be merged into this one
+/// before the words are cut into [PathLesson]s.
+final class _UnitBucket {
+  _UnitBucket(this.key, this.name, this.categoryKey, this.words);
+
+  /// Stable unit key ('basics', a category key from base.db, or 'everyday').
+  final String key;
+
+  /// Human-readable display name for the unit.
+  final String name;
+
+  /// Category key from base.db, or null for the Basics unit.
+  final String? categoryKey;
+
+  /// Accumulated words — mutable so adjacent small buckets can be merged in.
+  final List<PathWord> words;
 }

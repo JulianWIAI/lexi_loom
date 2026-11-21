@@ -1184,6 +1184,18 @@ abstract class AppLocalizations {
   /// **'The language pack for this language doesn\'t have enough vocabulary data to build a learning path yet.'**
   String get learnPathNoData;
 
+  /// Tooltip on the icon button that switches the learning path to list view.
+  ///
+  /// In en, this message translates to:
+  /// **'Show as list'**
+  String get learnPathToggleList;
+
+  /// Tooltip on the icon button that switches the learning path back to the winding visual.
+  ///
+  /// In en, this message translates to:
+  /// **'Show as path'**
+  String get learnPathToggleWinding;
+
   /// Button label to advance to the next word in the learn step.
   ///
   /// In en, this message translates to:

@@ -1,8 +1,8 @@
 /// One frequency band of the structured learning path.
 ///
-/// Level 1 covers ranks 1–1000, Level 2 covers 1001–2000, Level 3 covers
-/// 2001–3000.  Each level is split into [PathUnit]s and those into
-/// [PathLesson]s.
+/// Level 1 covers ranks 1–500, Level 2 covers 501–1000, up to six levels
+/// spanning the full core-3 000 vocabulary.  Each level is split into
+/// [PathUnit]s and those into [PathLesson]s.
 ///
 /// Architecture position: features/learn/path layer — pure data, no Flutter.
 library;
