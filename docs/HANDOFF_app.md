@@ -1121,3 +1121,163 @@ features/word_detail/
   related_words_provider.dart              new
   related_words_section.dart               new
 ```
+
+---
+
+### Session 2026-11-21 (Round 14) — Structured learning path (Items 1–7)
+
+**Test count: 371 passed, 1 skipped. `flutter analyze` clean.**
+
+Commits pushed to `feature/app-shell`:
+
+| Hash | Commit |
+|---|---|
+| _(Item 1)_ | `feat(D/Item1): path generator models + algorithm + 29 tests` |
+| _(Item 4)_ | `feat(D/Item4): PathProgress Drift table, migration v4, repository + 9 tests` |
+| _(Item 2)_ | `feat(D/Item2): learn tab path UI — SQL repo, providers, PathSection` |
+| _(Item 3)_ | `feat(D/Item3): lesson flow — state machine, steps, route + 11 tests` |
+| `f8b79b1` | `feat(D/Item5): language switch — path follows dictLanguageProvider, hidden for English` |
+| `02d63dd` | `feat(D/Item6): empty/error states in PathSection — distinguish no-pack vs too-small` |
+| _(Item 7)_ | `docs(D/Item7): structured path report + phone checklist` |
+
+---
+
+#### New architecture: features/learn/
+
+```
+features/learn/
+  learn_screen.dart             Updated: watches dictLanguageProvider, shows PathSection for non-English
+  path/
+    learning_path.dart          @immutable LearningPath(language, levels)
+    path_level.dart             @immutable PathLevel(number, units)
+    path_unit.dart              @immutable PathUnit(key, name, lessons)
+    path_lesson.dart            @immutable PathLesson(index, words)
+    path_word.dart              @immutable PathWord(lemmaId, text, pos, freqRank, categoryName?)
+    path_generator.dart         PathGenerator.generate() — pure Dart, no Flutter deps
+    path_repository.dart        Abstract PathRepository interface
+    sqlite_path_repository.dart ATTACH isolate path + two-step test fallback
+    path_repository_provider.dart  3 providers: pathRepositoryProvider, learningPathProvider, completedLessonsProvider
+    path_section.dart           ConsumerWidget: loading/error/no-pack/too-small/path states
+    path_level_section.dart     Collapsible level accordion (ExpansionTile)
+    path_lesson_tile.dart       Single lesson row: title + progress chip + Complete badge
+  lesson/
+    lesson_args.dart            @immutable LessonArgs(language, level, unitKey, unitName, lessonIndex, words)
+    lesson_flow_state.dart      sealed LessonFlowState: LessonLearning | LessonQuizzing | LessonSummary
+    lesson_flow_notifier.dart   LessonFlowNotifier + lessonArgsProvider + pathWordToVocabEntry()
+    lesson_screen.dart          Full-screen container; PopScope gate on quiz + unsaved summary
+    lesson_learn_step.dart      Word card with progress bar, Next / Start Quiz button
+    lesson_quiz_step.dart       MC or typing based on choiceOptions; TypingResult → SessionAnswer map
+    lesson_summary_step.dart    Score + Save to vocabulary + Done / Exit
+data/
+  user_database_provider.dart   Updated: pathProgressRepositoryProvider added
+  repositories/
+    path_progress_repository.dart  Drift repo: markLessonComplete (upsert), watchCompletedLessons, resetLanguage
+```
+
+**New Drift migration (v4):**
+```sql
+CREATE TABLE path_progress_entries (
+  id INTEGER NOT NULL AUTO PRIMARY KEY,
+  language TEXT NOT NULL,
+  level INTEGER NOT NULL,
+  unit_key TEXT NOT NULL,
+  lesson_index INTEGER NOT NULL,
+  completed_at INTEGER NOT NULL,
+  UNIQUE(language, level, unit_key, lesson_index)
+);
+```
+Conflict resolved with `DoUpdate` targeting the composite unique key (not the auto id).
+
+---
+
+#### Path structure from fixture/debug packs *(not real production packs)*
+
+The debug packs in `app/assets/db/` are small fixtures, not full pipeline output.
+Numbers below are from `pack_de.db` (49 core words) and `pack_es.db` (41 core words).
+
+| Language | Core words | Levels | Units (L1) | Lessons (L1) |
+|---|---|---|---|---|
+| DE (fixture) | 49 | 1 | 7 | 10 |
+| ES (fixture) | 41 | 1 | 7 | 9 |
+
+Level 1 unit breakdown (fixture data):
+
+| Unit | DE words | ES words |
+|---|---|---|
+| Basics (grammar) | 1 | 1 |
+| Animals | 2 | 2 |
+| Body | 3 | 2 |
+| Finance | 1 | 1 |
+| Home | 3 | 4 |
+| Work | 1 | 1 |
+| Everyday words | 38 | 30 |
+
+**Expected with full pipeline packs (not yet measured):**
+Real packs should have ~3 000 core words per language → 3 levels × ~6–10 units × ~10 lessons per unit.
+Actual numbers must be measured after pushing real packs and reviewing `buildPath` debug output:
+```
+[LexiLoom] buildPath(de): N ms  (3000 core words, isolate/attach)
+```
+
+**Open item for data-pipeline session:**
+Confirm that `is_core=1` rows in real `pack_de.db` / `pack_es.db` have `category_name`
+populated (requires `idx_concept_category_cat` on `base.db`).  If category coverage is <30%
+of core words, most content lands in "Everyday words" units — acceptable for MVP but
+worth checking against the category table in the round-9 `validate` output.
+
+---
+
+#### Lesson flow design notes
+
+- **Quiz mode selection:** even-index queue positions → MC (when ≥4 words in original
+  lesson); odd-index → Typing.  Wrong-answer retries alternate the mode.
+- **MC distractors:** `SessionItem.choiceOptions` populated by `LessonFlowNotifier._buildQuiz`
+  — picks 3 random other entries from the quiz pool as distractors (falls back to Typing
+  when pool is too small for 4 choices).
+- **`close` answer:** treated as correct (increments masteredCount, removes from queue).
+  `SessionAnswer.close` = Levenshtein distance 1 from expected answer.
+- **saveAndFinish:** calls `vocabRepository.add()` for each lesson word, then
+  `pathProgressRepository.markLessonComplete()`.  Both are fire-and-forget within the notifier;
+  `LessonSummary.saved` flips to true on completion so the Done button appears.
+- **PopScope gate:** `canPop = true` only in `LessonLearning` or `LessonSummary(saved: true)`.
+  Any other state shows a confirmation dialog before pop.
+
+---
+
+#### Manual checklist for TFY LX1 (Round 14 additions)
+
+Push real packs first: `.\app\tool\push_debug_packs.ps1`
+
+16. Open **Learn tab** with dictionary language set to **German**.
+    - A "Learning Path" section should appear above "My Vocabulary".
+    - Loading spinner visible briefly, then path levels and a "Continue" button.
+    - Switch dictionary language to **English** in Settings → path section disappears.
+
+17. Tap **Continue** on the first incomplete lesson.
+    - Lesson screen opens (full-screen, AppBar shows "Body · Lesson 1" or similar).
+    - Word cards show German headword + English gloss + category chip.
+    - **Next** button advances cards; progress bar updates.
+    - After last card, the button changes to "Start Quiz".
+
+18. Work through the quiz.
+    - For each item: either a multiple-choice card (4 options) or a typing card, alternating.
+    - Correct tap/submission → green feedback → "Next" → next item.
+    - Wrong → red feedback → item re-added to queue.
+    - Progress bar fills as masteredCount / totalWords grows.
+
+19. After all words mastered, **Summary screen** appears.
+    - Score shown (e.g. "8 / 10").
+    - Tap "Save N words" → words added to vocabulary; button changes to "Done".
+    - Tap "Done" → back to Learn tab; lesson tile shows green checkmark.
+
+20. During quiz, tap the hardware/gesture **Back** button.
+    - Confirmation dialog: "Exit lesson? Your progress will be lost."
+    - Cancel → stays in quiz.  Exit → pops back to Learn tab; lesson NOT marked complete.
+
+21. Watch `flutter run` console for:
+    ```
+    [LexiLoom] buildPath(de): N ms  (N core words, isolate/attach)
+    ```
+    Record N (core words) and timing here: `_____ core words, _____ ms`.
+    If fewer than 500 core words appear, the real pack may need a `validate` run to
+    confirm `is_core=1` rows are populated correctly.
