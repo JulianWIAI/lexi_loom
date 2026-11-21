@@ -641,8 +641,12 @@ class _TargetLanguagesTile extends StatelessWidget {
                 next.remove(lang.code);
               }
               if (next.isEmpty) {
-                ScaffoldMessenger.of(context)
-                    .showSnackBar(SnackBar(content: Text(atLeastOneError)));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(atLeastOneError),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
                 return;
               }
               onChanged(next);

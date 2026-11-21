@@ -623,11 +623,15 @@ void _showAddToVocabSheet(
               .read(vocabRepositoryProvider)
               .add(language: dictLang, headwordText: hw.text, englishGloss: '');
           if (context.mounted) {
+            final l10n = AppLocalizations.of(context)!;
+            ScaffoldMessenger.of(context).clearSnackBars();
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text('"${hw.text}" added to vocabulary'),
+                content: Text(l10n.vocabAdded),
+                duration: const Duration(seconds: 4),
+                behavior: SnackBarBehavior.floating,
                 action: SnackBarAction(
-                  label: 'Undo',
+                  label: l10n.vocabUndo,
                   onPressed: () => ref
                       .read(vocabRepositoryProvider)
                       .removeByKey(dictLang, hw.text, ''),

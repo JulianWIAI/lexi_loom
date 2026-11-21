@@ -69,6 +69,7 @@ class SpeakerButton extends ConsumerWidget {
       // The widget might have been unmounted while awaiting; guard before
       // calling ScaffoldMessenger which needs a live BuildContext.
       if (!context.mounted) return;
+      ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -76,6 +77,7 @@ class SpeakerButton extends ConsumerWidget {
             'Install it in Settings > Accessibility > Text-to-speech.',
           ),
           duration: const Duration(seconds: 4),
+          behavior: SnackBarBehavior.floating,
         ),
       );
       return;

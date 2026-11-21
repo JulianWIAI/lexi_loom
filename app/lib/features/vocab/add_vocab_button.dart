@@ -107,9 +107,12 @@ class AddVocabButton extends ConsumerWidget {
       );
       await repo.removeById(target.id);
       if (context.mounted) {
+        ScaffoldMessenger.of(context).clearSnackBars();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(l10n.vocabRemoved),
+            duration: const Duration(seconds: 4),
+            behavior: SnackBarBehavior.floating,
             action: SnackBarAction(
               label: l10n.vocabUndo,
               onPressed: () => repo.add(
@@ -134,9 +137,12 @@ class AddVocabButton extends ConsumerWidget {
         categoryName: categoryName,
       );
       if (context.mounted) {
+        ScaffoldMessenger.of(context).clearSnackBars();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(l10n.vocabAdded),
+            duration: const Duration(seconds: 4),
+            behavior: SnackBarBehavior.floating,
             action: SnackBarAction(
               label: l10n.vocabUndo,
               onPressed: () =>

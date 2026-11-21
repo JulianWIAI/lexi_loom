@@ -140,6 +140,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                         .read(compareTrayProvider.notifier)
                         .add(CompareEntry(text: hw.text, dictLang: dictLang));
                     if (!added && mounted) {
+                      ScaffoldMessenger.of(context).clearSnackBars();
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text(
@@ -147,6 +148,8 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                                 ? 'Tray full — remove a word first'
                                 : '"${hw.text}" is already in the tray',
                           ),
+                          duration: const Duration(seconds: 4),
+                          behavior: SnackBarBehavior.floating,
                         ),
                       );
                     }

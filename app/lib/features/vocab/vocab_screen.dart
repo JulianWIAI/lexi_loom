@@ -362,9 +362,12 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
   /// Removes the entry and shows an undo snackbar.
   void _onDismissed(BuildContext ctx, VocabRepository repo, VocabEntry entry) {
     repo.removeById(entry.id);
+    ScaffoldMessenger.of(ctx).clearSnackBars();
     ScaffoldMessenger.of(ctx).showSnackBar(
       SnackBar(
         content: Text(AppLocalizations.of(ctx)!.vocabDeletedSnackbar),
+        duration: const Duration(seconds: 4),
+        behavior: SnackBarBehavior.floating,
         action: SnackBarAction(
           label: AppLocalizations.of(ctx)!.vocabUndo,
           onPressed: () => repo.add(

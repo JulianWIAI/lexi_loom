@@ -252,8 +252,12 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
           );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Translation failed: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Translation failed: $e'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -268,8 +272,12 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
       await svc.ensureModel(_toLang);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Download failed: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Download failed: $e'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     } finally {
       if (mounted) setState(() => _downloading = false);
     }
@@ -712,10 +720,12 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: output));
                 if (!mounted) return;
+                ScaffoldMessenger.of(context).clearSnackBars();
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
                     content: Text('Copied'),
                     duration: Duration(seconds: 1),
+                    behavior: SnackBarBehavior.floating,
                   ),
                 );
               },
@@ -762,11 +772,15 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
           englishGloss: gloss,
         );
     if (!mounted) return;
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('"$sourceText" added to vocabulary'),
+        content: Text(l10n.vocabAdded),
+        duration: const Duration(seconds: 4),
+        behavior: SnackBarBehavior.floating,
         action: SnackBarAction(
-          label: 'Undo',
+          label: l10n.vocabUndo,
           onPressed: () => ref
               .read(vocabRepositoryProvider)
               .removeByKey(_fromLang, sourceText, gloss),
