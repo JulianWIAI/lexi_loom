@@ -1,37 +1,95 @@
-/// Stub lesson screen for the structured learning path.
+/// Full-screen lesson flow for the structured learning path.
 ///
-/// Displays a loading indicator while the full lesson UI is being built in
-/// Item 3.  The AppBar already shows the unit name and lesson number so the
-/// user can verify navigation is working.
+/// Wraps the three lesson steps — learn, quiz, summary — in a single Scaffold.
+/// The [LessonFlowNotifier] drives which step is shown.  A [PopScope] intercepts
+/// the back gesture during the quiz step and shows a confirmation dialog before
+/// discarding unsaved progress.
 ///
-/// Architecture position: features/learn/lesson layer — routed to by
-/// [kRouteLesson] in router.dart.
+/// **Routing**: the route builder in [router.dart] wraps this screen in a
+/// [ProviderScope] that overrides [lessonArgsProvider] with the [LessonArgs]
+/// passed via [GoRouterState.extra].
+///
+/// Architecture position: features/learn/lesson layer.
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../l10n/app_localizations.dart';
 import 'lesson_args.dart';
+import 'lesson_flow_notifier.dart';
+import 'lesson_flow_state.dart';
+import 'lesson_learn_step.dart';
+import 'lesson_quiz_step.dart';
+import 'lesson_summary_step.dart';
 
-/// Full-screen lesson view reached by tapping a [PathLessonTile].
-///
-/// This is a placeholder that will be replaced in Item 3 with the
-/// interactive learn/quiz flow.
-class LessonScreen extends StatelessWidget {
+/// Full-screen container for the lesson flow.
+class LessonScreen extends ConsumerWidget {
   /// Creates the lesson screen.
-  const LessonScreen({super.key, required this.args});
-
-  /// All data needed to run this lesson, passed via [GoRouterState.extra].
-  final LessonArgs args;
+  const LessonScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        // Shows "Body · Lesson 2" style title so navigation can be verified
-        // before the full lesson UI is implemented.
-        title: Text('${args.unitName} · Lesson ${args.lessonIndex + 1}'),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final LessonFlowState flowState = ref.watch(lessonFlowProvider);
+    final LessonArgs args = ref.read(lessonArgsProvider);
+
+    // Allow free pop only in the learn step or after the lesson is saved.
+    final bool canPopFreely = switch (flowState) {
+      LessonLearning() => true,
+      LessonSummary(saved: true) => true,
+      _ => false,
+    };
+
+    return PopScope(
+      canPop: canPopFreely,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final bool confirmed = await _confirmExit(context, l10n);
+        if (confirmed && context.mounted) context.pop();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            switch (flowState) {
+              LessonLearning() =>
+                '${args.unitName} · Lesson ${args.lessonIndex + 1}',
+              LessonQuizzing() => 'Quiz',
+              LessonSummary() => 'Summary',
+            },
+          ),
+        ),
+        body: switch (flowState) {
+          LessonLearning s => LessonLearnStep(state: s),
+          LessonQuizzing s => LessonQuizStep(state: s),
+          LessonSummary s => LessonSummaryStep(state: s),
+        },
       ),
-      body: const Center(child: CircularProgressIndicator()),
     );
+  }
+
+  /// Shows an AlertDialog asking the user to confirm leaving mid-lesson.
+  ///
+  /// Returns true when the user taps the Exit action.
+  Future<bool> _confirmExit(BuildContext context, AppLocalizations l10n) async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.lessonExitTitle),
+        content: Text(l10n.lessonExitBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.lessonExitCancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l10n.lessonExitConfirm),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
   }
 }

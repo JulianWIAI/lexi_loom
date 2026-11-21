@@ -1177,6 +1177,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lesson {n}'**
   String learnPathLesson(int n);
+
+  /// Button label to advance to the next word in the learn step.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get lessonNextWord;
+
+  /// Button label on the last learn card — starts the quiz step.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Quiz'**
+  String get lessonStartQuiz;
+
+  /// Button label to advance past quiz feedback to the next question.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get lessonNext;
+
+  /// Title of the confirmation dialog shown when the user tries to leave mid-lesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit lesson?'**
+  String get lessonExitTitle;
+
+  /// Body text of the exit-lesson confirmation dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Your progress in this lesson will not be saved.'**
+  String get lessonExitBody;
+
+  /// Confirm button in the exit-lesson dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit'**
+  String get lessonExitConfirm;
+
+  /// Cancel button in the exit-lesson dialog — stays in the lesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep going'**
+  String get lessonExitCancel;
+
+  /// Score line on the lesson summary screen.
+  ///
+  /// In en, this message translates to:
+  /// **'{correct} / {total} correct'**
+  String lessonScore(int correct, int total);
+
+  /// Button on the lesson summary that saves all words to the user's vocabulary.
+  ///
+  /// In en, this message translates to:
+  /// **'Save {n} words to vocabulary'**
+  String lessonSaveWords(int n);
+
+  /// Button on the lesson summary after words have been saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get lessonDone;
 }
 
 class _AppLocalizationsDelegate

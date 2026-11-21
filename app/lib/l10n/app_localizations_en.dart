@@ -613,4 +613,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String learnPathLesson(int n) {
     return 'Lesson $n';
   }
+
+  @override
+  String get lessonNextWord => 'Next';
+
+  @override
+  String get lessonStartQuiz => 'Start Quiz';
+
+  @override
+  String get lessonNext => 'Next';
+
+  @override
+  String get lessonExitTitle => 'Exit lesson?';
+
+  @override
+  String get lessonExitBody =>
+      'Your progress in this lesson will not be saved.';
+
+  @override
+  String get lessonExitConfirm => 'Exit';
+
+  @override
+  String get lessonExitCancel => 'Keep going';
+
+  @override
+  String lessonScore(int correct, int total) {
+    return '$correct / $total correct';
+  }
+
+  @override
+  String lessonSaveWords(int n) {
+    return 'Save $n words to vocabulary';
+  }
+
+  @override
+  String get lessonDone => 'Done';
 }

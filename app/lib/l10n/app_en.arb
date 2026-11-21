@@ -758,5 +758,62 @@
     "placeholders": {
       "n": { "type": "int", "description": "1-based lesson number within the unit." }
     }
+  },
+
+  "lessonNextWord": "Next",
+  "@lessonNextWord": {
+    "description": "Button label to advance to the next word in the learn step."
+  },
+
+  "lessonStartQuiz": "Start Quiz",
+  "@lessonStartQuiz": {
+    "description": "Button label on the last learn card — starts the quiz step."
+  },
+
+  "lessonNext": "Next",
+  "@lessonNext": {
+    "description": "Button label to advance past quiz feedback to the next question."
+  },
+
+  "lessonExitTitle": "Exit lesson?",
+  "@lessonExitTitle": {
+    "description": "Title of the confirmation dialog shown when the user tries to leave mid-lesson."
+  },
+
+  "lessonExitBody": "Your progress in this lesson will not be saved.",
+  "@lessonExitBody": {
+    "description": "Body text of the exit-lesson confirmation dialog."
+  },
+
+  "lessonExitConfirm": "Exit",
+  "@lessonExitConfirm": {
+    "description": "Confirm button in the exit-lesson dialog."
+  },
+
+  "lessonExitCancel": "Keep going",
+  "@lessonExitCancel": {
+    "description": "Cancel button in the exit-lesson dialog — stays in the lesson."
+  },
+
+  "lessonScore": "{correct} / {total} correct",
+  "@lessonScore": {
+    "description": "Score line on the lesson summary screen.",
+    "placeholders": {
+      "correct": { "type": "int", "description": "Number of words answered correctly." },
+      "total": { "type": "int", "description": "Total words in the lesson." }
+    }
+  },
+
+  "lessonSaveWords": "Save {n} words to vocabulary",
+  "@lessonSaveWords": {
+    "description": "Button on the lesson summary that saves all words to the user's vocabulary.",
+    "placeholders": {
+      "n": { "type": "int", "description": "Number of words in the lesson." }
+    }
+  },
+
+  "lessonDone": "Done",
+  "@lessonDone": {
+    "description": "Button on the lesson summary after words have been saved."
   }
 }

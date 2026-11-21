@@ -37,6 +37,7 @@ import '../features/settings/speech_models_screen.dart';
 import '../features/splash/splash_screen.dart';
 import '../features/translate/translate_screen.dart';
 import '../features/learn/lesson/lesson_args.dart';
+import '../features/learn/lesson/lesson_flow_notifier.dart';
 import '../features/learn/lesson/lesson_screen.dart';
 import '../features/word_detail/word_detail_args.dart';
 import '../features/word_detail/word_detail_screen.dart';
@@ -174,13 +175,18 @@ final GoRouter appRouter = GoRouter(
 
     // Lesson screen — full-screen push outside the shell so it has its own
     // AppBar without the bottom navigation bar.  Navigation args are passed
-    // via GoRouterState.extra as a LessonArgs instance.
+    // via GoRouterState.extra as a LessonArgs instance.  A scoped ProviderScope
+    // overrides [lessonArgsProvider] so LessonFlowNotifier can read the args
+    // without them being passed down through the widget tree.
     GoRoute(
       path: '/lesson',
       name: kRouteLesson,
       builder: (BuildContext context, GoRouterState state) {
         final LessonArgs args = state.extra! as LessonArgs;
-        return LessonScreen(args: args);
+        return ProviderScope(
+          overrides: [lessonArgsProvider.overrideWithValue(args)],
+          child: const LessonScreen(),
+        );
       },
     ),
 
