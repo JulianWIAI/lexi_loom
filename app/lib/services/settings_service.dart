@@ -16,6 +16,7 @@ library;
 
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/constants.dart';
@@ -237,11 +238,22 @@ class SettingsService {
   /// Number of days added to [DateTime.now()] when constructing the SRS clock.
   ///
   /// Used in Settings → Developer → "Advance practice clock by 1 day" so
-  /// box intervals can be tested in one sitting.  Always 0 in release builds.
-  int getDebugClockOffsetDays() =>
-      _prefs.getInt(kPrefDebugClockOffsetDays) ?? 0;
+  /// box intervals can be tested in one sitting.
+  ///
+  /// **Always returns 0 in release builds** (enforced by the [kDebugMode]
+  /// compile-time constant so the value is dead-code-eliminated at build time).
+  /// The developer tile that calls [setDebugClockOffsetDays] is also hidden in
+  /// release by the same constant in `settings_screen.dart`.
+  int getDebugClockOffsetDays() {
+    // kDebugMode is a compile-time constant: the else branch is eliminated in
+    // release builds, making any stored offset unreachable.
+    if (!kDebugMode) return 0;
+    return _prefs.getInt(kPrefDebugClockOffsetDays) ?? 0;
+  }
 
-  /// Persists [days].
-  Future<void> setDebugClockOffsetDays(int days) =>
-      _prefs.setInt(kPrefDebugClockOffsetDays, days);
+  /// Persists [days] (no-op in release builds).
+  Future<void> setDebugClockOffsetDays(int days) async {
+    if (!kDebugMode) return;
+    await _prefs.setInt(kPrefDebugClockOffsetDays, days);
+  }
 }

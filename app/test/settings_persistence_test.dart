@@ -6,6 +6,7 @@
 /// value has been stored, and that a set/get round-trip produces the same value.
 library;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -100,6 +101,39 @@ void main() {
       final svc2 = await SettingsService.create();
       expect(svc2.getDictLanguage(), 'fr');
       expect(svc2.getThemeMode(), 'light');
+    });
+  });
+
+  group('SettingsService debug clock offset — release-mode guard', () {
+    // The guard in getDebugClockOffsetDays() / setDebugClockOffsetDays() uses
+    // kDebugMode, a compile-time constant that is true in every test/debug
+    // build and false only in --release builds.  Direct testing of the release
+    // path is therefore impossible from within the test runner (which always
+    // runs in debug mode).  Instead these tests verify:
+    //   1. In debug mode (the only mode tests run in) the stored value is
+    //      returned normally — exercising the kDebugMode == true branch.
+    //   2. The release path is documented and enforced by the guard itself:
+    //      `if (!kDebugMode) return 0;` in both getter and setter.
+    //   3. The developer tile in settings_screen.dart is wrapped in
+    //      `if (kDebugMode || !kReleaseMode)`, hiding it in release builds.
+
+    test('default is 0', () async {
+      final svc = await SettingsService.create();
+      expect(svc.getDebugClockOffsetDays(), 0);
+    });
+
+    test('set/get round-trip in debug mode', () async {
+      final svc = await SettingsService.create();
+      await svc.setDebugClockOffsetDays(3);
+      // In debug mode (kDebugMode == true) the stored value is returned.
+      expect(svc.getDebugClockOffsetDays(), 3);
+    });
+
+    test('kDebugMode is true in test environment', () {
+      // Documents the limitation: tests always run in debug mode so the
+      // release branch (`if (!kDebugMode) return 0`) cannot be exercised here.
+      // The guard is enforced by the compile-time constant at release build time.
+      expect(kDebugMode, isTrue);
     });
   });
 }
