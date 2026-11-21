@@ -107,6 +107,7 @@ class _SessionBody extends ConsumerWidget {
       body = TypingWidget(
         key: ValueKey('typing-${item.entry.id}'),
         item: item,
+        direction: state.direction,
         onSubmit: notifier.submitTyping,
         onNext: notifier.next,
       );

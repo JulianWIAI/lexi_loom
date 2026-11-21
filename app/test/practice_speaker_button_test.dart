@@ -191,6 +191,7 @@ void main() {
             return _wrap(
               TypingWidget(
                 item: item,
+                direction: kPracticeDirectionEnFirst,
                 onSubmit: (_) {
                   outerSetState(
                     () => item = item.withAnswer(SessionAnswer.correct),

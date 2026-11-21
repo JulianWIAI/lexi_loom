@@ -151,6 +151,13 @@ class PracticeSessionNotifier extends AsyncNotifier<PracticeSessionState> {
 
   /// Evaluates [typed] against the expected word and records the answer.
   ///
+  /// Direction-aware:
+  ///   - [kPracticeDirectionForeignFirst]: user sees the foreign word and types
+  ///     English.  Any ' / '-separated headword in [VocabEntry.englishGloss]
+  ///     is accepted via [TypingComparator.compareAny].
+  ///   - [kPracticeDirectionEnFirst]: user sees the English headwords and types
+  ///     the foreign word.  Exact (normalised) match via [TypingComparator.compare].
+  ///
   /// Close answers (one edit away) count as correct for SRS advancement.
   /// Does not advance — the UI waits for [next].
   Future<void> submitTyping(String typed) {
@@ -159,9 +166,21 @@ class PracticeSessionNotifier extends AsyncNotifier<PracticeSessionState> {
       return Future.value();
     }
 
-    // Typing mode always tests the foreign headword regardless of direction.
-    final String expected = s.currentItem!.entry.headwordText;
-    final TypingResult result = TypingComparator.compare(typed, expected);
+    final VocabEntry entry = s.currentItem!.entry;
+    final TypingResult result;
+
+    if (s.direction == kPracticeDirectionForeignFirst) {
+      // User sees the foreign word and must type any English headword.
+      // Split on ' / ' to get individual accepted alternatives.
+      // Fall back to headwordText for migrated entries where englishGloss is ''.
+      final List<String> accepted = entry.englishGloss.isEmpty
+          ? [entry.headwordText]
+          : entry.englishGloss.split(' / ');
+      result = TypingComparator.compareAny(typed, accepted);
+    } else {
+      // User sees English headwords and must type the foreign headword.
+      result = TypingComparator.compare(typed, entry.headwordText);
+    }
 
     final SessionAnswer answer = switch (result) {
       TypingResult.correct => SessionAnswer.correct,

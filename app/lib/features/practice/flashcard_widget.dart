@@ -86,6 +86,12 @@ class FlashcardWidget extends StatelessWidget {
                                     ? 'English'
                                     : entry.language.toUpperCase(),
                                 color: theme.colorScheme.primaryContainer,
+                                // Show the sense definition as a secondary hint
+                                // on the English-answer side so the user can
+                                // confirm they recalled the right meaning.
+                                definition: foreignFirst
+                                    ? entry.senseDefinition
+                                    : null,
                               )
                             : _CardFace(
                                 key: const ValueKey('front'),
@@ -151,12 +157,18 @@ class _CardFace extends StatelessWidget {
     required this.label,
     required this.color,
     this.hint,
+    this.definition,
   });
 
   final String text;
   final String label;
   final Color color;
+
+  /// Secondary prompt shown on the front face before the user reveals the answer.
   final String? hint;
+
+  /// Sense definition shown below the answer on the back face.
+  final String? definition;
 
   @override
   Widget build(BuildContext context) {
@@ -190,6 +202,16 @@ class _CardFace extends StatelessWidget {
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
+            ),
+          ],
+          if (definition != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              definition!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
             ),
           ],
         ],

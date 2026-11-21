@@ -31,24 +31,45 @@ class VocabEntryRow extends StatelessWidget {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final ColorScheme colors = Theme.of(context).colorScheme;
     // Show the gloss only when it is non-empty (migrated favorites have '').
-    final String? gloss = entry.englishGloss.isEmpty
-        ? null
-        : entry.englishGloss;
+    final String? gloss = entry.englishGloss.isEmpty ? null : entry.englishGloss;
+    final String? definition = entry.senseDefinition;
     final AppLocalizations l10n = AppLocalizations.of(context)!;
+
+    // Build a two-line subtitle: English headwords on the first line (normal
+    // weight), sense definition on the second line (small grey).  Show only
+    // when there is content to display.
+    Widget? subtitle;
+    if (gloss != null || definition != null) {
+      subtitle = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (gloss != null)
+            Text(
+              gloss,
+              style: textTheme.bodySmall?.copyWith(
+                color: colors.onSurface,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          if (definition != null)
+            Text(
+              definition,
+              style: textTheme.labelSmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+        ],
+      );
+    }
 
     return ListTile(
       leading: _LangBadge(lang: entry.language),
       title: Text(entry.headwordText, style: textTheme.bodyLarge),
-      subtitle: gloss != null
-          ? Text(
-              gloss,
-              style: textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            )
-          : null,
+      subtitle: subtitle,
       trailing: SpeakerButton(
         text: entry.headwordText,
         langCode: entry.language,

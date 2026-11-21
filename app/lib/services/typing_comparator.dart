@@ -52,6 +52,29 @@ class TypingComparator {
     return dist == 1 ? TypingResult.close : TypingResult.wrong;
   }
 
+  /// Compares [typed] against each string in [accepted] and returns the best
+  /// result.
+  ///
+  /// Used in foreign-first typing mode where [englishGloss] may contain
+  /// several headwords joined with ' / ' (e.g. 'hand / arm').  The caller
+  /// should split the gloss on ' / ' and pass the parts as [accepted].
+  ///
+  /// Evaluation order:
+  ///   1. Any [TypingResult.correct] match → return [TypingResult.correct] immediately.
+  ///   2. Best non-correct result across all alternatives (may be [close] or [wrong]).
+  ///
+  /// Returns [TypingResult.wrong] when [accepted] is empty.
+  static TypingResult compareAny(String typed, List<String> accepted) {
+    if (accepted.isEmpty) return TypingResult.wrong;
+    TypingResult best = TypingResult.wrong;
+    for (final String a in accepted) {
+      final TypingResult r = compare(typed, a);
+      if (r == TypingResult.correct) return r;
+      if (r == TypingResult.close) best = TypingResult.close;
+    }
+    return best;
+  }
+
   /// Normalises a word for comparison: trim → lowercase → strip diacritics.
   static String normalise(String word) => _normalise(word);
 

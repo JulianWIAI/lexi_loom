@@ -13,6 +13,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../core/constants.dart';
 import '../../data/user_database.dart';
 import '../word_detail/speaker_button.dart';
 import 'session_item.dart';
@@ -23,12 +24,18 @@ class TypingWidget extends StatefulWidget {
   const TypingWidget({
     super.key,
     required this.item,
+    required this.direction,
     required this.onSubmit,
     required this.onNext,
   });
 
   /// The current session item.
   final SessionItem item;
+
+  /// Practice direction ([kPracticeDirectionForeignFirst] or
+  /// [kPracticeDirectionEnFirst]).  Controls which side is the prompt and
+  /// what the expected answer is.
+  final String direction;
 
   /// Called with the user's typed string when they tap "Check".
   final void Function(String typed) onSubmit;
@@ -67,6 +74,8 @@ class _TypingWidgetState extends State<TypingWidget> {
     final VocabEntry entry = widget.item.entry;
     final bool answered = widget.item.isAnswered;
     final SessionAnswer answer = widget.item.answer;
+    final bool foreignFirst =
+        widget.direction == kPracticeDirectionForeignFirst;
 
     // Feedback color and label.
     Color? feedbackColor;
@@ -87,9 +96,26 @@ class _TypingWidgetState extends State<TypingWidget> {
       }
     }
 
-    final String prompt = entry.englishGloss.isEmpty
-        ? entry.headwordText
-        : entry.englishGloss;
+    // Direction-aware prompt and expected-answer text.
+    // foreign-first: show the foreign word, ask for the English translation.
+    // en-first: show the English headwords, ask for the foreign word.
+    final String promptText;
+    final String promptLabel;
+    final String expectedText;
+    if (foreignFirst) {
+      promptText = entry.headwordText;
+      promptLabel = 'Translate to English:';
+      // Show all accepted alternatives in the feedback row.
+      expectedText = entry.englishGloss.isEmpty
+          ? entry.headwordText
+          : entry.englishGloss;
+    } else {
+      promptText = entry.englishGloss.isEmpty
+          ? entry.headwordText
+          : entry.englishGloss;
+      promptLabel = 'Translate to ${entry.language.toUpperCase()}:';
+      expectedText = entry.headwordText;
+    }
 
     return Padding(
       padding: const EdgeInsets.all(24),
@@ -104,14 +130,14 @@ class _TypingWidgetState extends State<TypingWidget> {
               child: Column(
                 children: [
                   Text(
-                    'Translate to ${entry.language.toUpperCase()}:',
+                    promptLabel,
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    prompt,
+                    promptText,
                     style: theme.textTheme.headlineMedium,
                     textAlign: TextAlign.center,
                   ),
@@ -136,7 +162,7 @@ class _TypingWidgetState extends State<TypingWidget> {
             autofocus: true,
           ),
           const SizedBox(height: 16),
-          // Feedback row
+          // Feedback row (shown after submission)
           if (answered) ...[
             Container(
               padding: const EdgeInsets.all(12),
@@ -168,7 +194,7 @@ class _TypingWidgetState extends State<TypingWidget> {
                   ),
                   if (answer != SessionAnswer.correct)
                     Text(
-                      'Expected: ${entry.headwordText}',
+                      'Expected: $expectedText',
                       style: theme.textTheme.bodyMedium,
                     ),
                 ],
