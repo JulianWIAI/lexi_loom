@@ -1124,9 +1124,92 @@ features/word_detail/
 
 ---
 
+### Session 2026-11-20/21 (Rounds 10–13) — Vocabulary, SRS, practice, design
+
+Rounds 10–13 are grouped here because HANDOFF was not updated after each one.
+Commits are on `feature/app-shell`; hashes are from `git log --oneline`.
+
+---
+
+#### Round 10 — Vocabulary tab + SRS engine
+
+| Hash | Commit |
+|---|---|
+| `41e4da3` | `feat(vocab): schema v2 — vocab_entry table + repository + 16 unit tests` |
+| `76c49f3` | `feat(vocab): vocabulary tab UI — screen, add button, nav, browse long-press` |
+| `a46ebd8` | `feat(translate): Add to vocabulary bookmark action on translation output` |
+| `42a0591` | `test(vocab): widget tests for VocabScreen (empty state, language filter, swipe-delete+undo)` |
+| `77b1fbe` | `feat(srs): SRS service + typing comparator + 29 unit tests` |
+| `73f2632` | `feat(vocab): SRS vocabulary trainer — sessions, practice screens, vocab stats` |
+
+- **`vocab_entry` Drift table** — stores saved words per language with Leitner-box SRS state (box 0–5, streak, addedAt, reviewedAt, dueDate).
+- **Vocabulary tab** — browse saved words filtered by language, long-press any headword to add, swipe-to-delete with undo snackbar.
+- **SRS service** (`SrsService`) — schedules next review: correct = advance box + double interval, wrong = reset to box 1.
+- **`TypingComparator`** — Levenshtein-based string comparison returning `TypingResult.correct / close / wrong`.
+- **Practice sessions** — session item queue, correct/wrong/close answer recording, session summary with per-language stats.
+- **"Add to vocabulary"** on the Translate tab output for quick one-tap saving.
+
+---
+
+#### Round 11 — Practice polish + daily reminder
+
+| Hash | Commit |
+|---|---|
+| `1ea531b` | `feat(settings): daily practice reminder + debug clock-advance` |
+| `951c1c6` | `fix(notifications): use inexact alarm, remove SCHEDULE_EXACT_ALARM` |
+| `c9090f0` | `fix(debug): enforce kDebugMode guard in getDebugClockOffsetDays + test` |
+| `bb42550` | `feat(practice): empty-session view, choice-fallback banner, edge-case tests` |
+| `abbdd4f` | `fix(android): enable core library desugaring for flutter_local_notifications` |
+| `32a4016` | `fix(practice): push practice route so Done/back pop returns to vocab screen` |
+
+- **Daily practice reminder** — `flutter_local_notifications` with time picker in Settings; debug clock-advance tile (kDebugMode-only) shifts SRS due-dates forward for testing without waiting real days.
+- **Inexact alarm** — Android 12+ `SCHEDULE_EXACT_ALARM` permission removed; uses inexact alarm (OS-managed delivery) which requires no manifest permission.
+- **Empty-session view** — shown when no words are due; fallback banner when too few entries for multiple-choice mode.
+
+---
+
+#### Round 12 — Start sheet, TTS in practice, schema v3, vocab headwords
+
+| Hash | Commit |
+|---|---|
+| `78575b2` | `feat(practice): PracticeStartSheet with mode/direction/cap selection` |
+| `bcf576e` | `feat(practice): add SpeakerButton to flashcard, choice, and typing widgets` |
+| `0aabe84` | `feat(schema): add senseDefinition column, schema v3` |
+| `62362c8` | `feat(vocab): extract English headwords as the vocab englishGloss key` |
+| `8f3b616` | `feat(vocab/practice): display headwords + definition; direction-aware typing` |
+| `4bd177c` | `feat(vocab): VocabReResolver back-fills English headwords for pre-v3 entries` |
+| `7364949` | `fix(history): add undo snackbar on swipe-delete + Clear History menu` |
+| `97b854e` | `fix(ux): floating snackbars with clearSnackBars to prevent stacking` |
+
+- **`PracticeStartSheet`** — modal bottom sheet before each session: mode (flashcard / choice / typing / dictation), direction (foreign→EN or EN→foreign), cap (10/20/30/50 cards).
+- **Speaker buttons** in every practice widget (flashcard front/back, choice option, typing prompt) — correct voice for the language shown.
+- **Schema v3** — `senseDefinition` column added to `vocab_entry`; `VocabReResolver` back-fills `englishGloss` for older entries so the practice screen always shows the English meaning as a prompt.
+- **Direction-aware typing** — `kPracticeDirectionEnFirst` / `kPracticeDirectionForeignFirst` controls which side is prompted and which is validated.
+
+---
+
+#### Round 13 — Design tokens, flashcard redesign, 4-tab nav, speech recognition, dictation
+
+| Hash | Commit |
+|---|---|
+| `ff4441a` | `feat(theme): design tokens — explicit Material 3 ColorScheme` |
+| `ca563f3` | `feat(theme): category accent colors — muted hue map for all 12 fixture keys` |
+| `334b88f` | `feat(practice): flashcard visual redesign — 3D flip, category header band` |
+| `5eaa610` | `feat(nav): consolidate to 4 tabs — Dictionary (SegmentedButton), Translate, Learn, Settings` |
+| `d5512e7` | `feat(practice): speaker rule — direction-aware voices, foreign button larger` |
+| `6d9cfb0` | `feat(practice): dictation mode — listen and type the foreign word` |
+
+- **Design tokens** — explicit `ColorScheme` replaces single seed colour; palette uses teal/green/orange/red. Category accent colors: muted hue map for all 12 fixture category keys used on flashcard header bands.
+- **Flashcard redesign** — 3D flip animation (card rotates on answer); category name shown in a colored band at the top.
+- **4-tab navigation** — Browse and Categories merged under a `SegmentedButton` inside the Dictionary tab, freeing a slot for the Learn tab.
+- **Speech recognition** — Vosk offline engine (`VoskSpeechController`), platform STT fallback (`PlatformSpeechRecognitionService`), engine selector in Settings, online opt-in toggle with privacy notice, microphone button in Browse search and Translate input, `SpeechModelsScreen` for model management.
+- **Dictation mode** — TTS speaks the foreign word; user types it. Tests listening comprehension without reading the word.
+
+---
+
 ### Session 2026-11-21 (Round 14) — Structured learning path (Items 1–7)
 
-**Test count: 371 passed, 1 skipped. `flutter analyze` clean.**
+**Test count: 562 passed, 1 skipped (real-pack contract), performance tests tagged. `flutter analyze` clean.**
 
 Commits pushed to `feature/app-shell`:
 
@@ -1281,3 +1364,171 @@ Push real packs first: `.\app\tool\push_debug_packs.ps1`
     Record N (core words) and timing here: `_____ core words, _____ ms`.
     If fewer than 500 core words appear, the real pack may need a `validate` run to
     confirm `is_core=1` rows are populated correctly.
+
+---
+
+### Session 2026-11-21 (Round 15) — Release preparation
+
+**Test count: 560 passed, 1 skipped (real-pack contract), performance tests excluded with `--exclude-tags performance`. `flutter analyze` clean.**
+
+Commits pushed to `feature/app-shell`:
+
+| Hash | Commit |
+|---|---|
+| `80ed37d` | `fix: SRS box 1 for lesson saves; tag performance test` |
+| `1b816f4` | `feat(release/1a-b): About screen — attributions, privacy, showLicensePage` |
+| `fe6baaa` | `feat(release/1c): enable R8 minify + proguard-rules.pro for Vosk, ML Kit, drift, notifications` |
+| `79a24cf` | `feat(release/1d): adaptive app icon — teal background, white translate foreground` |
+| _(this)_   | `docs(release/1e+2): HANDOFF release section, rounds 10-14 labeled, status table` |
+
+---
+
+#### What was already done vs. built this round
+
+| Item | Was it done? | Hash / note |
+|---|---|---|
+| (a) About page + `showLicensePage` | **Missing** → built | `1b816f4` |
+| (b) Privacy page | **Missing** → built (section in About screen) | `1b816f4` |
+| (c) R8/minify + ProGuard rules | **Missing** → built | `fe6baaa` |
+| (d) Adaptive icon | **Partial** (density PNGs only) → completed | `79a24cf` |
+| (e) HANDOFF release section | **Missing** → this commit | — |
+| Debug guards in release | **Already correct** — `kDebugMode \|\| !kReleaseMode` on Developer section, `!kReleaseMode` on pack loader | pre-existing |
+| SRS box 0→1 for lesson saves | Fixed | `80ed37d` |
+| Performance test flakiness | Tagged `@Tags(['performance'])` | `80ed37d` |
+
+---
+
+#### Cumulative feature status
+
+| Area | Status |
+|---|---|
+| A–Z browse + search + form-index | Done |
+| Word detail + sense chips + TTS | Done |
+| Categories grid + detail | Done |
+| Compare mode + similarity highlight | Done |
+| Vocabulary tab + SRS | Done |
+| Practice (flashcard / choice / typing / dictation) | Done |
+| Daily practice reminder | Done |
+| Speech recognition (Vosk offline, engine selector, online opt-in, mic in search + translate) | Done (Round 13) |
+| Sentence translation (ML Kit on-device) | Done — works on device (Play Services required; Honor TFY-LX1 diagnosed in Round 5b) |
+| Structured learning path | Done (Round 14) |
+| About + Legal (attributions, privacy, licenses) | Done (Round 15) |
+| R8 / ProGuard for release APK | Done (Round 15) |
+| Adaptive app icon (placeholder) | Done (Round 15) |
+| Japanese pack | Not started (Phase 2) |
+| Desktop build (Windows) | Not started (Phase 3) |
+
+---
+
+## Release / signing notes
+
+### Current state
+The release build **signs with the debug keystore** (`signingConfigs.getByName("debug")`).  
+This is intentional for sideload testing — `flutter run --release` works without further setup.  
+R8 minification and resource shrinking are now enabled; ProGuard rules are in `app/android/app/proguard-rules.pro`.
+
+### Before distributing to anyone else
+
+1. **Generate a production keystore** (do this once; keep the file and passwords safe):
+   ```
+   keytool -genkey -v -keystore lexiloom-release.jks \
+     -alias lexiloom -keyalg RSA -keysize 2048 -validity 10000
+   ```
+   Store `lexiloom-release.jks` **outside the repository** (never commit it).
+
+2. **Create `key.properties`** in `app/android/` (also gitignored):
+   ```properties
+   storeFile=/path/to/lexiloom-release.jks
+   storePassword=...
+   keyAlias=lexiloom
+   keyPassword=...
+   ```
+
+3. **Update `build.gradle.kts`** to read from `key.properties`:
+   ```kotlin
+   val keystoreProperties = java.util.Properties()
+   keystoreProperties.load(file("key.properties").inputStream())
+   
+   signingConfigs {
+       create("release") {
+           keyAlias = keystoreProperties["keyAlias"] as String
+           keyPassword = keystoreProperties["keyPassword"] as String
+           storeFile = file(keystoreProperties["storeFile"] as String)
+           storePassword = keystoreProperties["storePassword"] as String
+       }
+   }
+   buildTypes {
+       release {
+           signingConfig = signingConfigs.getByName("release")
+           isMinifyEnabled = true
+           isShrinkResources = true
+           proguardFiles(
+               getDefaultProguardFile("proguard-android-optimize.txt"),
+               "proguard-rules.pro",
+           )
+       }
+   }
+   ```
+
+4. **Build the release APK:**
+   ```
+   cd app
+   C:\tools\flutter\bin\flutter.bat build apk --release
+   # output: build/app/outputs/flutter-apk/app-release.apk
+   ```
+
+5. **Sideload to device:**
+   ```
+   adb install build/app/outputs/flutter-apk/app-release.apk
+   ```
+
+6. **Verify after install:**
+   - Settings → Developer section **not visible** (kDebugMode-guarded ✓)
+   - Push real packs and open Browse → words appear, search works
+   - Open Settings → About & Legal → version shown, licenses open
+   - R8 did not remove any critical class: check logcat for `ClassNotFoundException`
+
+### After R8 — what to watch for
+If the release APK crashes on first launch or on a specific feature, check logcat for:
+- `ClassNotFoundException` or `NoSuchMethodError` → add a `-keep` rule to `proguard-rules.pro`
+- `vosk.*` missing → add `-keep class org.vosk.** { *; }`
+- `mlkit.*` missing → add `-keep class com.google.mlkit.** { *; }`
+- notification not firing → add `-keep class com.dexterous.flutterlocalnotifications.** { *; }`
+
+The debug APK (`flutter run`) runs without R8 and can be used to isolate whether a crash is R8-related or not.
+
+### App icon — replacing the placeholder
+The current icon (teal background + white translate symbol) is a placeholder:
+- `app/android/app/src/main/res/drawable/ic_launcher_foreground.xml` — vector foreground
+- `app/android/app/src/main/res/values/ic_launcher_background.xml` — background color
+- `app/android/app/src/main/res/mipmap-*/ic_launcher.png` — density-bucket fallbacks (unchanged)
+
+Replace the foreground XML with a real vector or swap in density PNG files (`ic_launcher_foreground.png`) once the final icon is designed.
+
+---
+
+## How to run (updated)
+
+```powershell
+# 1. Build fixture databases
+python app/tool/build_fixtures.py
+
+# 2. Run tests (excludes tagged performance tests)
+cd app
+C:\tools\flutter\bin\flutter.bat test --exclude-tags performance
+
+# 3. Run performance tests in isolation (requires pack_en_perf.db)
+#    python app/tool/generate_synthetic.py     ← generate first if absent
+C:\tools\flutter\bin\flutter.bat test test/performance_test.dart
+
+# 4. Analyze
+C:\tools\flutter\bin\flutter.bat analyze
+
+# 5. Run on Android (debug build, fixture packs)
+C:\tools\flutter\bin\flutter.bat run
+
+# 6. Run release build (R8 minification, debug keystore)
+C:\tools\flutter\bin\flutter.bat run --release
+# or build APK:
+C:\tools\flutter\bin\flutter.bat build apk --release
+```
