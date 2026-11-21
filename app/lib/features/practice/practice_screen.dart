@@ -18,6 +18,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/constants.dart';
 import '../../l10n/app_localizations.dart';
+import 'dictation_widget.dart';
 import 'flashcard_widget.dart';
 import 'multiple_choice_widget.dart';
 import 'practice_session_notifier.dart';
@@ -103,7 +104,14 @@ class _SessionBody extends ConsumerWidget {
 
     Widget body;
 
-    if (mode == kPracticeModeTyping) {
+    if (mode == kPracticeModeDictation) {
+      body = DictationWidget(
+        key: ValueKey('dictation-${item.entry.id}'),
+        item: item,
+        onSubmit: notifier.submitDictation,
+        onNext: notifier.next,
+      );
+    } else if (mode == kPracticeModeTyping) {
       body = TypingWidget(
         key: ValueKey('typing-${item.entry.id}'),
         item: item,

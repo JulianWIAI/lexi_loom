@@ -178,8 +178,17 @@ const String kPracticeModeChoice = 'choice';
 /// Typing mode (show gloss, type the word).
 const String kPracticeModeTyping = 'typing';
 
+/// Dictation mode (app speaks the foreign word; user types it).
+const String kPracticeModeDictation = 'dictation';
+
 /// Default practice mode.
 const String kPracticeModeDefault = kPracticeModeFlashcard;
+
+/// TTS speech rate used for the slow-replay button in dictation mode.
+///
+/// Lower than the user's global rate so individual phonemes are easier to
+/// distinguish.  Approximately 0.3× the flutter_tts full range (0.0–1.0).
+const double kDictationSlowSpeechRate = 0.3;
 
 /// SharedPreferences key for the practice direction string.
 const String kPrefPracticeDirection = 'practice_direction';

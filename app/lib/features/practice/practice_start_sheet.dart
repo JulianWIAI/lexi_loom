@@ -199,6 +199,11 @@ class _ModeChips extends StatelessWidget {
           selected: selected == kPracticeModeTyping,
           onSelected: (_) => onChanged(kPracticeModeTyping),
         ),
+        _Chip(
+          label: l10n.settingsPracticeModeDictation,
+          selected: selected == kPracticeModeDictation,
+          onSelected: (_) => onChanged(kPracticeModeDictation),
+        ),
       ],
     );
   }

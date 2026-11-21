@@ -1076,6 +1076,30 @@ abstract class AppLocalizations {
   /// **'Typing'**
   String get settingsPracticeModeTyping;
 
+  /// Practice mode option: app speaks the foreign word, user types it.
+  ///
+  /// In en, this message translates to:
+  /// **'Dictation'**
+  String get settingsPracticeModeDictation;
+
+  /// Placeholder text in the dictation mode text field.
+  ///
+  /// In en, this message translates to:
+  /// **'Type what you hear'**
+  String get practiceDictationHint;
+
+  /// Tooltip for the replay-at-normal-speed button in dictation mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay'**
+  String get practiceDictationReplay;
+
+  /// Tooltip for the slow-speed replay button in dictation mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Slow'**
+  String get practiceDictationSlow;
+
   /// Practice direction: show the foreign word, recall the English meaning.
   ///
   /// In en, this message translates to:

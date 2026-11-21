@@ -681,6 +681,18 @@
   "settingsPracticeModeTyping": "Typing",
   "@settingsPracticeModeTyping": {"description": "Practice mode option: type the foreign word from memory."},
 
+  "settingsPracticeModeDictation": "Dictation",
+  "@settingsPracticeModeDictation": {"description": "Practice mode option: app speaks the foreign word, user types it."},
+
+  "practiceDictationHint": "Type what you hear",
+  "@practiceDictationHint": {"description": "Placeholder text in the dictation mode text field."},
+
+  "practiceDictationReplay": "Replay",
+  "@practiceDictationReplay": {"description": "Tooltip for the replay-at-normal-speed button in dictation mode."},
+
+  "practiceDictationSlow": "Slow",
+  "@practiceDictationSlow": {"description": "Tooltip for the slow-speed replay button in dictation mode."},
+
   "settingsPracticeDirectionForeign": "Foreign → English",
   "@settingsPracticeDirectionForeign": {"description": "Practice direction: show the foreign word, recall the English meaning."},
 

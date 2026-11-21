@@ -556,6 +556,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPracticeModeTyping => 'Typing';
 
   @override
+  String get settingsPracticeModeDictation => 'Dictation';
+
+  @override
+  String get practiceDictationHint => 'Type what you hear';
+
+  @override
+  String get practiceDictationReplay => 'Replay';
+
+  @override
+  String get practiceDictationSlow => 'Slow';
+
+  @override
   String get settingsPracticeDirectionForeign => 'Foreign → English';
 
   @override

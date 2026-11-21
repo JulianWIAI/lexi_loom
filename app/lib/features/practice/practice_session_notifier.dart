@@ -193,6 +193,31 @@ class PracticeSessionNotifier extends AsyncNotifier<PracticeSessionState> {
     return _recordAnswer(answer, srsCorrect: srsCorrect, advance: false);
   }
 
+  // ── Dictation flow ─────────────────────────────────────────────────────────
+
+  /// Evaluates [typed] against the foreign headword for dictation mode.
+  ///
+  /// Dictation always expects [VocabEntry.headwordText] regardless of session
+  /// direction, because the user listened to the foreign word and must write
+  /// it back.  One-typo answers count as correct for SRS advancement.
+  /// Does not advance — the UI waits for [next].
+  Future<void> submitDictation(String typed) {
+    final s = state.asData?.value;
+    if (s == null || s.isComplete || s.currentItem!.isAnswered) {
+      return Future.value();
+    }
+    final VocabEntry entry = s.currentItem!.entry;
+    final TypingResult result =
+        TypingComparator.compare(typed, entry.headwordText);
+    final SessionAnswer answer = switch (result) {
+      TypingResult.correct => SessionAnswer.correct,
+      TypingResult.close => SessionAnswer.close,
+      TypingResult.wrong => SessionAnswer.wrong,
+    };
+    final bool srsCorrect = result != TypingResult.wrong;
+    return _recordAnswer(answer, srsCorrect: srsCorrect, advance: false);
+  }
+
   // ── Shared advancement ──────────────────────────────────────────────────────
 
   /// Advances to the next item after displaying feedback.
