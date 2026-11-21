@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'pack_manager_provider.dart';
 import 'repositories/drift_vocab_repository.dart';
 import 'repositories/history_repository.dart';
+import 'repositories/path_progress_repository.dart';
 import 'repositories/vocab_re_resolver.dart';
 import 'repositories/vocab_repository.dart';
 import 'user_database.dart';
@@ -31,6 +32,11 @@ final vocabRepositoryProvider = Provider<VocabRepository>(
 /// Provider for the [HistoryRepository].
 final historyRepositoryProvider = Provider<HistoryRepository>(
   (ref) => HistoryRepository(ref.watch(userDatabaseProvider)),
+);
+
+/// Provider for the [PathProgressRepository].
+final pathProgressRepositoryProvider = Provider<PathProgressRepository>(
+  (ref) => PathProgressRepository(ref.watch(userDatabaseProvider)),
 );
 
 /// FutureProvider that runs [VocabReResolver.reResolve] once after packs load.

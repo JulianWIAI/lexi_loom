@@ -5,13 +5,15 @@
 /// (or `lemmaText + lang` for History) as the durable key; `lemmaId` is stored as
 /// a fast-lookup cache but may become stale if a pack is rebuilt.
 ///
-/// Schema version: 3
+/// Schema version: 4
 ///   v1 → v2: Favorites table removed, VocabEntries added.  Existing favorite
 ///   rows are migrated: headword and language are preserved; englishGloss is set
 ///   to '' since favorites carried no sense information.
 ///   v2 → v3: sense_definition column added.  englishGloss now stores the
 ///   English headword(s) (e.g. 'hand / arm') instead of the sense definition;
 ///   the definition moves to sense_definition.
+///   v3 → v4: path_progress table added.  Tracks lesson completion for the
+///   structured learning path feature.
 ///
 /// The generated companion file `user_database.g.dart` is produced by running:
 ///   flutter pub run build_runner build --delete-conflicting-outputs
@@ -101,6 +103,41 @@ class VocabEntries extends Table {
   ];
 }
 
+/// Per-lesson completion records for the structured learning path.
+///
+/// The unique constraint on `(language, level, unitKey, lessonIndex)` lets the
+/// app upsert a row on completion without worrying about duplicates.
+/// [bestScore] is the number of words answered correctly on the first attempt
+/// in the quiz phase (0–[kPathLessonSize]).
+class PathProgressEntries extends Table {
+  /// Auto-generated row ID.
+  IntColumn get id => integer().autoIncrement()();
+
+  /// BCP-47 language code for the pack this progress belongs to.
+  TextColumn get language => text()();
+
+  /// 1-based level number (1, 2, 3).
+  IntColumn get level => integer()();
+
+  /// Stable unit key (e.g. 'basics', 'body', 'everyday').
+  TextColumn get unitKey => text()();
+
+  /// 0-based lesson index within the unit.
+  IntColumn get lessonIndex => integer()();
+
+  /// When the lesson was completed; null means started but not finished.
+  DateTimeColumn get completedAt => dateTime().nullable()();
+
+  /// Number of words answered correctly on first attempt (0–10).
+  IntColumn get bestScore => integer().withDefault(const Constant(0))();
+
+  /// Durable composite key — one row per lesson per language.
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {language, level, unitKey, lessonIndex},
+  ];
+}
+
 /// Recently viewed words (capped at 200, deduplicated per headword+language).
 ///
 /// Deduplication is handled in code via upsert, not via a unique constraint,
@@ -130,7 +167,7 @@ class History extends Table {
 ///
 /// Open with the default constructor in production; use [UserDatabase.forTesting]
 /// to inject a custom executor (in-memory SQLite) in unit tests.
-@DriftDatabase(tables: [VocabEntries, History])
+@DriftDatabase(tables: [VocabEntries, History, PathProgressEntries])
 class UserDatabase extends _$UserDatabase {
   /// Opens the user database from the app documents directory.
   UserDatabase() : super(_openConnection());
@@ -139,7 +176,7 @@ class UserDatabase extends _$UserDatabase {
   UserDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -207,6 +244,23 @@ class UserDatabase extends _$UserDatabase {
         await customStatement(
           'ALTER TABLE vocab_entries ADD COLUMN sense_definition TEXT',
         );
+      }
+      if (from < 4) {
+        // v3 → v4: add path_progress table for the structured learning path.
+        // Raw SQL is used (same rationale as the v1→v2 migration above) so the
+        // migration compiles without a generated accessor for the new table.
+        await customStatement('''
+          CREATE TABLE IF NOT EXISTS path_progress_entries (
+            id          INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+            language    TEXT    NOT NULL,
+            level       INTEGER NOT NULL,
+            unit_key    TEXT    NOT NULL,
+            lesson_index INTEGER NOT NULL,
+            completed_at INTEGER,
+            best_score  INTEGER NOT NULL DEFAULT 0,
+            UNIQUE (language, level, unit_key, lesson_index)
+          )
+        ''');
       }
     },
   );
