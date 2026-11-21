@@ -190,6 +190,35 @@ const String kPracticeModeDefault = kPracticeModeFlashcard;
 /// distinguish.  Approximately 0.3× the flutter_tts full range (0.0–1.0).
 const double kDictationSlowSpeechRate = 0.3;
 
+// ── Learning path ─────────────────────────────────────────────────────────────
+
+/// Number of frequency-rank positions covered by each path level.
+///
+/// Level 1 = ranks 1–1000, Level 2 = 1001–2000, etc.
+/// Parameterised so [PathGenerator] can accept a different value in tests.
+const int kPathLevelBandSize = 1000;
+
+/// Number of levels generated from the core word list (3 × 1 000 = core 3 000).
+const int kPathLevelCount = 3;
+
+/// Maximum number of words in one lesson.
+const int kPathLessonSize = 10;
+
+/// Unit key for the grammar-word unit at the start of Level 1.
+const String kPathBasicsUnitKey = 'basics';
+
+/// Unit key for the catch-all unit that holds words with no category.
+const String kPathEverydayUnitKey = 'everyday';
+
+/// Route name for the lesson flow screen.
+const String kRouteLesson = 'lesson';
+
+/// POS tags that classify a word as a grammar / function word.
+///
+/// Words whose sole POS is one of these go into the Basics unit of Level 1
+/// instead of a category or the Everyday unit.
+const Set<String> kPathGrammarPos = {'prep', 'pron', 'art', 'conj', 'part'};
+
 /// SharedPreferences key for the practice direction string.
 const String kPrefPracticeDirection = 'practice_direction';
 
