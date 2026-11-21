@@ -23,6 +23,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/browse/browse_screen.dart';
 import '../features/categories/categories_screen.dart';
+import '../features/learn/learn_screen.dart';
 import '../features/categories/category_detail_args.dart';
 import '../features/categories/category_detail_screen.dart';
 import '../features/compare/compare_screen.dart';
@@ -85,6 +86,9 @@ const String kRouteHistory = 'history';
 
 /// Route name for the vocabulary practice screen.
 const String kRoutePractice = 'practice';
+
+/// Route name for the Learn tab (vocabulary + practice entry points).
+const String kRouteLearn = 'learn';
 
 // ── Router instance ────────────────────────────────────────────────────────────
 
@@ -212,6 +216,12 @@ final GoRouter appRouter = GoRouter(
           name: kRouteHistory,
           builder: (BuildContext context, GoRouterState state) =>
               const HistoryScreen(),
+        ),
+        GoRoute(
+          path: '/learn',
+          name: kRouteLearn,
+          builder: (BuildContext context, GoRouterState state) =>
+              const LearnScreen(),
         ),
         GoRoute(
           path: '/settings',

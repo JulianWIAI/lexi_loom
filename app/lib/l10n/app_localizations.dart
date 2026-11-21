@@ -100,23 +100,59 @@ abstract class AppLocalizations {
   /// **'Lexi Loom'**
   String get appTitle;
 
-  /// Bottom navigation / rail label for the A-Z browse tab.
+  /// Bottom navigation / rail label for the Dictionary tab (Browse + Categories + History).
+  ///
+  /// In en, this message translates to:
+  /// **'Dictionary'**
+  String get navDictionary;
+
+  /// Segmented button label for the A-Z browse sub-screen inside the Dictionary tab.
   ///
   /// In en, this message translates to:
   /// **'A-Z'**
   String get navBrowse;
 
-  /// Bottom navigation / rail label for the Categories tab.
+  /// Segmented button label for the Categories sub-screen inside the Dictionary tab.
   ///
   /// In en, this message translates to:
   /// **'Categories'**
   String get navCategories;
+
+  /// Bottom navigation / rail label for the Learn tab (vocabulary, practice).
+  ///
+  /// In en, this message translates to:
+  /// **'Learn'**
+  String get navLearn;
 
   /// Bottom navigation / rail label for the Settings tab.
   ///
   /// In en, this message translates to:
   /// **'Settings'**
   String get navSettings;
+
+  /// Section heading on the Learn screen for the user's saved words.
+  ///
+  /// In en, this message translates to:
+  /// **'My Vocabulary'**
+  String get learnMyVocab;
+
+  /// Section heading on the Learn screen for practice modes.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice'**
+  String get learnPractice;
+
+  /// Section heading on the Learn screen for Japanese content (shown only when the Japanese pack is installed).
+  ///
+  /// In en, this message translates to:
+  /// **'Japanese'**
+  String get learnJapanese;
+
+  /// Placeholder text for the Japanese section on the Learn screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Japanese content is coming in Phase 2.'**
+  String get learnJaPlaceholder;
 
   /// Status text shown on the splash screen while packs are being initialised.
   ///
@@ -560,6 +596,12 @@ abstract class AppLocalizations {
   /// **'No recently viewed words yet.'**
   String get historyEmpty;
 
+  /// Snackbar message after a history entry is swiped to delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from history'**
+  String get historyDeletedSnackbar;
+
   /// Settings action that deletes all recently-viewed words.
   ///
   /// In en, this message translates to:
@@ -686,10 +728,10 @@ abstract class AppLocalizations {
   /// **'Dictate input'**
   String get translateMicInput;
 
-  /// Bottom-nav / rail label for the Vocabulary tab.
+  /// Bottom-nav / rail label for the Vocabulary tab (kept short so it fits on narrow phones).
   ///
   /// In en, this message translates to:
-  /// **'Vocabulary'**
+  /// **'Vocab'**
   String get navVocab;
 
   /// AppBar title for the Vocabulary screen.
@@ -835,6 +877,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cancel'**
   String get cancel;
+
+  /// Title row of the practice start bottom sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Practice'**
+  String get practiceStartTitle;
+
+  /// Button that launches a practice session from the start sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get practiceStartButton;
+
+  /// Tooltip/hint shown when the Multiple choice option is disabled in the start sheet because fewer than 4 vocab entries exist.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiple choice needs at least 4 saved words.'**
+  String get practiceStartChoiceDisabledHint;
 
   /// AppBar title for the practice screen.
   ///

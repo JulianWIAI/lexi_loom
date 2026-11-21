@@ -7,19 +7,49 @@
     "description": "The name of the application shown in the title bar and about screen."
   },
 
+  "navDictionary": "Dictionary",
+  "@navDictionary": {
+    "description": "Bottom navigation / rail label for the Dictionary tab (Browse + Categories + History)."
+  },
+
   "navBrowse": "A-Z",
   "@navBrowse": {
-    "description": "Bottom navigation / rail label for the A-Z browse tab."
+    "description": "Segmented button label for the A-Z browse sub-screen inside the Dictionary tab."
   },
 
   "navCategories": "Categories",
   "@navCategories": {
-    "description": "Bottom navigation / rail label for the Categories tab."
+    "description": "Segmented button label for the Categories sub-screen inside the Dictionary tab."
+  },
+
+  "navLearn": "Learn",
+  "@navLearn": {
+    "description": "Bottom navigation / rail label for the Learn tab (vocabulary, practice)."
   },
 
   "navSettings": "Settings",
   "@navSettings": {
     "description": "Bottom navigation / rail label for the Settings tab."
+  },
+
+  "learnMyVocab": "My Vocabulary",
+  "@learnMyVocab": {
+    "description": "Section heading on the Learn screen for the user's saved words."
+  },
+
+  "learnPractice": "Practice",
+  "@learnPractice": {
+    "description": "Section heading on the Learn screen for practice modes."
+  },
+
+  "learnJapanese": "Japanese",
+  "@learnJapanese": {
+    "description": "Section heading on the Learn screen for Japanese content (shown only when the Japanese pack is installed)."
+  },
+
+  "learnJaPlaceholder": "Japanese content is coming in Phase 2.",
+  "@learnJaPlaceholder": {
+    "description": "Placeholder text for the Japanese section on the Learn screen."
   },
 
   "splashLoading": "Loading…",

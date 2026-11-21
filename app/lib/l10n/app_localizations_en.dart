@@ -13,13 +13,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'Lexi Loom';
 
   @override
+  String get navDictionary => 'Dictionary';
+
+  @override
   String get navBrowse => 'A-Z';
 
   @override
   String get navCategories => 'Categories';
 
   @override
+  String get navLearn => 'Learn';
+
+  @override
   String get navSettings => 'Settings';
+
+  @override
+  String get learnMyVocab => 'My Vocabulary';
+
+  @override
+  String get learnPractice => 'Practice';
+
+  @override
+  String get learnJapanese => 'Japanese';
+
+  @override
+  String get learnJaPlaceholder => 'Japanese content is coming in Phase 2.';
 
   @override
   String get splashLoading => 'Loading…';
