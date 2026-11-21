@@ -523,8 +523,9 @@ def run_validate(out_dir: Path) -> None:
         print(f"pack_{lang}.db")
         print(f"{'=' * 60}")
 
-        # Row counts for pack tables (now includes example_translation).
-        for table in ('meta', 'lemma', 'lemma_concept', 'example', 'example_translation'):
+        # Row counts for pack tables.
+        for table in ('meta', 'lemma', 'lemma_concept', 'example',
+                      'example_translation', 'form_index', 'lemma_relation'):
             n = _count(conn, table)
             print(f"  {table:<25} {n:>10,} rows")
 
@@ -575,6 +576,13 @@ def run_validate(out_dir: Path) -> None:
         if orphan_et:
             errors.append(
                 f"pack_{lang}.db: {orphan_et} orphan rows in example_translation (bad example_id)"
+            )
+
+        # B11: form_index must not be empty for any language.
+        fi_count = _count(conn, 'form_index')
+        if fi_count == 0:
+            errors.append(
+                f"pack_{lang}.db: form_index is empty — inflected-form lookup will not work"
             )
 
         # What % of all concepts have a translation in this pack?
