@@ -59,13 +59,19 @@ class SqlitePathRepository implements PathRepository {
     List<PathWord> words;
 
     if (_baseDbPath != null && _packDbPath != null) {
+      // Extract paths to local variables before the closure.  Closures passed
+      // to Isolate.run are serialized across the isolate boundary.  Accessing
+      // instance fields inside the closure implicitly captures `this`, whose
+      // non-sendable Database fields (_baseDb, _packDb) trigger:
+      //   "Illegal argument in isolate message: Object is unsendable".
+      // Local String variables are value types and cross the boundary safely.
+      final String basePath = _baseDbPath;
+      final String packPath = _packDbPath;
+
       // Production path: dispatch to a background isolate so SQLite reads do
       // not block the UI thread.
       words = await Isolate.run(
-        () => _queryPathWordsIsolated(
-          basePath: _baseDbPath,
-          packPath: _packDbPath,
-        ),
+        () => _queryPathWordsIsolated(basePath: basePath, packPath: packPath),
         debugName: 'buildPath:$language',
       );
     } else {
