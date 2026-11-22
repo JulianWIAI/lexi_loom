@@ -71,6 +71,14 @@ abstract class LemmaRepository {
   /// figure.  Returns 0 when [texts] is empty.
   Future<int> countCoreInSet(List<String> texts);
 
+  /// Returns up to [limit] headwords whose [freq_rank] falls within the band
+  /// for [level] (1 = ranks 1–500, 2 = 501–1000, … 6 = 2501–3000).
+  ///
+  /// Used by the Explore screen's "Most Common" shelf to populate level chips
+  /// and their preview rows.  Returns an empty list when [level] is out of
+  /// range or no matching rows exist.
+  Future<List<Headword>> headwordsForLevel(int level, {required int limit});
+
   /// Returns form-index hits for [query] using a case-insensitive exact match.
   ///
   /// Searches the optional form_index table for inflected surface forms (e.g.

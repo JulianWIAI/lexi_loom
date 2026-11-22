@@ -22,6 +22,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/browse/browse_screen.dart';
+import '../features/browse/explore_screen.dart';
 import '../features/categories/categories_screen.dart';
 import '../features/learn/learn_screen.dart';
 import '../features/categories/category_detail_args.dart';
@@ -53,6 +54,9 @@ import 'app_shell.dart';
 
 /// Route name for the splash / initialisation screen.
 const String kRouteSplash = 'splash';
+
+/// Route name for the Explore screen (default Dictionary landing view).
+const String kRouteExplore = 'explore';
 
 /// Route name for the A-Z browse screen.
 const String kRouteBrowse = 'browse';
@@ -251,6 +255,12 @@ final GoRouter appRouter = GoRouter(
       builder: (BuildContext context, GoRouterState state, Widget child) =>
           AppShell(child: child),
       routes: [
+        GoRoute(
+          path: '/explore',
+          name: kRouteExplore,
+          builder: (BuildContext context, GoRouterState state) =>
+              const ExploreScreen(),
+        ),
         GoRoute(
           path: '/browse',
           name: kRouteBrowse,

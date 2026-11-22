@@ -234,6 +234,30 @@ class SqliteLemmaRepository implements LemmaRepository {
   }
 
   @override
+  Future<List<Headword>> headwordsForLevel(int level, {required int limit}) async {
+    // Level N covers freq_rank (N-1)*500+1 … N*500 (1-based, 500-word bands).
+    // Levels outside [1, 6] return empty; the caller shows an empty shelf.
+    if (level < 1 || level > 6) return const [];
+    final int rankFrom = (level - 1) * 500 + 1;
+    final int rankTo = level * 500;
+    // Fetch limit*3 to leave headroom for Dart-side deduplication of multi-POS rows.
+    final int batchSize = limit * 3;
+
+    final ResultSet rows = _packDb.select(
+      '''
+      SELECT text, text_sort, pos, freq_rank, is_core
+      FROM lemma
+      WHERE freq_rank >= ? AND freq_rank <= ?
+      ORDER BY freq_rank ASC, text_sort ASC
+      LIMIT ?
+      ''',
+      [rankFrom, rankTo, batchSize],
+    );
+
+    return _deduplicateHeadwords(rows, limit);
+  }
+
+  @override
   Future<int> countCoreInSet(List<String> texts) async {
     if (texts.isEmpty) return 0;
 

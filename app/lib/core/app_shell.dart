@@ -30,6 +30,7 @@ const double _kRailBreakpoint = 600.0;
 
 /// Maps the current route location string to the top-level tab index (0–3).
 int _locationToIndex(String location) {
+  if (location.startsWith('/explore')) return 0;
   if (location.startsWith('/browse')) return 0;
   if (location.startsWith('/categories')) return 0;
   if (location.startsWith('/history')) return 0;
@@ -69,7 +70,7 @@ void _navigate(BuildContext context, int index, String currentLocation) {
     case 3:
       context.goNamed(kRouteSettings);
     default:
-      context.goNamed(kRouteBrowse);
+      context.goNamed(kRouteExplore);
   }
 }
 
@@ -212,11 +213,13 @@ class _DictionarySegmentedBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Determine which segment is currently active.
-    final _DictSegment selected = currentLocation.startsWith('/categories')
-        ? _DictSegment.categories
-        : currentLocation.startsWith('/history')
-            ? _DictSegment.history
-            : _DictSegment.az;
+    // /categories is accessible from the Explore shelf but not in the bar;
+    // it maps to the Explore segment so the bar stays consistent.
+    final _DictSegment selected = currentLocation.startsWith('/history')
+        ? _DictSegment.history
+        : currentLocation.startsWith('/browse')
+            ? _DictSegment.az
+            : _DictSegment.explore;
 
     return Material(
       // Use surfaceContainerHighest so the bar is visually distinct from the
@@ -232,14 +235,14 @@ class _DictionarySegmentedBar extends StatelessWidget {
           child: SegmentedButton<_DictSegment>(
             segments: [
               ButtonSegment(
+                value: _DictSegment.explore,
+                label: Text(l10n.navExplore),
+                icon: const Icon(Icons.explore_outlined),
+              ),
+              ButtonSegment(
                 value: _DictSegment.az,
                 label: Text(l10n.navBrowse),
                 icon: const Icon(Icons.sort_by_alpha_outlined),
-              ),
-              ButtonSegment(
-                value: _DictSegment.categories,
-                label: Text(l10n.navCategories),
-                icon: const Icon(Icons.grid_view_outlined),
               ),
               ButtonSegment(
                 value: _DictSegment.history,
@@ -249,10 +252,9 @@ class _DictionarySegmentedBar extends StatelessWidget {
             ],
             selected: {selected},
             onSelectionChanged: (Set<_DictSegment> next) {
-              // navigate to the corresponding route when the selection changes.
               switch (next.first) {
-                case _DictSegment.categories:
-                  context.goNamed(kRouteCategories);
+                case _DictSegment.explore:
+                  context.goNamed(kRouteExplore);
                 case _DictSegment.history:
                   context.goNamed(kRouteHistory);
                 case _DictSegment.az:
@@ -272,7 +274,7 @@ class _DictionarySegmentedBar extends StatelessWidget {
 }
 
 /// The three sub-destinations available in the Dictionary tab.
-enum _DictSegment { az, categories, history }
+enum _DictSegment { explore, az, history }
 
 // ── Internal value type ────────────────────────────────────────────────────
 

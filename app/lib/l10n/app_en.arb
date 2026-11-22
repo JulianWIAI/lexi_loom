@@ -1097,5 +1097,37 @@
   "@kanaTrainerPracticeAgain": {"description": "Button on the kana trainer summary that returns to the setup view."},
 
   "kanaTrainerDone": "Done",
-  "@kanaTrainerDone": {"description": "Button on the kana trainer summary that pops back to the Learn screen."}
+  "@kanaTrainerDone": {"description": "Button on the kana trainer summary that pops back to the Learn screen."},
+
+  "exploreShelfMostCommon": "Most Common",
+  "@exploreShelfMostCommon": {"description": "Shelf heading for the Level 1–6 frequency-band chips on the Explore screen."},
+
+  "exploreShelfCategories": "By Category",
+  "@exploreShelfCategories": {"description": "Shelf heading for the category chips on the Explore screen."},
+
+  "exploreShelfRecent": "Recently Viewed",
+  "@exploreShelfRecent": {"description": "Shelf heading for the recently-viewed words on the Explore screen."},
+
+  "exploreShelfRecentEmpty": "No words viewed yet.",
+  "@exploreShelfRecentEmpty": {"description": "Placeholder shown in the Recently Viewed shelf when history is empty."},
+
+  "exploreShelfSaved": "Saved",
+  "@exploreShelfSaved": {"description": "Shelf heading for the saved vocabulary words on the Explore screen."},
+
+  "exploreShelfSavedEmpty": "No words saved yet.",
+  "@exploreShelfSavedEmpty": {"description": "Placeholder shown in the Saved shelf when vocabulary is empty."},
+
+  "exploreSeeAll": "See all",
+  "@exploreSeeAll": {"description": "Button label that navigates from a shelf preview to the full list screen."},
+
+  "exploreLevelLabel": "Level {level}",
+  "@exploreLevelLabel": {
+    "description": "Label on each frequency-band chip, e.g. 'Level 1'.",
+    "placeholders": {
+      "level": {"type": "int"}
+    }
+  },
+
+  "navExplore": "Explore",
+  "@navExplore": {"description": "Segmented button label for the Explore sub-screen inside the Dictionary tab."}
 }

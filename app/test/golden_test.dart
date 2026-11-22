@@ -29,6 +29,7 @@ import 'package:lexi_loom/data/pack_manager.dart';
 import 'package:lexi_loom/data/pack_manager_provider.dart';
 import 'package:lexi_loom/data/user_database.dart';
 import 'package:lexi_loom/features/browse/browse_screen.dart';
+import 'package:lexi_loom/features/browse/explore_screen.dart';
 import 'package:lexi_loom/features/learn/learn_screen.dart';
 import 'package:lexi_loom/features/practice/flashcard_widget.dart';
 import 'package:lexi_loom/features/settings/settings_screen.dart';
@@ -159,6 +160,54 @@ void main() {
     packDe.close();
     packEn.close();
     baseDb.close();
+  });
+
+  // ── ExploreScreen ─────────────────────────────────────────────────────────
+
+  group('ExploreScreen golden', () {
+    testWidgets('light theme', (tester) async {
+      _setGoldenView(tester);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
+            speechModelManagerProvider.overrideWith(
+              () => _StubSpeechModelManager(),
+            ),
+            ...fakeUserRepoOverrides(),
+          ],
+          child: _wrap(const ExploreScreen(), AppTheme.light),
+        ),
+      );
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+
+      await expectLater(
+        find.byType(ExploreScreen),
+        matchesGoldenFile('goldens/explore_light.png'),
+      );
+    });
+
+    testWidgets('dark theme', (tester) async {
+      _setGoldenView(tester);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
+            speechModelManagerProvider.overrideWith(
+              () => _StubSpeechModelManager(),
+            ),
+            ...fakeUserRepoOverrides(),
+          ],
+          child: _wrap(const ExploreScreen(), AppTheme.dark),
+        ),
+      );
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+
+      await expectLater(
+        find.byType(ExploreScreen),
+        matchesGoldenFile('goldens/explore_dark.png'),
+      );
+    });
   });
 
   // ── BrowseScreen ──────────────────────────────────────────────────────────

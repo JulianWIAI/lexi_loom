@@ -29,7 +29,6 @@ import '../../services/vosk_speech_controller_provider.dart';
 import '../../data/models/form_result.dart';
 import '../../data/models/headword.dart';
 import '../../data/pack_manager_provider.dart';
-import 'explore_header.dart';
 import '../../data/repositories/lemma_repository.dart';
 import '../../data/settings_providers.dart';
 import '../../data/user_database_provider.dart';
@@ -533,13 +532,6 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
       ),
       body: Column(
         children: [
-          // ── Explore hero header ────────────────────────────────────────────
-          // Hidden during active search and when the viewport is too small
-          // (keyboard visible), where the header would overflow.
-          if (_searchQuery.isEmpty &&
-              MediaQuery.sizeOf(context).height >= 400)
-            ExploreHeader(dictLang: dictLang),
-
           // ── List area ───────────────────────────────────────────────────────
           Expanded(
             child: Row(

@@ -1699,6 +1699,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Done'**
   String get kanaTrainerDone;
+
+  /// Shelf heading for the Level 1–6 frequency-band chips on the Explore screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Most Common'**
+  String get exploreShelfMostCommon;
+
+  /// Shelf heading for the category chips on the Explore screen.
+  ///
+  /// In en, this message translates to:
+  /// **'By Category'**
+  String get exploreShelfCategories;
+
+  /// Shelf heading for the recently-viewed words on the Explore screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently Viewed'**
+  String get exploreShelfRecent;
+
+  /// Placeholder shown in the Recently Viewed shelf when history is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'No words viewed yet.'**
+  String get exploreShelfRecentEmpty;
+
+  /// Shelf heading for the saved vocabulary words on the Explore screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get exploreShelfSaved;
+
+  /// Placeholder shown in the Saved shelf when vocabulary is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'No words saved yet.'**
+  String get exploreShelfSavedEmpty;
+
+  /// Button label that navigates from a shelf preview to the full list screen.
+  ///
+  /// In en, this message translates to:
+  /// **'See all'**
+  String get exploreSeeAll;
+
+  /// Label on each frequency-band chip, e.g. 'Level 1'.
+  ///
+  /// In en, this message translates to:
+  /// **'Level {level}'**
+  String exploreLevelLabel(int level);
+
+  /// Segmented button label for the Explore sub-screen inside the Dictionary tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore'**
+  String get navExplore;
 }
 
 class _AppLocalizationsDelegate

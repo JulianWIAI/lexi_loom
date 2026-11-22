@@ -922,4 +922,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get kanaTrainerDone => 'Done';
+
+  @override
+  String get exploreShelfMostCommon => 'Most Common';
+
+  @override
+  String get exploreShelfCategories => 'By Category';
+
+  @override
+  String get exploreShelfRecent => 'Recently Viewed';
+
+  @override
+  String get exploreShelfRecentEmpty => 'No words viewed yet.';
+
+  @override
+  String get exploreShelfSaved => 'Saved';
+
+  @override
+  String get exploreShelfSavedEmpty => 'No words saved yet.';
+
+  @override
+  String get exploreSeeAll => 'See all';
+
+  @override
+  String exploreLevelLabel(int level) {
+    return 'Level $level';
+  }
+
+  @override
+  String get navExplore => 'Explore';
 }

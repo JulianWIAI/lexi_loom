@@ -2,10 +2,9 @@
 /// and 1.3× font scales on a narrow 360 dp phone, and that all four tab labels
 /// plus the Dictionary SegmentedButton segments are present.
 ///
-/// Background: the shell was consolidated from 6 tabs to 4 (Dictionary,
-/// Translate, Learn, Settings).  Dictionary uses a SegmentedButton (A-Z /
-/// Categories / History) for sub-navigation so none of the former tabs are lost
-/// as deep-links but the bottom bar stays short enough to avoid overflow.
+/// Background: the shell has 4 top-level tabs (Dictionary, Translate, Learn,
+/// Settings).  Dictionary uses a SegmentedButton (Explore / A-Z / History) for
+/// sub-navigation.  Categories is accessible from the Explore shelf.
 ///
 /// Architecture position: test layer.
 library;
@@ -28,14 +27,19 @@ bool _hasOverflow(WidgetTester tester) {
   return ex != null;
 }
 
-/// Builds [AppShell] with a minimal router landing on /browse.
+/// Builds [AppShell] with a minimal router landing on /explore.
 Widget _buildShell({required double screenWidth, required double textScale}) {
   final GoRouter router = GoRouter(
-    initialLocation: '/browse',
+    initialLocation: '/explore',
     routes: [
       ShellRoute(
         builder: (_, _, child) => AppShell(child: child),
         routes: [
+          GoRoute(
+            path: '/explore',
+            name: kRouteExplore,
+            builder: (_, _) => const SizedBox.shrink(),
+          ),
           GoRoute(
             path: '/browse',
             name: kRouteBrowse,
@@ -156,7 +160,7 @@ void main() {
     });
 
     testWidgets(
-        'Dictionary tab shows SegmentedButton with A-Z, Categories, History',
+        'Dictionary tab shows SegmentedButton with Explore, A-Z, History',
         (tester) async {
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1.0;
@@ -165,9 +169,9 @@ void main() {
       await tester.pumpWidget(_buildShell(screenWidth: phone, textScale: 1.0));
       await tester.pumpAndSettle();
 
-      // The segmented bar is visible on the Dictionary tab (default: /browse).
+      // The segmented bar is visible on the Dictionary tab (default: /explore).
+      expect(find.text('Explore'), findsOneWidget);
       expect(find.text('A-Z'), findsOneWidget);
-      expect(find.text('Categories'), findsOneWidget);
       expect(find.text('History'), findsOneWidget);
     });
   });

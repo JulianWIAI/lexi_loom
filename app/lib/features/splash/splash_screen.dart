@@ -57,7 +57,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
         _navigated = true;
         // Schedule after the current frame so we don't call goNamed inside build.
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) context.goNamed(kRouteBrowse);
+          if (mounted) context.goNamed(kRouteExplore);
         });
       }
 
