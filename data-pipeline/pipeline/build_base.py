@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from pipeline.category_mapper import get_all_categories, map_topics, map_wikt_categories
+from pipeline.wordnet_categories import get_wordnet_category, is_available as wn_is_available
 from pipeline.db_schema import SCHEMA_VERSION, create_base_db
 from pipeline.entry_filter import EntryFilter
 from pipeline.entry_utils import stable_entry_key
@@ -232,6 +233,13 @@ def run_build_base(raw_dir: Path, out_dir: Path) -> None:
 
         # --- Stream English Wiktextract dump --------------------------------
 
+        # Warn if WordNet is not available — categories will be incomplete.
+        if not wn_is_available():
+            print("  WARNING: NLTK WordNet not available. "
+                  "Run: pip install nltk && python -m nltk.downloader wordnet")
+        else:
+            print("  WordNet available — will use as supplementary categorizer.")
+
         print(f"Streaming {en_dump} (this may take 20–40 minutes) …")
         concept_count = 0
         link_count = 0
@@ -330,6 +338,15 @@ def run_build_base(raw_dir: Path, out_dir: Path) -> None:
                     # Fall back to topics when structured categories give nothing.
                     topics: list[str] = sense.get('topics', [])
                     cat_keys = map_topics(topics)
+                if not cat_keys:
+                    # Last resort: WordNet lexname lookup for English headwords.
+                    # Covers basic vocabulary (animals, body, food, etc.) whose
+                    # Wiktionary categories are too specific ("en:Dogs", "en:Breads")
+                    # or absent.  Only fires for English entries in build_base.py
+                    # (all entries here are English), so the word is always en.
+                    wn_cat = get_wordnet_category(word.lower(), pos)
+                    if wn_cat:
+                        cat_keys = [wn_cat]
 
                 for cat_key in cat_keys:
                     cat_id = cat_key_to_id.get(cat_key)

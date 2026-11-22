@@ -195,7 +195,7 @@ _WIKT_CATEGORY_MAP: dict[str, str] = {
     "snacks":                  "food",
     "meals":                   "food",
     "kitchen":                 "food",
-    # fruits (separate category)
+    # fruits (separate category) — includes specific fruit type names
     "fruits":                  "fruits",
     "fruit":                   "fruits",
     "berries":                 "fruits",
@@ -204,7 +204,21 @@ _WIKT_CATEGORY_MAP: dict[str, str] = {
     "tropical fruits":         "fruits",
     "stone fruits":            "fruits",
     "melons":                  "fruits",
-    # vegetables (separate category)
+    # Specific fruit-type Wiktionary categories (e.g. "en:Apples").
+    "apples":                  "fruits",
+    "oranges":                 "fruits",
+    "bananas":                 "fruits",
+    "grapes":                  "fruits",
+    "strawberries":            "fruits",
+    "lemons":                  "fruits",
+    "peaches":                 "fruits",
+    "cherries":                "fruits",
+    "mangoes":                 "fruits",
+    "pears":                   "fruits",
+    "plums":                   "fruits",
+    "pineapples":              "fruits",
+    "watermelons":             "fruits",
+    # vegetables (separate category) — includes specific vegetable type names
     "vegetables":              "vegetables",
     "vegetable":               "vegetables",
     "root vegetables":         "vegetables",
@@ -215,6 +229,17 @@ _WIKT_CATEGORY_MAP: dict[str, str] = {
     "brassicas":               "vegetables",
     "fungi":                   "vegetables",   # culinary fungi/mushrooms
     "mushrooms":               "vegetables",
+    # Specific vegetable-type Wiktionary categories.
+    "carrots":                 "vegetables",
+    "potatoes":                "vegetables",
+    "tomatoes":                "vegetables",
+    "onions":                  "vegetables",
+    "garlic":                  "vegetables",
+    "lettuces":                "vegetables",
+    "cabbages":                "vegetables",
+    "cucumbers":               "vegetables",
+    "peppers":                 "vegetables",
+    "spinach":                 "vegetables",
     # family
     "family":                  "family",
     "family relationships":    "family",
