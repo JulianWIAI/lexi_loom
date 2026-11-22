@@ -37,6 +37,7 @@ import '../features/settings/settings_screen.dart';
 import '../features/settings/speech_models_screen.dart';
 import '../features/splash/splash_screen.dart';
 import '../features/translate/translate_screen.dart';
+import '../features/learn/kana/kana_chart_screen.dart';
 import '../features/learn/lesson/lesson_args.dart';
 import '../features/learn/lesson/lesson_flow_notifier.dart';
 import '../features/learn/lesson/lesson_screen.dart';
@@ -102,6 +103,9 @@ const String kRouteLesson = 'lesson';
 
 /// Route name for the About & Legal screen.
 const String kRouteAbout = 'about';
+
+/// Route name for the kana chart screen (hiragana and katakana reference).
+const String kRouteKanaChart = 'kana-chart';
 
 // ── Router instance ────────────────────────────────────────────────────────────
 
@@ -183,6 +187,15 @@ final GoRouter appRouter = GoRouter(
       name: kRouteAbout,
       builder: (BuildContext context, GoRouterState state) =>
           const AboutScreen(),
+    ),
+
+    // Kana chart screen — outside the shell so it has its own AppBar without
+    // the bottom navigation bar.
+    GoRoute(
+      path: '/kana-chart',
+      name: kRouteKanaChart,
+      builder: (BuildContext context, GoRouterState state) =>
+          const KanaChartScreen(),
     ),
 
     // Lesson screen — full-screen push outside the shell so it has its own

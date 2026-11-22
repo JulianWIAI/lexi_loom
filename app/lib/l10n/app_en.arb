@@ -938,5 +938,47 @@
   "@aboutLicenses": {"description": "Button that opens Flutter''s built-in license page."},
 
   "aboutLicensesSubtitle": "Packages used in this app",
-  "@aboutLicensesSubtitle": {"description": "Subtitle under the open-source-licenses tile."}
+  "@aboutLicensesSubtitle": {"description": "Subtitle under the open-source-licenses tile."},
+
+  "settingsShowJapaneseLearning": "Show Japanese learning",
+  "@settingsShowJapaneseLearning": {"description": "Settings toggle that shows the kana chart and trainer on the Learn tab even without the Japanese pack."},
+
+  "settingsShowJapaneseLearningHint": "Show kana chart and trainer without installing the Japanese pack",
+  "@settingsShowJapaneseLearningHint": {"description": "Subtitle for the Show Japanese learning toggle."},
+
+  "kanaChartTitle": "Kana chart",
+  "@kanaChartTitle": {"description": "AppBar title for the kana chart screen, also used as a tile label on the Learn screen."},
+
+  "kanaChartSubtitle": "Hiragana and katakana reference",
+  "@kanaChartSubtitle": {"description": "Subtitle for the kana chart tile on the Learn screen."},
+
+  "kanaChartHiragana": "Hiragana",
+  "@kanaChartHiragana": {"description": "Script selector chip label for hiragana on the kana chart screen."},
+
+  "kanaChartKatakana": "Katakana",
+  "@kanaChartKatakana": {"description": "Script selector chip label for katakana on the kana chart screen."},
+
+  "kanaTypeBasic": "Basic",
+  "@kanaTypeBasic": {"description": "Section header for the 46 basic kana characters."},
+
+  "kanaTypeVoiced": "Voiced (dakuten)",
+  "@kanaTypeVoiced": {"description": "Section header for voiced kana characters with dakuten marks."},
+
+  "kanaTypeSemivoiced": "Semi-voiced (handakuten)",
+  "@kanaTypeSemivoiced": {"description": "Section header for semi-voiced kana characters with handakuten marks."},
+
+  "kanaTypeCombined": "Combined (youon)",
+  "@kanaTypeCombined": {"description": "Section header for combined kana characters (youon)."},
+
+  "kanaDetailSpeak": "Speak",
+  "@kanaDetailSpeak": {"description": "Tooltip for the TTS speaker button in the kana detail bottom sheet."},
+
+  "kanaDetailHintLabel": "Memory hint",
+  "@kanaDetailHintLabel": {"description": "Label above the memory hint text in the kana detail sheet."},
+
+  "kanaDetailConfusedLabel": "Often confused with",
+  "@kanaDetailConfusedLabel": {"description": "Label above the confused-with chips in the kana detail sheet."},
+
+  "kanaDetailReviewGenerated": "Hint is generated — not yet reviewed",
+  "@kanaDetailReviewGenerated": {"description": "Small badge shown in the kana detail sheet when the hint has not been human-reviewed."}
 }

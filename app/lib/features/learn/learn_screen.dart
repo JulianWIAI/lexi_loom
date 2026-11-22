@@ -86,6 +86,11 @@ class LearnScreen extends ConsumerWidget {
     final List<VocabList> lists =
         ref.watch(_learnListsProvider).asData?.value ?? [];
 
+    // Show the Japanese section when the pack is installed OR the user has
+    // enabled the "Show Japanese learning" setting (kana works without a pack).
+    final bool showJapanese =
+        ref.watch(showJapaneseLearningProvider).asData?.value ?? false;
+
     return Scaffold(
       appBar: AppBar(title: Text(l10n.navLearn)),
       body: ListView(
@@ -131,18 +136,18 @@ class LearnScreen extends ConsumerWidget {
             onTap: () => _openPracticeSheet(context, vocabTotal),
           ),
 
-          // ── Japanese (Phase 2 placeholder) ────────────────────────────────
-          if (jaInstalled) ...[
+          // ── Japanese ──────────────────────────────────────────────────────
+          // Visible when the pack is installed or the user toggled the
+          // "Show Japanese learning" setting — kana content works without
+          // the pack, so the section appears either way.
+          if (jaInstalled || showJapanese) ...[
             const Divider(indent: 16, endIndent: 16),
             _SectionHeader(label: l10n.learnJapanese, theme: theme),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Text(
-                l10n.learnJaPlaceholder,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
+            _LearnTile(
+              icon: Icons.grid_view_outlined,
+              title: l10n.kanaChartTitle,
+              subtitle: l10n.kanaChartSubtitle,
+              onTap: () => context.pushNamed(kRouteKanaChart),
             ),
           ],
         ],

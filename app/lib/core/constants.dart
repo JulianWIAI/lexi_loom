@@ -267,3 +267,12 @@ const int kPracticeNotificationId = 1001;
 
 /// SharedPreferences key for debug clock offset in days (int, debug only).
 const String kPrefDebugClockOffsetDays = 'debug_clock_offset_days';
+
+// ── Kana learning ─────────────────────────────────────────────────────────────
+
+/// SharedPreferences key for the "Show Japanese learning" toggle (bool).
+///
+/// When true the kana chart and trainer are visible on the Learn tab even
+/// without an installed Japanese pack, so users can study the scripts
+/// independently of the full dictionary.
+const String kPrefShowJapanese = 'show_japanese_learning';

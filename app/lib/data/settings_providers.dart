@@ -462,6 +462,33 @@ final reminderMinuteProvider =
       ReminderMinuteNotifier.new,
     );
 
+// ── Japanese learning toggle ─────────────────────────────────────────────────
+
+/// Notifier for the "Show Japanese learning" toggle.
+///
+/// When true the kana chart and trainer appear on the Learn tab even without
+/// the Japanese pack installed, letting users study kana independently.
+class ShowJapaneseLearningNotifier extends AsyncNotifier<bool> {
+  @override
+  Future<bool> build() async {
+    final SettingsService svc = await ref.watch(settingsServiceProvider.future);
+    return svc.getShowJapaneseLearning();
+  }
+
+  /// Persists [show] and notifies listeners.
+  Future<void> set(bool show) async {
+    final SettingsService svc = await ref.read(settingsServiceProvider.future);
+    await svc.setShowJapaneseLearning(show);
+    state = AsyncData(show);
+  }
+}
+
+/// Provider for the Japanese-learning visibility toggle.
+final showJapaneseLearningProvider =
+    AsyncNotifierProvider<ShowJapaneseLearningNotifier, bool>(
+      ShowJapaneseLearningNotifier.new,
+    );
+
 // ── Debug clock offset ────────────────────────────────────────────────────────
 
 /// Notifier for the debug clock offset in days (debug builds only).

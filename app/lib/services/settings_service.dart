@@ -233,6 +233,18 @@ class SettingsService {
   Future<void> setReminderMinute(int minute) =>
       _prefs.setInt(kPrefReminderMinute, minute);
 
+  // ── Japanese learning toggle ─────────────────────────────────────────────────
+
+  /// Whether the kana chart and trainer are shown even without a Japanese pack.
+  ///
+  /// Defaults to false (hidden until the user enables it or installs the pack).
+  bool getShowJapaneseLearning() =>
+      _prefs.getBool(kPrefShowJapanese) ?? false;
+
+  /// Persists [show] as the Japanese-learning visibility toggle.
+  Future<void> setShowJapaneseLearning(bool show) =>
+      _prefs.setBool(kPrefShowJapanese, show);
+
   // ── Debug clock offset (debug builds only) ───────────────────────────────────
 
   /// Number of days added to [DateTime.now()] when constructing the SRS clock.

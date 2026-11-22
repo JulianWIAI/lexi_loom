@@ -1435,6 +1435,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Packages used in this app'**
   String get aboutLicensesSubtitle;
+
+  /// Settings toggle that shows the kana chart and trainer on the Learn tab even without the Japanese pack.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Japanese learning'**
+  String get settingsShowJapaneseLearning;
+
+  /// Subtitle for the Show Japanese learning toggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show kana chart and trainer without installing the Japanese pack'**
+  String get settingsShowJapaneseLearningHint;
+
+  /// AppBar title for the kana chart screen, also used as a tile label on the Learn screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Kana chart'**
+  String get kanaChartTitle;
+
+  /// Subtitle for the kana chart tile on the Learn screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Hiragana and katakana reference'**
+  String get kanaChartSubtitle;
+
+  /// Script selector chip label for hiragana on the kana chart screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Hiragana'**
+  String get kanaChartHiragana;
+
+  /// Script selector chip label for katakana on the kana chart screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Katakana'**
+  String get kanaChartKatakana;
+
+  /// Section header for the 46 basic kana characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Basic'**
+  String get kanaTypeBasic;
+
+  /// Section header for voiced kana characters with dakuten marks.
+  ///
+  /// In en, this message translates to:
+  /// **'Voiced (dakuten)'**
+  String get kanaTypeVoiced;
+
+  /// Section header for semi-voiced kana characters with handakuten marks.
+  ///
+  /// In en, this message translates to:
+  /// **'Semi-voiced (handakuten)'**
+  String get kanaTypeSemivoiced;
+
+  /// Section header for combined kana characters (youon).
+  ///
+  /// In en, this message translates to:
+  /// **'Combined (youon)'**
+  String get kanaTypeCombined;
+
+  /// Tooltip for the TTS speaker button in the kana detail bottom sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak'**
+  String get kanaDetailSpeak;
+
+  /// Label above the memory hint text in the kana detail sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory hint'**
+  String get kanaDetailHintLabel;
+
+  /// Label above the confused-with chips in the kana detail sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Often confused with'**
+  String get kanaDetailConfusedLabel;
+
+  /// Small badge shown in the kana detail sheet when the hint has not been human-reviewed.
+  ///
+  /// In en, this message translates to:
+  /// **'Hint is generated — not yet reviewed'**
+  String get kanaDetailReviewGenerated;
 }
 
 class _AppLocalizationsDelegate

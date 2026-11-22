@@ -70,6 +70,8 @@ class SettingsScreen extends ConsumerWidget {
         kJapaneseDisplayKanaRomaji;
     final bool allowOnlineSpeech =
         ref.watch(allowOnlineSpeechProvider).asData?.value ?? false;
+    final bool showJapaneseLearning =
+        ref.watch(showJapaneseLearningProvider).asData?.value ?? false;
 
     // Practice settings.
     final int practiceCap =
@@ -194,11 +196,22 @@ class SettingsScreen extends ConsumerWidget {
           const Divider(),
 
           // ── Japanese ─────────────────────────────────────────────────────────
-          // Only shown when at least one installed pack is Japanese, so the
-          // setting is only discoverable when it has an effect.
+          // Always shown — the kana learning toggle works without a pack.
+          _SectionHeader(label: l10n.settingsSectionJapanese),
+
+          // Show kana chart and trainer without needing the Japanese pack.
+          SwitchListTile(
+            secondary: const Icon(Icons.translate_outlined),
+            title: Text(l10n.settingsShowJapaneseLearning),
+            subtitle: Text(l10n.settingsShowJapaneseLearningHint),
+            value: showJapaneseLearning,
+            onChanged: (bool v) =>
+                ref.read(showJapaneseLearningProvider.notifier).set(v),
+          ),
+
+          // Japanese display mode is only relevant when the pack is installed.
           if (installedCodes.contains('ja') ||
-              availableLangs.any((r) => r.code == 'ja')) ...[
-            _SectionHeader(label: l10n.settingsSectionJapanese),
+              availableLangs.any((r) => r.code == 'ja'))
             _JapaneseDisplayTile(
               title: l10n.settingsJapaneseDisplay,
               romajiLabel: l10n.settingsJpRomaji,
@@ -208,8 +221,8 @@ class SettingsScreen extends ConsumerWidget {
               onChanged: (String mode) =>
                   ref.read(japaneseDisplayProvider.notifier).set(mode),
             ),
-            const Divider(),
-          ],
+
+          const Divider(),
 
           // ── Text-to-speech ───────────────────────────────────────────────────
           _SectionHeader(label: l10n.settingsSectionTts),

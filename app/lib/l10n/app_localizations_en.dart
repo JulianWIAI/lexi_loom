@@ -775,4 +775,48 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aboutLicensesSubtitle => 'Packages used in this app';
+
+  @override
+  String get settingsShowJapaneseLearning => 'Show Japanese learning';
+
+  @override
+  String get settingsShowJapaneseLearningHint =>
+      'Show kana chart and trainer without installing the Japanese pack';
+
+  @override
+  String get kanaChartTitle => 'Kana chart';
+
+  @override
+  String get kanaChartSubtitle => 'Hiragana and katakana reference';
+
+  @override
+  String get kanaChartHiragana => 'Hiragana';
+
+  @override
+  String get kanaChartKatakana => 'Katakana';
+
+  @override
+  String get kanaTypeBasic => 'Basic';
+
+  @override
+  String get kanaTypeVoiced => 'Voiced (dakuten)';
+
+  @override
+  String get kanaTypeSemivoiced => 'Semi-voiced (handakuten)';
+
+  @override
+  String get kanaTypeCombined => 'Combined (youon)';
+
+  @override
+  String get kanaDetailSpeak => 'Speak';
+
+  @override
+  String get kanaDetailHintLabel => 'Memory hint';
+
+  @override
+  String get kanaDetailConfusedLabel => 'Often confused with';
+
+  @override
+  String get kanaDetailReviewGenerated =>
+      'Hint is generated — not yet reviewed';
 }
