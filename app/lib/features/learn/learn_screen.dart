@@ -107,7 +107,10 @@ class LearnScreen extends ConsumerWidget {
             icon: Icons.bookmark_outline,
             title: l10n.navVocab,
             subtitle: 'Browse and manage your saved words',
-            onTap: () => context.goNamed(kRouteVocab),
+            // pushNamed (not goNamed) so the Navigator stack records a previous
+            // entry; Flutter then shows an automatic back arrow on VocabScreen
+            // and the Learn tab re-tap returns here via goNamed(kRouteLearn).
+            onTap: () => context.pushNamed(kRouteVocab),
           ),
 
           // ── My Lists ──────────────────────────────────────────────────────

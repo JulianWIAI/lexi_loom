@@ -43,10 +43,24 @@ int _locationToIndex(String location) {
 /// Default routes tapped when each top-level tab is selected.
 ///
 /// Dictionary (0) → Browse; Learn (2) → Learn screen.
+///
+/// Re-tapping the active tab navigates to the tab's root route when the user
+/// is on a sub-route (e.g. /vocab under the Learn tab).  If already at the
+/// root, the tap is a no-op.
 void _navigate(BuildContext context, int index, String currentLocation) {
-  // Guard: do nothing when already on the correct top-level tab so that
-  // tapping the active tab does not reset sub-navigation.
-  if (_locationToIndex(currentLocation) == index) return;
+  // The canonical root path for each tab.
+  final String rootPath = switch (index) {
+    1 => '/translate',
+    2 => '/learn',
+    3 => '/settings',
+    _ => '/browse', // Dictionary tab
+  };
+
+  // Already at the root (or a query-param variant of it) — nothing to do.
+  if (currentLocation.startsWith(rootPath)) return;
+
+  // Navigate to the tab root (handles both cross-tab navigation and
+  // in-tab re-tap when on a sibling route such as /vocab under Learn).
   switch (index) {
     case 1:
       context.goNamed(kRouteTranslate);
