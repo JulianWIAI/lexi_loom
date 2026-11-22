@@ -27,6 +27,7 @@ import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../practice/practice_session_args.dart';
 import '../practice/practice_start_sheet.dart';
+import 'learn_japanese_card.dart';
 import 'path/path_section.dart';
 
 /// Total number of saved vocab entries (all languages, no filter).
@@ -145,18 +146,9 @@ class LearnScreen extends ConsumerWidget {
           // the pack, so the section appears either way.
           if (jaInstalled || showJapanese) ...[
             const Divider(indent: 16, endIndent: 16),
-            _SectionHeader(label: l10n.learnJapanese, theme: theme),
-            _LearnTile(
-              icon: Icons.grid_view_outlined,
-              title: l10n.kanaChartTitle,
-              subtitle: l10n.kanaChartSubtitle,
-              onTap: () => context.pushNamed(kRouteKanaChart),
-            ),
-            _LearnTile(
-              icon: Icons.fitness_center_outlined,
-              title: l10n.kanaTrainerTitle,
-              subtitle: l10n.kanaTrainerSubtitle,
-              onTap: () => context.pushNamed(kRouteKanaTrainer),
+            JapaneseSectionCard(
+              onKanaChart: () => context.pushNamed(kRouteKanaChart),
+              onKanaTrainer: () => context.pushNamed(kRouteKanaTrainer),
             ),
           ],
         ],
