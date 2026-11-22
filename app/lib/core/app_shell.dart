@@ -221,7 +221,12 @@ class _DictionarySegmentedBar extends StatelessWidget {
             ? _DictSegment.az
             : _DictSegment.explore;
 
-    return Material(
+    // Reinforce the top SafeArea here on the segmented bar itself: even if a
+    // parent SafeArea was consumed by another widget on the Column, this
+    // ensures the bar never sits under the status bar on the phone.
+    return SafeArea(
+      bottom: false,
+      child: Material(
       // Use surfaceContainerHighest so the bar is visually distinct from the
       // content below without being as heavy as the navigation bar.
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -268,6 +273,7 @@ class _DictionarySegmentedBar extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }

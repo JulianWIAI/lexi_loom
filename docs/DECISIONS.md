@@ -86,3 +86,14 @@ here with its date, rationale, and alternatives considered.
 **Alternatives considered:** Exact alarm — rejected due to Play Store friction and unnecessary permission scope. `USE_EXACT_ALARM` (softer alternative) — deferred unless reports show inexact reminders failing.
 
 **Follow-up:** If reminders consistently fail on a specific device, re-evaluate `USE_EXACT_ALARM` or switch to `WorkManager` for the daily trigger.
+
+## Round 18 / Item 0 — Design audit (2026-11-22)
+### Changed
+- word_detail_screen.dart: Fraunces headword in AppBar title (headlineMedium, w700)
+- language_card.dart: surfaceContainerHighest card body, 3dp primaryContainer left accent band via inner Container+Border
+- translate_screen.dart: Card-wrapped language pickers with surfaceContainerHighest, FilledButton for Translate, FilledButton.tonal for model download, Card-wrapped Output
+- app_shell.dart: reinforced SafeArea on _DictionarySegmentedBar so status-bar inset is respected even if outer SafeArea is absorbed
+### Already compliant
+- LearnScreen, SettingsScreen (D3 cards), PracticeScreen (all modes), SessionSummaryScreen,
+  BrowseScreen, ExploreScreen, CategoriesScreen, HistoryScreen, KanaChartScreen,
+  KanaTrainerScreen, VocabScreen, AboutScreen

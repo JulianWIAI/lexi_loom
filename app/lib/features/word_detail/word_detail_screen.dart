@@ -116,7 +116,13 @@ class _WordDetailScaffoldState extends ConsumerState<_WordDetailScaffold> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.detail.text),
+        title: Text(
+          widget.detail.text,
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+            fontFamily: 'Fraunces',
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         actions: [
           // Compare button: adds this word to the compare tray.
           // Icon changes to indicate whether the word is already in the tray.

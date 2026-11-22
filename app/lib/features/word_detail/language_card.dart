@@ -129,7 +129,16 @@ class _LanguageCardState extends State<LanguageCard> {
 
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
-      child: Padding(
+      color: colors.surfaceContainerHighest,
+      clipBehavior: Clip.antiAlias,
+      child: Container(
+        // Left-side accent band: 3dp vertical strip in primaryContainer color
+        // so each language card reads clearly as its own unit.
+        decoration: BoxDecoration(
+          border: Border(
+            left: BorderSide(color: colors.primaryContainer, width: 3),
+          ),
+        ),
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

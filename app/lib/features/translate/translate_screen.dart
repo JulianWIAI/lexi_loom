@@ -555,21 +555,40 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
     String label,
     ValueChanged<String?> onChanged,
   ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: Theme.of(context).textTheme.bodySmall),
-        DropdownButton<String>(
-          value: selected,
-          isExpanded: true,
-          underline: const SizedBox.shrink(),
-          items: [
-            for (final _LangOption opt in _kLanguages)
-              DropdownMenuItem<String>(value: opt.code, child: Text(opt.name)),
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme colors = theme.colorScheme;
+    // Card-wrapped picker: gives the dropdown a visible surface so it reads as
+    // an actionable field, consistent with other filled inputs in the app.
+    return Card(
+      color: colors.surfaceContainerHighest,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+            DropdownButton<String>(
+              value: selected,
+              isExpanded: true,
+              underline: const SizedBox.shrink(),
+              items: [
+                for (final _LangOption opt in _kLanguages)
+                  DropdownMenuItem<String>(
+                    value: opt.code,
+                    child: Text(opt.name),
+                  ),
+              ],
+              onChanged: onChanged,
+            ),
           ],
-          onChanged: onChanged,
         ),
-      ],
+      ),
     );
   }
 
@@ -657,7 +676,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
                     height: 24,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : ElevatedButton(
+                : FilledButton.tonal(
                     onPressed: _downloadModel,
                     child: Text(l10n.translateDownload),
                   ),
@@ -671,7 +690,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
   Widget _buildTranslateButton(AppLocalizations l10n) {
     return SizedBox(
       width: double.infinity,
-      child: ElevatedButton(
+      child: FilledButton(
         onPressed: _busy ? null : _translate,
         child: _busy
             ? const SizedBox(
@@ -702,14 +721,12 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            border: Border.all(color: Theme.of(context).colorScheme.outline),
-            borderRadius: BorderRadius.circular(8),
+        Card(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: SelectableText(output),
           ),
-          child: SelectableText(output),
         ),
         const SizedBox(height: 4),
         Row(
