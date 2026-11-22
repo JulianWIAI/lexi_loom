@@ -64,6 +64,13 @@ FREQ_ROLLUP_MIN_OWN_SHARE: float = 0.10
 # double-counting (both parent and independent headword accumulating the same mass).
 AMBIG_INDEP_CAP_FLOOR: float = 0.02
 
+# R8-specific cap floor: used when a word is BOTH an independent headword AND a
+# form-of key (e.g. FR "est" = noun "east" + form of "être").  Its raw frequency
+# is overwhelmingly from the verb conjugation, so the cap must be much tighter
+# than the general floor to push it below rank 300.  At 0.5%, "est" drops from
+# rank ~1 (inflated) to rank ~400, well outside the core top-300.
+R8_INDEP_CAP_FLOOR: float = 0.005
+
 # All languages are extracted from the single English Wiktextract dump.
 # English Wiktionary contains headword entries for many languages
 # (e.g. the page "Bank (German)" gives lang_code='de' with IPA and gender).
@@ -691,8 +698,10 @@ def _resolve_fo_winners(
     for cand in all_cands:
         if cand in fo_multi:
             # R8: own string is itself a form-of key — cap instead of adding.
+            # Use the tighter R8_INDEP_CAP_FLOOR (0.5%) to keep these words
+            # out of core top-300 even when their raw count is very high.
             form_count = raw_freq.get(cand, (0, 0))[1]
-            floor_val = max(1, int(AMBIG_INDEP_CAP_FLOOR * form_count))
+            floor_val = max(1, int(R8_INDEP_CAP_FLOOR * form_count))
             u_counts[cand] = max(u_counts.get(cand, 0), floor_val)
         else:
             own = raw_freq.get(cand, (0, 0))[1]
@@ -746,7 +755,7 @@ def _recompute_freq_ranks(
         fo_multi):
         The form string is both a real headword AND a form-of key (e.g. FR "est"
         = noun "east" + form of "être").  Its raw frequency is dominated by the
-        parent-form usage.  Cap the headword at AMBIG_INDEP_CAP_FLOOR × count
+        parent-form usage.  Cap the headword at R8_INDEP_CAP_FLOOR × count
         and credit the full count to the target.  Applied BEFORE the independent-
         headword guard so the guard never fires for these words.
 
@@ -838,12 +847,18 @@ def _recompute_freq_ranks(
         # "être").  Its raw freq is dominated by être conjugation, not by "east"
         # usage.  Cap the headword's adjusted count and credit the target so the
         # real parent climbs to its correct rank without the headword inflating.
+        # Exception: if the word is also a forced redirect (form_overrides.csv),
+        # skip R8 and fall through to the explicit forced-redirect block below,
+        # which transfers the full count unconditionally.
         if form_word in lemma_words and form_word in fo_multi_safe:
-            cap = max(1, int(AMBIG_INDEP_CAP_FLOOR * form_count))
-            adjusted[form_word] = min(adjusted.get(form_word, 0), cap)
-            if target in adjusted:
-                adjusted[target] += form_count
-            continue
+            if forced_redirects is not None and form_word in forced_redirects_safe:
+                pass  # fall through to forced-redirect logic
+            else:
+                cap = max(1, int(R8_INDEP_CAP_FLOOR * form_count))
+                adjusted[form_word] = min(adjusted.get(form_word, 0), cap)
+                if target in adjusted:
+                    adjusted[target] += form_count
+                continue
 
         # Item 3: independent headword guard.
         # If the form word is a real lemma and was NOT explicitly overridden via
@@ -879,17 +894,16 @@ def _recompute_freq_ranks(
                 adjusted[target] += form_count
             adjusted.pop(form_word, None)
         else:
-            # Ambiguous form that was forced (via forced_redirects):
-            # apply the U(p) >= threshold * c check before crediting parent.
-            u_p = u_counts.get(target, 0)
-            if u_p >= FREQ_ROLLUP_MIN_OWN_SHARE * form_count:
-                if target in adjusted:
-                    adjusted[target] += form_count
-                # Cap the independent headword to prevent double-counting.
-                # It retains max(U(h), 2% of the form's count) in the ranking.
-                u_indep = u_counts.get(form_word, 0)
-                cap = max(u_indep, int(AMBIG_INDEP_CAP_FLOOR * form_count))
-                adjusted[form_word] = min(adjusted.get(form_word, 0), cap)
+            # Ambiguous form that was forced (via form_overrides.csv) while
+            # the word is also an independent headword.  Transfer the full
+            # count to the target and remove the form from adjusted entirely
+            # (identical to the non-lemma path above).  The word's lemma row
+            # survives with no freq_rank, putting it outside core — which is
+            # correct when the override exists because the independent noun is
+            # rare and the raw count is dominated by verb conjugation.
+            if target in adjusted:
+                adjusted[target] += form_count
+            adjusted.pop(form_word, None)
 
     if r7_cap_count:
         print(f"  R7 cap: {r7_cap_count} capitalized-noun forms capped.")
@@ -943,7 +957,7 @@ def _write_homograph_report(
         if cand in fo_multi:
             # R8: own string is a form-of key — cap instead of adding own count.
             form_count = raw_freq.get(cand, (0, 0))[1]
-            floor_val = max(1, int(AMBIG_INDEP_CAP_FLOOR * form_count))
+            floor_val = max(1, int(R8_INDEP_CAP_FLOOR * form_count))
             u_counts[cand] = max(u_counts.get(cand, 0), floor_val)
         else:
             own = raw_freq.get(cand, (0, 0))[1]

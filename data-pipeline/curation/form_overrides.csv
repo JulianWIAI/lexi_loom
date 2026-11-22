@@ -38,6 +38,9 @@ de,eure,euer
 de,seiner,sein
 de,dem,der
 de,des,der
+# "warte" (1sg of warten) is also noun "Warte" (watchtower) but rank 224 is
+# dominated by verb conjugation; force redirect so the noun drops out of top-300.
+de,warte,warten
 # Dutch adjective declension: jonge = weak form of jong (young), but the noun
 # jongen (boy, rank ~236) has higher U than jong (adj, rank ~667) and wins
 # without this override.

@@ -26,6 +26,7 @@ from pipeline.build_pack import (
     _load_homograph_gold,
     _check_homograph_gold,
     AMBIG_INDEP_CAP_FLOOR,
+    R8_INDEP_CAP_FLOOR,
 )
 
 
@@ -341,7 +342,7 @@ class TestR8IndependentHomographCap:
     rank #1 in adjusted frequency and appear in core top-5 instead of "être".
 
     After the fix: when cand in fo_multi, only a small floor is applied
-    (AMBIG_INDEP_CAP_FLOOR × raw_count ≈ 2%), so U("est") stays tiny and
+    (R8_INDEP_CAP_FLOOR × raw_count ≈ 0.5%), so U("est") stays tiny and
     "être" gets its proper credit.
     """
 
@@ -373,7 +374,7 @@ class TestR8IndependentHomographCap:
 
         _, u_counts, _ = _resolve_fo_winners(fo_multi, raw_freq, lemma_words, {})
 
-        cap_floor = max(1, int(AMBIG_INDEP_CAP_FLOOR * 6_900_000))
+        cap_floor = max(1, int(R8_INDEP_CAP_FLOOR * 6_900_000))
         assert u_counts.get('est', 0) <= cap_floor, (
             f"R8 violated: U('est')={u_counts.get('est',0)} should be <= {cap_floor}"
         )
@@ -421,7 +422,7 @@ class TestR8IndependentHomographCap:
 
         _, u_counts, _ = _resolve_fo_winners(fo_multi, raw_freq, lemma_words, {})
 
-        cap_floor = max(1, int(AMBIG_INDEP_CAP_FLOOR * word_count))
+        cap_floor = max(1, int(R8_INDEP_CAP_FLOOR * word_count))
         assert u_counts.get(word, 0) <= cap_floor, (
             f"FR R8: U('{word}')={u_counts.get(word,0)} should be <= {cap_floor}"
         )
@@ -452,7 +453,7 @@ class TestR8IndependentHomographCap:
 
         _, u_counts, _ = _resolve_fo_winners(fo_multi, raw_freq, lemma_words, {})
 
-        cap_floor = max(1, int(AMBIG_INDEP_CAP_FLOOR * 500_000))
+        cap_floor = max(1, int(R8_INDEP_CAP_FLOOR * 500_000))
         assert u_counts.get(word, 0) <= cap_floor, (
             f"DE R8: U('{word}')={u_counts.get(word,0)} should be <= {cap_floor}"
         )
@@ -477,7 +478,7 @@ class TestR8IndependentHomographCap:
 
         _, u_counts, _ = _resolve_fo_winners(fo_multi, raw_freq, lemma_words, {})
 
-        cap_floor = max(1, int(AMBIG_INDEP_CAP_FLOOR * 400_000))
+        cap_floor = max(1, int(R8_INDEP_CAP_FLOOR * 400_000))
         assert u_counts.get(word, 0) <= cap_floor, (
             f"NL R8: U('{word}')={u_counts.get(word,0)} should be <= {cap_floor}"
         )
@@ -500,7 +501,7 @@ class TestR8IndependentHomographCap:
 
         _, u_counts, _ = _resolve_fo_winners(fo_multi, raw_freq, lemma_words, {})
 
-        cap_floor = max(1, int(AMBIG_INDEP_CAP_FLOOR * 300_000))
+        cap_floor = max(1, int(R8_INDEP_CAP_FLOOR * 300_000))
         assert u_counts.get(word, 0) <= cap_floor, (
             f"ES R8: U('{word}')={u_counts.get(word,0)} should be <= {cap_floor}"
         )
@@ -544,8 +545,8 @@ class TestR8IndependentHomographCap:
             f"After R8: 'etre' rank ({rank_etre}) should be better than "
             f"'est' rank ({rank_est})"
         )
-        # "est" should be capped to ~2% of 6.9M = 138k → rank well below etre.
-        cap = max(1, int(AMBIG_INDEP_CAP_FLOOR * 6_900_000))
+        # "est" should be capped to ~0.5% of 6.9M = 34.5k → rank well below etre.
+        cap = max(1, int(R8_INDEP_CAP_FLOOR * 6_900_000))
         assert new_ranks.get('est', 9999) > 1, (
             f"'est' should not be rank 1 after R8 cap; got rank {new_ranks.get('est')}"
         )
@@ -615,8 +616,8 @@ class TestR8IndependentHomographCap:
             f"'{word}' rank {rank_word}"
         )
 
-        # For words where 2% cap < 301k (count at rank 300), word must be > 300.
-        cap_floor = max(1, int(AMBIG_INDEP_CAP_FLOOR * count))
+        # For words where 0.5% cap < 301k (count at rank 300), word must be > 300.
+        cap_floor = max(1, int(R8_INDEP_CAP_FLOOR * count))
         rank_300_count = 600_000 - 299 * 1_000  # = 301_000
         if cap_floor < rank_300_count:
             assert rank_word > 300, (
