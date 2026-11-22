@@ -4,7 +4,7 @@ Parses the top-level command name from sys.argv and dispatches to the
 appropriate pipeline module.  All heavy logic lives in the modules; this file
 only handles argument parsing and directory resolution.
 
-Architecture position: main.py → cli.py → fetch / build_base / build_pack / validate / export_app
+Architecture position: main.py → cli.py → fetch / build_base / build_pack / validate / export_app / make_showcase
 """
 
 from __future__ import annotations
@@ -145,6 +145,33 @@ def _cmd_export_app(args: argparse.Namespace) -> None:
     run_export_app(_OUT_DIR, args.langs or None)
 
 
+def _cmd_make_showcase(args: argparse.Namespace) -> None:
+    """Dispatch the 'make-showcase' command to pipeline.make_showcase.run_make_showcase.
+
+    Creates out/showcase/ from the already-exported out/app/ files.  Patches
+    build_ids to be consistent across all files, then writes manifest.json,
+    SHA256SUMS.txt, LICENSES.md, ATTRIBUTION.txt and INSTALL_PHONE.md.
+
+    Args:
+        args: Parsed command-line arguments.  Expected attribute:
+              args.device (str) — adb device serial for the install guide.
+    """
+    import subprocess  # noqa: PLC0415
+
+    # Resolve the current git commit for embedding in the manifest.
+    try:
+        git_commit = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"],
+            cwd=_PIPELINE_DIR,
+            text=True,
+        ).strip()
+    except Exception:
+        git_commit = "unknown"
+
+    from pipeline.make_showcase import run_make_showcase
+    run_make_showcase(_OUT_DIR, device_id=args.device, git_commit=git_commit)
+
+
 # ---------------------------------------------------------------------------
 # Argument parser
 # ---------------------------------------------------------------------------
@@ -223,6 +250,22 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
 
+    # -- make-showcase --
+    showcase_parser = subparsers.add_parser(
+        "make-showcase",
+        help=(
+            "Create out/showcase/ from the exported out/app/ files: patches "
+            "build_ids for consistency, writes manifest.json, SHA256SUMS.txt, "
+            "LICENSES.md, ATTRIBUTION.txt and INSTALL_PHONE.md."
+        ),
+    )
+    showcase_parser.add_argument(
+        "--device",
+        metavar="DEVICE_ID",
+        default="ALDEVB2927000281",
+        help="adb device serial embedded in INSTALL_PHONE.md (default: ALDEVB2927000281).",
+    )
+
     return parser
 
 
@@ -241,11 +284,12 @@ def run() -> None:
     args = parser.parse_args()
 
     dispatch = {
-        "fetch":       _cmd_fetch,
-        "build-base":  _cmd_build_base,
-        "build-pack":  _cmd_build_pack,
-        "validate":    _cmd_validate,
-        "export-app":  _cmd_export_app,
+        "fetch":          _cmd_fetch,
+        "build-base":     _cmd_build_base,
+        "build-pack":     _cmd_build_pack,
+        "validate":       _cmd_validate,
+        "export-app":     _cmd_export_app,
+        "make-showcase":  _cmd_make_showcase,
     }
 
     handler = dispatch.get(args.command)

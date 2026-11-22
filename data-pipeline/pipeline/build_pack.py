@@ -1230,8 +1230,19 @@ def run_build_pack(
         pack_path.unlink()
         print(f"Removed stale {pack_path}")
 
-    # Build ID: timestamp + 8 hex chars, unique per build run.
-    build_id = f"{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}"
+    # Inherit build_id from base.db so the app's cross-pack consistency check
+    # (checkDebugBuildIds) passes when all packs are sideloaded together.
+    # Fall back to a local timestamp+UUID if base.db has no build_id (fixtures).
+    _base_meta_conn = sqlite3.connect(f"file:{base_path}?mode=ro", uri=True)
+    _base_id_row = _base_meta_conn.execute(
+        "SELECT value FROM meta WHERE key='build_id'"
+    ).fetchone()
+    _base_meta_conn.close()
+    build_id = (
+        _base_id_row[0]
+        if _base_id_row
+        else f"{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}"
+    )
 
     # Per-phase timings recorded in a dict: phase_name -> elapsed_seconds.
     _phase_times: dict[str, float] = {}
