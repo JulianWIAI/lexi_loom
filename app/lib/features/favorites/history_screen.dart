@@ -138,16 +138,16 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final bool confirmed =
         await showDialog<bool>(
           context: ctx,
-          builder: (_) => AlertDialog(
+          builder: (BuildContext dialogCtx) => AlertDialog(
             title: Text(l10n.settingsClearHistoryConfirm),
             content: Text(l10n.settingsClearHistoryConfirmBody),
             actions: [
               TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
+                onPressed: () => Navigator.of(dialogCtx).pop(false),
                 child: Text(l10n.cancel),
               ),
               TextButton(
-                onPressed: () => Navigator.of(ctx).pop(true),
+                onPressed: () => Navigator.of(dialogCtx).pop(true),
                 child: Text(l10n.dialogClear),
               ),
             ],

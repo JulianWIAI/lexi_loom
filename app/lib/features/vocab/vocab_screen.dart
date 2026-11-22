@@ -524,16 +524,16 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
     final AppLocalizations l10n = AppLocalizations.of(ctx)!;
     final bool? confirm = await showDialog<bool>(
       context: ctx,
-      builder: (_) => AlertDialog(
+      builder: (BuildContext dialogCtx) => AlertDialog(
         title: Text(l10n.vocabResetMasteredTitle),
         content: Text(l10n.vocabResetMasteredBody),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
+            onPressed: () => Navigator.pop(dialogCtx, false),
             child: Text(l10n.cancel),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
+            onPressed: () => Navigator.pop(dialogCtx, true),
             child: Text(l10n.vocabResetMasteredConfirm),
           ),
         ],
@@ -630,20 +630,20 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
     final AppLocalizations l10n = AppLocalizations.of(ctx)!;
     final bool? confirmed = await showDialog<bool>(
       context: ctx,
-      builder: (_) => AlertDialog(
+      builder: (BuildContext dialogCtx) => AlertDialog(
         title: Text(l10n.vocabListDeleteTitle(list.name)),
         content: Text(l10n.vocabListDeleteBody),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
+            onPressed: () => Navigator.pop(dialogCtx, false),
             child: Text(l10n.cancel),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
+            onPressed: () => Navigator.pop(dialogCtx, true),
             child: Text(
               l10n.vocabListDelete,
               style: TextStyle(
-                color: Theme.of(ctx).colorScheme.error,
+                color: Theme.of(dialogCtx).colorScheme.error,
               ),
             ),
           ),

@@ -10,6 +10,8 @@
 /// Architecture position: test layer.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +25,35 @@ import 'package:lexi_loom/l10n/app_localizations.dart';
 // ---------------------------------------------------------------------------
 // Stub HistoryRepository
 // ---------------------------------------------------------------------------
+
+/// Stub that emits a reactive stream so tests can observe the empty state
+/// after [clearAll] is called.
+class _ReactiveHistoryRepo implements HistoryRepository {
+  List<HistoryData> _entries;
+  final _controller = StreamController<List<HistoryData>>.broadcast();
+
+  _ReactiveHistoryRepo(List<HistoryData> entries) : _entries = entries {
+    _controller.add(_entries);
+  }
+
+  @override
+  Stream<List<HistoryData>> watchAll() => _controller.stream;
+
+  @override
+  Future<void> clearAll() async {
+    _entries = [];
+    _controller.add(_entries);
+  }
+
+  @override
+  Future<void> deleteEntry(int id) async {
+    _entries = _entries.where((e) => e.id != id).toList();
+    _controller.add(_entries);
+  }
+
+  @override
+  Future<void> record(String lemmaText, String lang, {int? lemmaId}) async {}
+}
 
 class _StubHistoryRepo implements HistoryRepository {
   /// Entries that the stream will emit.
@@ -73,7 +104,7 @@ HistoryData _entry(int id, String text, String lang) => HistoryData(
 // App builder
 // ---------------------------------------------------------------------------
 
-Widget _buildApp(_StubHistoryRepo repo) => ProviderScope(
+Widget _buildApp(HistoryRepository repo) => ProviderScope(
   overrides: [historyRepositoryProvider.overrideWithValue(repo)],
   child: MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -149,6 +180,55 @@ void main() {
       expect(stub.clearAllCalled, isTrue);
     });
 
+    // Regression: dialog buttons previously used the outer screen context
+    // instead of the dialog's own context.  In a ShellRoute-based app this
+    // caused the Navigator to pop the History *route* instead of the dialog,
+    // turning the screen black.  After the fix the HistoryScreen AppBar must
+    // still be visible and the dialog must be gone.
+    testWidgets('after confirm clear — HistoryScreen still visible (no black screen)', (
+      tester,
+    ) async {
+      final stub = _StubHistoryRepo([_entry(1, 'Hund', 'de')]);
+      await tester.pumpWidget(_buildApp(stub));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Clear history'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Clear'));
+      await tester.pumpAndSettle();
+
+      // The dialog must be gone — the screen, not the dialog, owns the AppBar.
+      expect(find.text('Clear all history?'), findsNothing);
+      // The HistoryScreen AppBar title must still be present.
+      expect(find.text('History'), findsOneWidget);
+    });
+
+    testWidgets('after confirm clear — clearAll called and dialog dismissed', (
+      tester,
+    ) async {
+      final stub = _StubHistoryRepo([_entry(1, 'Hund', 'de')]);
+      await tester.pumpWidget(_buildApp(stub));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Clear history'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Clear all history?'), findsOneWidget);
+      await tester.tap(find.text('Clear'));
+      await tester.pumpAndSettle();
+
+      // clearAll was called.
+      expect(stub.clearAllCalled, isTrue);
+      // Dialog is gone, HistoryScreen is still present.
+      expect(find.text('Clear all history?'), findsNothing);
+      expect(find.text('History'), findsOneWidget);
+    });
+
     testWidgets('cancelling clear dialog does NOT call clearAll', (
       tester,
     ) async {
@@ -166,6 +246,27 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(stub.clearAllCalled, isFalse);
+      // Screen must still show the entry — no navigation side-effect.
+      expect(find.text('Hund'), findsOneWidget);
+    });
+
+    testWidgets('cancelling clear dialog — HistoryScreen still visible', (
+      tester,
+    ) async {
+      final stub = _StubHistoryRepo([_entry(1, 'Hund', 'de')]);
+      await tester.pumpWidget(_buildApp(stub));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Clear history'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Clear all history?'), findsNothing);
+      expect(find.text('History'), findsOneWidget);
     });
   });
 }
