@@ -13,6 +13,9 @@ import '../../data/category_repository_provider.dart';
 import '../../data/lemma_repository_provider.dart';
 import '../../data/models/category_info.dart';
 import '../../data/models/headword.dart';
+import '../../data/repositories/history_repository.dart';
+import '../../data/repositories/vocab_repository.dart';
+import '../../data/user_database.dart';
 import '../../data/user_database_provider.dart';
 
 /// Maximum number of items shown in each shelf preview row.
@@ -179,5 +182,49 @@ final savedShelfProvider = StreamProvider.autoDispose
             .map((e) => e.headwordText)
             .take(kShelfPreviewLimit)
             .toList();
+      }
+    });
+
+// ── A-Z row status sets ───────────────────────────────────────────────────────
+
+/// Stream of the set of saved headword texts for [dictLang].
+///
+/// Used by [HeadwordTile] to show a "saved" status dot for words the user
+/// has added to their vocabulary.
+final savedHeadwordTextsProvider =
+    StreamProvider.family<Set<String>, String>((ref, dictLang) async* {
+      final VocabRepository repo = ref.watch(vocabRepositoryProvider);
+      await for (final List<VocabEntry> entries
+          in repo.watchAll(language: dictLang)) {
+        yield entries.map((e) => e.headwordText).toSet();
+      }
+    });
+
+/// Stream of the set of mastered headword texts for [dictLang].
+///
+/// A word is mastered when its [VocabEntry.masteredAt] is non-null.
+final masteredHeadwordTextsProvider =
+    StreamProvider.family<Set<String>, String>((ref, dictLang) async* {
+      final VocabRepository repo = ref.watch(vocabRepositoryProvider);
+      await for (final List<VocabEntry> entries
+          in repo.watchAll(language: dictLang)) {
+        yield entries
+            .where((e) => e.masteredAt != null)
+            .map((e) => e.headwordText)
+            .toSet();
+      }
+    });
+
+/// Stream of the set of seen headword texts for [dictLang].
+///
+/// A word is "seen" when it appears in the history for the given language.
+final seenHeadwordTextsProvider =
+    StreamProvider.family<Set<String>, String>((ref, dictLang) async* {
+      final HistoryRepository repo = ref.watch(historyRepositoryProvider);
+      await for (final List<HistoryData> entries in repo.watchAll()) {
+        yield entries
+            .where((e) => e.lang == dictLang)
+            .map((e) => e.lemmaText)
+            .toSet();
       }
     });

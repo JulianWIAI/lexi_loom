@@ -26,6 +26,7 @@ import 'package:lexi_loom/data/pack_manager.dart';
 import 'package:lexi_loom/data/pack_manager_provider.dart';
 import 'package:lexi_loom/data/settings_providers.dart';
 import 'package:lexi_loom/features/browse/browse_screen.dart';
+import 'package:lexi_loom/features/browse/headword_tile.dart';
 import 'package:lexi_loom/features/word_detail/word_detail_args.dart';
 import 'package:lexi_loom/features/word_detail/word_detail_screen.dart';
 import 'package:lexi_loom/l10n/app_localizations.dart';
@@ -109,10 +110,10 @@ void main() {
 
       // Wait for the browse screen's initial data load.
       await tester.pumpAndSettle(const Duration(seconds: 5));
-      expect(find.byType(ListTile), findsWidgets);
+      expect(find.byType(HeadwordTile), findsWidgets);
 
       // Tap the first headword tile.
-      await tester.tap(find.byType(ListTile).first);
+      await tester.tap(find.byType(HeadwordTile).first);
       await tester.pumpAndSettle(const Duration(seconds: 5));
 
       // The word detail AppBar must show a back button.  This fails before the
@@ -137,7 +138,7 @@ void main() {
       );
 
       await tester.pumpAndSettle(const Duration(seconds: 5));
-      await tester.tap(find.byType(ListTile).first);
+      await tester.tap(find.byType(HeadwordTile).first);
       await tester.pumpAndSettle(const Duration(seconds: 5));
 
       // Tap the back button to return.
@@ -174,7 +175,7 @@ void main() {
         await tester.pumpAndSettle(const Duration(seconds: 3));
 
         // Tap the first search result to open word detail.
-        await tester.tap(find.byType(ListTile).first);
+        await tester.tap(find.byType(HeadwordTile).first);
         await tester.pumpAndSettle(const Duration(seconds: 5));
 
         // Return to browse.

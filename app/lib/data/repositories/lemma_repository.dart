@@ -41,6 +41,12 @@ abstract class LemmaRepository {
   /// position when the user taps a letter.
   Future<Map<String, String>> letterIndex({required bool coreOnly});
 
+  /// Returns a map from each letter to the count of distinct headwords
+  /// whose [text_sort] starts with that letter.
+  ///
+  /// Used by the letter rail to show per-letter word counts.
+  Future<Map<String, int>> letterCounts({required bool coreOnly});
+
   /// Returns headwords matching [query] via FTS5 prefix search.
   ///
   /// [query] is the raw user input; the implementation normalises it via

@@ -115,6 +115,33 @@ class SqliteLemmaRepository implements LemmaRepository {
   }
 
   @override
+  Future<Map<String, int>> letterCounts({required bool coreOnly}) async {
+    // COUNT(DISTINCT lower(text)) counts each unique headword once, matching
+    // the deduplication that listHeadwords applies on the Dart side.
+    final ResultSet rows = _packDb.select(
+      '''
+      SELECT substr(text_sort, 1, 1) AS letter,
+             COUNT(DISTINCT lower(text)) AS cnt
+      FROM lemma
+      WHERE (:coreOnly = 0 OR is_core = 1)
+      GROUP BY letter
+      ORDER BY letter
+      ''',
+      [coreOnly ? 1 : 0],
+    );
+
+    final Map<String, int> counts = {};
+    for (final Row row in rows) {
+      final String? letter = row['letter'] as String?;
+      final int? cnt = row['cnt'] as int?;
+      if (letter != null && cnt != null) {
+        counts[letter] = cnt;
+      }
+    }
+    return counts;
+  }
+
+  @override
   Future<List<Headword>> searchHeadwords({
     required String query,
     required bool coreOnly,

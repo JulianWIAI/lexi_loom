@@ -144,6 +144,7 @@ class _CategoryHeadwordListState extends ConsumerState<_CategoryHeadwordList> {
         final Headword hw = headwords[index];
         return HeadwordTile(
           headword: hw,
+          dictLang: widget.args.dictLang,
           onTap: () => context.pushNamed(
             kRouteWordDetail,
             extra: WordDetailArgs(

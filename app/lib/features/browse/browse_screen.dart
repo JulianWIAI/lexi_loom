@@ -36,7 +36,8 @@ import '../../l10n/app_localizations.dart';
 import '../../services/speech_engine_selector.dart';
 import '../word_detail/word_detail_args.dart';
 import 'headword_tile.dart';
-import 'letter_strip.dart';
+import 'letter_rail.dart';
+import 'shelf_providers.dart';
 
 // packManagerProvider is used in _showLangPicker via ref.read.
 
@@ -85,6 +86,12 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   // ── Letter index state ──────────────────────────────────────────────────────
   /// Map from letter → first text_sort key starting with that letter.
   Map<String, String> _letterIndex = {};
+
+  /// Map from letter → distinct headword count; loaded after the first page.
+  Map<String, int> _letterCounts = {};
+
+  /// The letter of the first visible headword; used to highlight the rail.
+  String? _activeLetter;
 
   // ── Mic / speech-recognition state ─────────────────────────────────────────
   /// True while any speech engine is actively listening.
@@ -308,6 +315,20 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     if (current >= max * 0.8 && _hasMore && !_isLoadingMore) {
       _loadNextPage();
     }
+    // Update the active letter for the rail highlight.
+    _updateActiveLetter(current);
+  }
+
+  /// Updates [_activeLetter] to match the first letter currently visible.
+  ///
+  /// Estimates the visible index from the scroll offset and tile height (56 dp).
+  void _updateActiveLetter(double offset) {
+    if (_pageData.isEmpty || _letterIndex.isEmpty) return;
+    final int visibleIndex = (offset / 56.0).floor().clamp(0, _pageData.length - 1);
+    final String letter = _pageData[visibleIndex].textSort.substring(0, 1);
+    if (letter != _activeLetter) {
+      setState(() => _activeLetter = letter);
+    }
   }
 
   // ── Data loading ────────────────────────────────────────────────────────────
@@ -315,6 +336,8 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   /// Loads the first page, discarding any previously loaded data.
   ///
   /// Called when the dict language, vocab mode, or the pack manager changes.
+  /// Letter counts are loaded after the first page so the initial render is
+  /// not blocked by the extra query.
   Future<void> _resetAndLoad(LemmaRepository repo, bool coreOnly) async {
     if (!mounted) return;
     setState(() {
@@ -322,10 +345,18 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
       _afterKey = null;
       _hasMore = true;
       _isLoadingMore = false;
+      _letterCounts = {};
+      _activeLetter = null;
     });
     await _loadNextPage(repo: repo, coreOnly: coreOnly);
     final Map<String, String> idx = await repo.letterIndex(coreOnly: coreOnly);
-    if (mounted) setState(() => _letterIndex = idx);
+    final Map<String, int> counts = await repo.letterCounts(coreOnly: coreOnly);
+    if (mounted) {
+      setState(() {
+        _letterIndex = idx;
+        _letterCounts = counts;
+      });
+    }
   }
 
   /// Appends the next page of headwords to [_pageData].
@@ -532,35 +563,45 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
       ),
       body: Column(
         children: [
+          // ── Letter rail (top, hidden during search) ───────────────────────
+          if (_searchQuery.isEmpty && _letterIndex.isNotEmpty)
+            LetterRail(
+              letters: _letterIndex.keys.toList(),
+              onLetterSelected: _onLetterSelected,
+              activeLetter: _activeLetter,
+              letterCounts: _letterCounts.isNotEmpty ? _letterCounts : null,
+            ),
+
           // ── List area ───────────────────────────────────────────────────────
           Expanded(
-            child: Row(
-              children: [
-                // ── Main list ────────────────────────────────────────────────
-                Expanded(
-                  child: _searchQuery.isEmpty
-                      ? _PagedList(
-                          pageData: _pageData,
-                          isLoadingMore: _isLoadingMore,
-                          scrollController: _scrollController,
-                          dictLang: dictLang,
-                        )
-                      : _SearchResultsList(
-                          query: _searchQuery,
-                          coreOnly: coreOnly,
-                          repo: repo,
-                          dictLang: dictLang,
-                        ),
-                ),
-
-                // ── Letter strip (right side, 24 dp) ─────────────────────────
-                if (_searchQuery.isEmpty && _letterIndex.isNotEmpty)
-                  LetterStrip(
-                    letters: _letterIndex.keys.toList(),
-                    onLetterSelected: _onLetterSelected,
+            child: _searchQuery.isEmpty
+                ? _PagedList(
+                    pageData: _pageData,
+                    isLoadingMore: _isLoadingMore,
+                    scrollController: _scrollController,
+                    dictLang: dictLang,
+                    savedTexts: ref
+                            .watch(savedHeadwordTextsProvider(dictLang))
+                            .asData
+                            ?.value ??
+                        const {},
+                    masteredTexts: ref
+                            .watch(masteredHeadwordTextsProvider(dictLang))
+                            .asData
+                            ?.value ??
+                        const {},
+                    seenTexts: ref
+                            .watch(seenHeadwordTextsProvider(dictLang))
+                            .asData
+                            ?.value ??
+                        const {},
+                  )
+                : _SearchResultsList(
+                    query: _searchQuery,
+                    coreOnly: coreOnly,
+                    repo: repo,
+                    dictLang: dictLang,
                   ),
-              ],
-            ),
           ),
         ],
       ),
@@ -654,22 +695,55 @@ void _showAddToVocabSheet(
 
 // ── Paged A-Z list ─────────────────────────────────────────────────────────────
 
-/// [ListView.builder] showing the accumulated [pageData] pages.
-///
-/// Extends [ConsumerWidget] to access [vocabRepositoryProvider] for the
-/// long-press "Add to vocabulary" action.
+/// A sealed type for items in the augmented list that includes section headers.
+sealed class _ListItem {}
+
+/// A letter section header item.
+final class _HeaderItem extends _ListItem {
+  _HeaderItem(this.letter);
+  final String letter;
+}
+
+/// A headword data item.
+final class _WordItem extends _ListItem {
+  _WordItem(this.headword);
+  final Headword headword;
+}
+
+/// [ListView.builder] showing the accumulated [pageData] pages with letter
+/// section headers inserted between first-letter groups.
 class _PagedList extends ConsumerWidget {
   const _PagedList({
     required this.pageData,
     required this.isLoadingMore,
     required this.scrollController,
     required this.dictLang,
+    required this.savedTexts,
+    required this.masteredTexts,
+    required this.seenTexts,
   });
 
   final List<Headword> pageData;
   final bool isLoadingMore;
   final ScrollController scrollController;
   final String dictLang;
+
+  /// Set of headword texts the user has saved to vocabulary.
+  final Set<String> savedTexts;
+
+  /// Set of headword texts the user has fully mastered.
+  final Set<String> masteredTexts;
+
+  /// Set of headword texts the user has viewed (seen).
+  final Set<String> seenTexts;
+
+  /// Builds the status for [hw] from the saved / mastered / seen sets.
+  HeadwordStatus _status(Headword hw) {
+    if (masteredTexts.contains(hw.text)) return HeadwordStatus.mastered;
+    if (savedTexts.contains(hw.text)) return HeadwordStatus.saved;
+    if (seenTexts.contains(hw.text)) return HeadwordStatus.seen;
+    return HeadwordStatus.none;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -680,36 +754,79 @@ class _PagedList extends ConsumerWidget {
       );
     }
 
-    // Extra item at the bottom for the loading spinner.
-    final int itemCount = pageData.length + (isLoadingMore ? 1 : 0);
+    // Build an augmented list that inserts a header whenever the first letter
+    // of text_sort changes.  This gives visible section breaks in the list.
+    final List<_ListItem> items = [];
+    String? currentLetter;
+    for (final Headword hw in pageData) {
+      final String letter =
+          hw.textSort.isNotEmpty ? hw.textSort.substring(0, 1) : '';
+      if (letter != currentLetter) {
+        items.add(_HeaderItem(letter.toUpperCase()));
+        currentLetter = letter;
+      }
+      items.add(_WordItem(hw));
+    }
+
+    final int itemCount = items.length + (isLoadingMore ? 1 : 0);
 
     return ListView.builder(
       controller: scrollController,
       itemCount: itemCount,
       itemBuilder: (ctx, index) {
-        if (index >= pageData.length) {
-          // Loading spinner row at the end.
+        if (index >= items.length) {
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: 16),
             child: Center(child: CircularProgressIndicator()),
           );
         }
-        final Headword hw = pageData[index];
-        return HeadwordTile(
-          headword: hw,
-          // push (not go) so the browse screen stays in the navigator stack,
-          // the AppBar back arrow appears, and state (scroll, search) is kept.
-          onTap: () => context.pushNamed(
-            kRouteWordDetail,
-            extra: WordDetailArgs(text: hw.text, dictLang: dictLang),
-          ),
-          // Long-press adds to vocabulary (English headwords excluded — English
-          // is the gloss language, not a learning target).
-          onLongPress: dictLang == 'en'
-              ? null
-              : () => _showAddToVocabSheet(context, ref, hw, dictLang),
-        );
+        final _ListItem item = items[index];
+        return switch (item) {
+          _HeaderItem(:final letter) => _LetterSectionHeader(letter: letter),
+          _WordItem(:final headword) => HeadwordTile(
+              headword: headword,
+              dictLang: dictLang,
+              status: _status(headword),
+              // push (not go) so browse state is kept when user presses Back.
+              onTap: () => ctx.pushNamed(
+                kRouteWordDetail,
+                extra: WordDetailArgs(text: headword.text, dictLang: dictLang),
+              ),
+              // Swipe-right adds to vocabulary (English excluded — it is the
+              // gloss language, not a learning target).
+              onSwipeAdd: dictLang == 'en'
+                  ? null
+                  : () => _showAddToVocabSheet(ctx, ref, headword, dictLang),
+            ),
+        };
       },
+    );
+  }
+}
+
+// ── Letter section header ─────────────────────────────────────────────────────
+
+/// A thin divider row showing a letter label between A-Z groups.
+class _LetterSectionHeader extends StatelessWidget {
+  const _LetterSectionHeader({required this.letter});
+
+  final String letter;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      color: colors.surfaceContainerLow,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      child: Text(
+        letter,
+        style: textTheme.labelMedium?.copyWith(
+          color: colors.primary,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 1.0,
+        ),
+      ),
     );
   }
 }
@@ -823,11 +940,12 @@ class _SearchResultsList extends ConsumerWidget {
             final Headword hw = pair.headwords[hwIndex];
             return HeadwordTile(
               headword: hw,
+              dictLang: dictLang,
               onTap: () => context.pushNamed(
                 kRouteWordDetail,
                 extra: WordDetailArgs(text: hw.text, dictLang: dictLang),
               ),
-              onLongPress: dictLang == 'en'
+              onSwipeAdd: dictLang == 'en'
                   ? null
                   : () => _showAddToVocabSheet(context, ref, hw, dictLang),
             );

@@ -25,6 +25,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:lexi_loom/data/pack_manager.dart';
 import 'package:lexi_loom/data/pack_manager_provider.dart';
 import 'package:lexi_loom/features/browse/browse_screen.dart';
+import 'package:lexi_loom/features/browse/headword_tile.dart';
 import 'package:lexi_loom/features/settings/settings_screen.dart';
 import 'package:lexi_loom/features/word_detail/word_detail_args.dart';
 import 'package:lexi_loom/features/word_detail/word_detail_screen.dart';
@@ -102,6 +103,7 @@ void main() {
         ProviderScope(
           overrides: [
             packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
+            ...fakeUserRepoOverrides(),
           ],
           child: _at16x(const BrowseScreen()),
         ),
@@ -117,7 +119,7 @@ void main() {
 
       // After loading the fixture 'en' pack, at least one HeadwordTile should
       // be visible (the fixture contains >10 English headwords).
-      expect(find.byType(ListTile), findsWidgets);
+      expect(find.byType(HeadwordTile), findsWidgets);
     });
 
     testWidgets('search field renders without overflow at 1.6×', (
@@ -127,6 +129,7 @@ void main() {
         ProviderScope(
           overrides: [
             packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
+            ...fakeUserRepoOverrides(),
           ],
           child: _at16x(const BrowseScreen()),
         ),
@@ -334,6 +337,7 @@ void main() {
         ProviderScope(
           overrides: [
             packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
+            ...fakeUserRepoOverrides(),
           ],
           child: _at16x(const BrowseScreen()),
         ),
@@ -372,6 +376,7 @@ void main() {
               packManagerProvider.overrideWith(
                 () => StubPackManagerNotifier(pm),
               ),
+              ...fakeUserRepoOverrides(),
             ],
             child: MaterialApp(
               localizationsDelegates: AppLocalizations.localizationsDelegates,

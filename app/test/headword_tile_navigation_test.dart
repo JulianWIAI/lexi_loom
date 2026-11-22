@@ -27,6 +27,7 @@ Widget _buildTile({required VoidCallback onTap, String text = 'hand'}) {
             isCore: true,
             posList: const ['noun'],
           ),
+          dictLang: 'en',
           onTap: onTap,
         ),
       ),
@@ -61,7 +62,7 @@ void main() {
 
         // Dispatch 10 taps without yielding to the Flutter scheduler.
         for (int i = 0; i < 10; i++) {
-          await tester.tap(find.byType(ListTile));
+          await tester.tap(find.byType(HeadwordTile));
           // No pump() — taps land in the same frame.
         }
         await tester.pump(); // settle state
@@ -95,6 +96,7 @@ void main() {
                       isCore: true,
                       posList: ['noun'],
                     ),
+                    dictLang: 'de',
                     onTap: () {
                       callCount++;
                       // Mimic an async navigation that completes later:
@@ -116,7 +118,7 @@ void main() {
         // warnIfMissed: false because taps 2-10 intentionally land on the
         // tile after the route push has been scheduled (expected misses).
         for (int i = 0; i < 10; i++) {
-          await tester.tap(find.byType(ListTile), warnIfMissed: false);
+          await tester.tap(find.byType(HeadwordTile), warnIfMissed: false);
         }
         await tester.pumpAndSettle();
 
@@ -146,6 +148,7 @@ void main() {
                   isCore: true,
                   posList: ['noun'],
                 ),
+                dictLang: 'en',
                 onTap: () {
                   callCount++;
                   Navigator.of(context).push(
@@ -163,7 +166,7 @@ void main() {
       // warnIfMissed: false because taps 2-10 intentionally land on the
       // tile after it is obscured by the pushed route (expected misses).
       for (int i = 0; i < 10; i++) {
-        await tester.tap(find.byType(ListTile), warnIfMissed: false);
+        await tester.tap(find.byType(HeadwordTile), warnIfMissed: false);
         await tester.pump(); // let navigator update isCurrent
       }
 
@@ -186,6 +189,7 @@ void main() {
                   isCore: true,
                   posList: ['noun'],
                 ),
+                dictLang: 'en',
                 onTap: () {
                   callCount++;
                   Navigator.of(context).push(
@@ -200,7 +204,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.byType(ListTile));
+      await tester.tap(find.byType(HeadwordTile));
       await tester.pumpAndSettle();
 
       expect(callCount, 1);
@@ -226,6 +230,7 @@ void main() {
                     isCore: true,
                     posList: ['noun'],
                   ),
+                  dictLang: 'en',
                   onTap: () {
                     callCount++;
                     Navigator.of(context).push(
@@ -241,7 +246,7 @@ void main() {
         );
 
         // First tap — navigate to detail.
-        await tester.tap(find.byType(ListTile));
+        await tester.tap(find.byType(HeadwordTile));
         await tester.pumpAndSettle();
         expect(callCount, 1);
 
@@ -251,7 +256,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Second tap on the same tile must go through.
-        await tester.tap(find.byType(ListTile));
+        await tester.tap(find.byType(HeadwordTile));
         await tester.pumpAndSettle();
         expect(callCount, 2);
       },
