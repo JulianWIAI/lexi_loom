@@ -216,6 +216,33 @@ final speechRateProvider = AsyncNotifierProvider<SpeechRateNotifier, double>(
   SpeechRateNotifier.new,
 );
 
+// ── Sound effects ─────────────────────────────────────────────────────────────
+
+/// Notifier for the practice sound-effects toggle.
+///
+/// When true the app plays a brief audio cue on correct and wrong flashcard
+/// answers.  Defaults to false (opt-in) so new users are not surprised.
+class SoundEffectsNotifier extends AsyncNotifier<bool> {
+  @override
+  Future<bool> build() async {
+    final SettingsService svc = await ref.watch(settingsServiceProvider.future);
+    return svc.getSoundEffects();
+  }
+
+  /// Persists [enabled] and notifies listeners.
+  Future<void> set(bool enabled) async {
+    final SettingsService svc = await ref.read(settingsServiceProvider.future);
+    await svc.setSoundEffects(enabled);
+    state = AsyncData(enabled);
+  }
+}
+
+/// Provider for the sound-effects toggle.
+final soundEffectsProvider =
+    AsyncNotifierProvider<SoundEffectsNotifier, bool>(
+      SoundEffectsNotifier.new,
+    );
+
 // ── Similarity highlight ──────────────────────────────────────────────────────
 
 /// Notifier for the compare-mode "show similarity highlight" toggle.

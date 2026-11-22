@@ -571,6 +571,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get practiceWrong => 'Wrong';
 
   @override
+  String get practiceAgain => 'Again';
+
+  @override
+  String get practiceGotIt => 'Got it';
+
+  @override
   String get practiceReveal => 'Reveal';
 
   @override
@@ -627,6 +633,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get practiceSummaryDone => 'Done';
+
+  @override
+  String get settingsSoundEffects => 'Sound effects';
+
+  @override
+  String get settingsSoundEffectsHint =>
+      'Play sounds on correct and wrong answers';
 
   @override
   String get settingsSectionPractice => 'Practice';

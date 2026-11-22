@@ -76,6 +76,8 @@ class SettingsScreen extends ConsumerWidget {
     // Practice settings.
     final int practiceCap =
         ref.watch(practiceCapProvider).asData?.value ?? kPracticeCapDefault;
+    final bool soundEffects =
+        ref.watch(soundEffectsProvider).asData?.value ?? false;
     final bool reminderEnabled =
         ref.watch(reminderEnabledProvider).asData?.value ?? false;
     final int reminderHour =
@@ -305,6 +307,16 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ],
             ),
+          ),
+
+          // Sound effects toggle — opt-in audio cue on correct/wrong answers.
+          SwitchListTile(
+            secondary: const Icon(Icons.volume_up_outlined),
+            title: Text(l10n.settingsSoundEffects),
+            subtitle: Text(l10n.settingsSoundEffectsHint),
+            value: soundEffects,
+            onChanged: (bool v) =>
+                ref.read(soundEffectsProvider.notifier).set(v),
           ),
 
           // Daily reminder toggle.

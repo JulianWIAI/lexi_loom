@@ -234,8 +234,13 @@ void main() {
           find.textContaining('Multiple-choice needs at least 4'),
           findsOneWidget,
         );
-        // The flashcard "Reveal" button confirms flashcard mode was used.
-        expect(find.text('Reveal'), findsOneWidget);
+        // The flashcard "Tap to reveal" reveal button confirms flashcard mode was used.
+        // The text appears on both the button and the hint label inside the card,
+        // so we match on the FilledButton specifically.
+        expect(
+          find.widgetWithText(FilledButton, 'Tap to reveal'),
+          findsOneWidget,
+        );
       },
     );
 
@@ -245,13 +250,22 @@ void main() {
         final e = _entry(42, headword: 'Hand', gloss: 'hand');
         final repo = await _pump(tester, sessionEntries: [e]);
 
-        // Step 1: tap "Reveal" to flip the card.
-        await tester.tap(find.text('Reveal'));
+        // Step 1: tap the "Tap to reveal" button (the text also appears as a hint
+        // label inside the card face, so narrow to the button widget).
+        await tester.tap(find.widgetWithText(FilledButton, 'Tap to reveal'));
         await tester.pumpAndSettle();
 
-        // Step 2: tap "Correct" to record a correct answer.
-        await tester.tap(find.text('Correct'));
-        await tester.pumpAndSettle();
+        // Step 2: tap "Got it" to record a correct answer.
+        // HapticFeedback is fire-and-forget in _handleCorrect, so there is no
+        // platform-channel await blocking the animation.  Sequence:
+        //   1. tap → animation starts immediately
+        //   2. pump(400ms) → slide animation (300 ms) completes
+        //   3. widget.onCorrect() fires as a microtask within that pump
+        //   4. answerFlashcard → updateSrs runs in the same microtask batch
+        //   5. pumpAndSettle → drains any state-rebuild frames
+        await tester.tap(find.text('Got it'));
+        await tester.pump(const Duration(milliseconds: 400)); // cover 300ms slide
+        await tester.pumpAndSettle(); // settle state-rebuild frames
 
         // updateSrs must have been called exactly once with the entry's id.
         expect(repo.updatedIds, [42]);
@@ -267,10 +281,11 @@ void main() {
         final e = _entry(99, headword: 'Baum', gloss: 'tree');
         final repo = await _pump(tester, sessionEntries: [e]);
 
-        await tester.tap(find.text('Reveal'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Tap to reveal'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Correct'));
-        await tester.pumpAndSettle();
+        await tester.tap(find.text('Got it'));
+        await tester.pump(const Duration(milliseconds: 400)); // cover 300ms slide
+        await tester.pumpAndSettle(); // settle remaining frames
 
         // The screen must still be alive (no uncaught exception / error state).
         expect(find.byType(Scaffold), findsOneWidget);

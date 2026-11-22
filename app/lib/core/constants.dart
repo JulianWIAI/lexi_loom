@@ -276,3 +276,10 @@ const String kPrefDebugClockOffsetDays = 'debug_clock_offset_days';
 /// without an installed Japanese pack, so users can study the scripts
 /// independently of the full dictionary.
 const String kPrefShowJapanese = 'show_japanese_learning';
+
+/// SharedPreferences key for the "Sound effects" toggle (bool).
+///
+/// When true the app plays a brief audio cue on correct and wrong answers
+/// during flashcard practice.  Defaults to false so new users are not
+/// surprised by sounds.
+const String kPrefSoundEffects = 'sound_effects';

@@ -118,6 +118,17 @@ class SettingsService {
   Future<void> setSpeechRate(double rate) =>
       _prefs.setDouble(kPrefSpeechRate, rate);
 
+  // ── Sound effects ─────────────────────────────────────────────────────────────
+
+  /// Returns whether practice sound effects are enabled.
+  ///
+  /// Defaults to false so new users are not surprised by audio cues.
+  bool getSoundEffects() => _prefs.getBool(kPrefSoundEffects) ?? false;
+
+  /// Persists [enabled] as the sound-effects toggle.
+  Future<void> setSoundEffects(bool enabled) =>
+      _prefs.setBool(kPrefSoundEffects, enabled);
+
   // ── Similarity highlight ─────────────────────────────────────────────────────
 
   /// Returns whether the compare-mode similarity highlight is enabled.

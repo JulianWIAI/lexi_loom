@@ -687,6 +687,12 @@
   "practiceWrong": "Wrong",
   "@practiceWrong": {"description": "Button label to mark a flashcard answer as wrong."},
 
+  "practiceAgain": "Again",
+  "@practiceAgain": {"description": "Flashcard 'Again' button — word not recalled, return to deck."},
+
+  "practiceGotIt": "Got it",
+  "@practiceGotIt": {"description": "Flashcard 'Got it' button — word recalled correctly."},
+
   "practiceReveal": "Reveal",
   "@practiceReveal": {"description": "Button label to flip a flashcard and reveal the answer."},
 
@@ -749,6 +755,12 @@
 
   "practiceSummaryDone": "Done",
   "@practiceSummaryDone": {"description": "Button on the session summary screen that returns to the Vocab tab."},
+
+  "settingsSoundEffects": "Sound effects",
+  "@settingsSoundEffects": {"description": "Settings toggle for optional practice sound effects."},
+
+  "settingsSoundEffectsHint": "Play sounds on correct and wrong answers",
+  "@settingsSoundEffectsHint": {"description": "Hint text below the sound effects toggle."},
 
   "settingsSectionPractice": "Practice",
   "@settingsSectionPractice": {"description": "Settings section header for practice/SRS settings."},

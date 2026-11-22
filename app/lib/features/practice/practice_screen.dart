@@ -137,6 +137,8 @@ class _SessionBody extends ConsumerWidget {
         onFlip: notifier.flipCard,
         onCorrect: () => notifier.answerFlashcard(true),
         onWrong: () => notifier.answerFlashcard(false),
+        // Remaining cards including the current one — drives the deck-shadow count.
+        deckCount: state.items.length - state.currentIndex,
       );
     }
 

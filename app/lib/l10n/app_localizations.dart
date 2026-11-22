@@ -1076,6 +1076,18 @@ abstract class AppLocalizations {
   /// **'Wrong'**
   String get practiceWrong;
 
+  /// Flashcard 'Again' button — word not recalled, return to deck.
+  ///
+  /// In en, this message translates to:
+  /// **'Again'**
+  String get practiceAgain;
+
+  /// Flashcard 'Got it' button — word recalled correctly.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get practiceGotIt;
+
   /// Button label to flip a flashcard and reveal the answer.
   ///
   /// In en, this message translates to:
@@ -1171,6 +1183,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Done'**
   String get practiceSummaryDone;
+
+  /// Settings toggle for optional practice sound effects.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound effects'**
+  String get settingsSoundEffects;
+
+  /// Hint text below the sound effects toggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Play sounds on correct and wrong answers'**
+  String get settingsSoundEffectsHint;
 
   /// Settings section header for practice/SRS settings.
   ///
