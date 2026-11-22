@@ -23,11 +23,14 @@ class Headword {
   /// [isCore] is true when the headword belongs to the Core 3 000 list.
   /// [posList] is the deduplicated, sorted list of parts of speech for this
   /// headword (e.g. ['noun', 'verb']).
+  /// [freqRank] is the corpus frequency rank (1 = most frequent); null when
+  /// not available.
   const Headword({
     required this.text,
     required this.textSort,
     required this.isCore,
     required this.posList,
+    this.freqRank,
   });
 
   /// The canonical display form of the word (e.g. 'bank').
@@ -45,6 +48,12 @@ class Headword {
   /// Single-POS headwords have a list of length 1.
   final List<String> posList;
 
+  /// Corpus frequency rank of this headword (1 = most frequent).
+  ///
+  /// Null when the pack does not provide frequency data.  Used by the Browse
+  /// screen to render frequency dot indicators (§ D2 richer A-Z rows).
+  final int? freqRank;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -53,11 +62,12 @@ class Headword {
           text == other.text &&
           textSort == other.textSort &&
           isCore == other.isCore &&
+          freqRank == other.freqRank &&
           _listEquals(posList, other.posList);
 
   @override
   int get hashCode =>
-      Object.hash(text, textSort, isCore, Object.hashAll(posList));
+      Object.hash(text, textSort, isCore, freqRank, Object.hashAll(posList));
 
   @override
   String toString() => 'Headword(text: $text, pos: $posList, isCore: $isCore)';

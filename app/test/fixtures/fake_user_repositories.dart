@@ -223,4 +223,7 @@ class _FakeHistoryRepository extends HistoryRepository {
 
   @override
   Future<void> clearAll() async {}
+
+  @override
+  Future<List<String>> distinctLemmasForLang(String lang) async => const [];
 }

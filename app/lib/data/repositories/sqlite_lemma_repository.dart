@@ -192,6 +192,70 @@ class SqliteLemmaRepository implements LemmaRepository {
     ];
   }
 
+  @override
+  Future<Headword?> randomCoreHeadword(int seed) async {
+    final int count = await headwordCount(coreOnly: true);
+    if (count == 0) return null;
+    final int offset = seed.abs() % count;
+
+    // Step 1: get the lower(text) value at [offset] in the A-Z sorted core
+    // headword list.  GROUP BY deduplicates multi-POS rows that share the same
+    // text; ORDER BY MIN(text_sort) gives stable A-Z ordering.
+    final ResultSet keyRows = _packDb.select(
+      '''
+      SELECT lower(text) AS key
+      FROM lemma
+      WHERE is_core = 1
+      GROUP BY lower(text)
+      ORDER BY MIN(text_sort)
+      LIMIT 1 OFFSET ?
+      ''',
+      [offset],
+    );
+    if (keyRows.isEmpty) return null;
+    final String key = keyRows.first['key'] as String;
+
+    // Step 2: fetch all POS rows for that text so the deduplicator can build
+    // the full [Headword.posList].  ORDER BY freq_rank ensures the canonical
+    // (most frequent) row comes first.
+    final ResultSet rows = _packDb.select(
+      '''
+      SELECT text, text_sort, pos, freq_rank, is_core
+      FROM lemma
+      WHERE is_core = 1
+        AND lower(text) = ?
+      ORDER BY CASE WHEN freq_rank IS NULL THEN 1 ELSE 0 END, freq_rank ASC
+      ''',
+      [key],
+    );
+
+    final List<Headword> headwords = _deduplicateHeadwords(rows, 1);
+    return headwords.isNotEmpty ? headwords.first : null;
+  }
+
+  @override
+  Future<int> countCoreInSet(List<String> texts) async {
+    if (texts.isEmpty) return 0;
+
+    // Build a '?,?,?,...' placeholder list for the IN clause. sqlite3 does not
+    // support binding a Dart list directly, so we construct the SQL string.
+    final String placeholders = List.filled(texts.length, '?').join(', ');
+    final List<String> lowered = texts.map((t) => t.toLowerCase()).toList();
+
+    // COUNT(DISTINCT ...) ignores the multi-POS dedup issue: a word with noun
+    // and verb rows is counted once whether one or both texts appear in [texts].
+    final ResultSet rows = _packDb.select(
+      '''
+      SELECT COUNT(DISTINCT lower(text)) AS cnt
+      FROM lemma
+      WHERE is_core = 1
+        AND lower(text) IN ($placeholders)
+      ''',
+      lowered,
+    );
+    return (rows.first['cnt'] as int?) ?? 0;
+  }
+
   // ── Private helpers ───────────────────────────────────────────────────────
 
   /// Returns true when [tableName] exists in the pack database.
@@ -233,6 +297,7 @@ class SqliteLemmaRepository implements LemmaRepository {
           textSort: currentTextSort,
           isCore: currentIsCore,
           posList: sortedPos,
+          freqRank: currentFreqRank,
         ),
       );
       currentPosList.clear();

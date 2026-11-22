@@ -398,6 +398,118 @@ void main() {
     });
   });
 
+  // ── randomCoreHeadword ────────────────────────────────────────────────────────
+
+  group('randomCoreHeadword', () {
+    test('returns a non-null core headword', () async {
+      final hw = await repo.randomCoreHeadword(42);
+      expect(hw, isNotNull);
+      expect(hw!.isCore, isTrue);
+    });
+
+    test('same seed always returns the same word (deterministic)', () async {
+      final hw1 = await repo.randomCoreHeadword(100);
+      final hw2 = await repo.randomCoreHeadword(100);
+      expect(hw1?.text, equals(hw2?.text));
+    });
+
+    test('different seeds typically return different words', () async {
+      final coreCount = await repo.headwordCount(coreOnly: true);
+      if (coreCount < 2) return; // skip if too few words to differ
+      final hw1 = await repo.randomCoreHeadword(0);
+      final hw2 = await repo.randomCoreHeadword(1);
+      // With a fixture of ~40 core words, seeds 0 and 1 produce adjacent
+      // words and must differ.
+      expect(hw1?.text, isNot(equals(hw2?.text)));
+    });
+
+    test('seed wraps around (seed = coreCount returns same as seed = 0)',
+        () async {
+      final count = await repo.headwordCount(coreOnly: true);
+      final hw0 = await repo.randomCoreHeadword(0);
+      final hwN = await repo.randomCoreHeadword(count);
+      expect(hw0?.text, equals(hwN?.text));
+    });
+
+    test('"bank" (multi-POS) can be WOTD and has both noun and verb', () async {
+      // Find the offset of "bank" in the sorted core list to use as seed.
+      final all = await repo.listHeadwords(coreOnly: true, limit: 100);
+      final int bankIdx = all.indexWhere((h) => h.text == 'bank');
+      if (bankIdx < 0) return; // bank might not be core in some packs
+      final hw = await repo.randomCoreHeadword(bankIdx);
+      expect(hw?.text, equals('bank'));
+      expect(hw?.posList, containsAll(['noun', 'verb']));
+    });
+  });
+
+  // ── countCoreInSet ────────────────────────────────────────────────────────────
+
+  group('countCoreInSet', () {
+    test('empty list returns 0', () async {
+      final count = await repo.countCoreInSet([]);
+      expect(count, equals(0));
+    });
+
+    test('list of non-core words returns 0', () async {
+      // 'quaint' is explicitly non-core in the fixture.
+      final count = await repo.countCoreInSet(['quaint']);
+      expect(count, equals(0));
+    });
+
+    test('list containing core words returns correct count', () async {
+      // 'bank', 'book', 'car' are all core in the fixture.
+      final count = await repo.countCoreInSet(['bank', 'book', 'car']);
+      expect(count, equals(3));
+    });
+
+    test('duplicates count once', () async {
+      final count = await repo.countCoreInSet(['bank', 'bank', 'book']);
+      expect(count, equals(2));
+    });
+
+    test('case-insensitive match', () async {
+      final count = await repo.countCoreInSet(['Bank', 'BOOK']);
+      expect(count, equals(2));
+    });
+
+    test('mixed core + non-core returns only core count', () async {
+      final count = await repo.countCoreInSet(['bank', 'quaint']);
+      expect(count, equals(1));
+    });
+  });
+
+  // ── freqRank exposed on Headword ──────────────────────────────────────────────
+
+  group('Headword.freqRank', () {
+    test('listHeadwords exposes freqRank for core words', () async {
+      final headwords = await repo.listHeadwords(coreOnly: true, limit: 20);
+      // All fixture core words have freq_rank set; none should be null.
+      for (final hw in headwords) {
+        expect(
+          hw.freqRank,
+          isNotNull,
+          reason: '"${hw.text}" should have a freqRank',
+        );
+      }
+    });
+
+    test('"come" (rank 22) has the lowest freqRank among C headwords', () async {
+      final headwords = await repo.listHeadwords(coreOnly: false, limit: 100);
+      final cWords = headwords.where((h) => h.text.startsWith('c')).toList();
+      if (cWords.isEmpty) return;
+      final come = cWords.firstWhere(
+        (h) => h.text == 'come',
+        orElse: () => cWords.first,
+      );
+      // 'come' has freq_rank=22 in the fixture — the lowest (most common)
+      // among the C headwords.
+      final minRank = cWords
+          .map((h) => h.freqRank ?? 999999)
+          .reduce((a, b) => a < b ? a : b);
+      expect(come.freqRank, equals(minRank));
+    });
+  });
+
   // ── searchForms (Dutch pack — homograph test) ─────────────────────────────────
 
   group('searchForms (Dutch pack — homograph test)', () {

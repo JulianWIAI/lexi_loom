@@ -632,6 +632,36 @@ abstract class AppLocalizations {
   /// **'No results for \"{query}\"'**
   String browseNoResults(String query);
 
+  /// Section label above the Word of the Day card in the Browse header.
+  ///
+  /// In en, this message translates to:
+  /// **'Word of the Day'**
+  String get exploreWordOfTheDay;
+
+  /// Button that navigates to a random core word.
+  ///
+  /// In en, this message translates to:
+  /// **'Surprise me'**
+  String get exploreSurpriseMe;
+
+  /// Progress label in the Browse header ring. e.g. '142 of 3,000 explored'.
+  ///
+  /// In en, this message translates to:
+  /// **'{explored} of {total} explored'**
+  String exploreProgress(int explored, int total);
+
+  /// Tooltip for the speaker icon on the Word of the Day card.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak word'**
+  String get exploreSpeakWord;
+
+  /// Tooltip for the save icon on the Word of the Day card.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to vocabulary'**
+  String get exploreSaveWord;
+
   /// Shown on the word detail screen when no lemma rows match the headword.
   ///
   /// In en, this message translates to:

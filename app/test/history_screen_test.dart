@@ -53,6 +53,10 @@ class _StubHistoryRepo implements HistoryRepository {
   }
 
   @override
+  Future<List<String>> distinctLemmasForLang(String lang) async =>
+      entries.where((e) => e.lang == lang).map((e) => e.lemmaText).toSet().toList();
+
+  @override
   Future<void> record(String lemmaText, String lang, {int? lemmaId}) async {
     recordCalled = true;
   }

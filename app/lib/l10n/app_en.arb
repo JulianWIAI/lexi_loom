@@ -417,6 +417,27 @@
     "placeholders": {"query": {"type": "String"}}
   },
 
+  "exploreWordOfTheDay": "Word of the Day",
+  "@exploreWordOfTheDay": {"description": "Section label above the Word of the Day card in the Browse header."},
+
+  "exploreSurpriseMe": "Surprise me",
+  "@exploreSurpriseMe": {"description": "Button that navigates to a random core word."},
+
+  "exploreProgress": "{explored} of {total} explored",
+  "@exploreProgress": {
+    "description": "Progress label in the Browse header ring. e.g. '142 of 3,000 explored'.",
+    "placeholders": {
+      "explored": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+
+  "exploreSpeakWord": "Speak word",
+  "@exploreSpeakWord": {"description": "Tooltip for the speaker icon on the Word of the Day card."},
+
+  "exploreSaveWord": "Save to vocabulary",
+  "@exploreSaveWord": {"description": "Tooltip for the save icon on the Word of the Day card."},
+
   "wordDetailNotFound": "No entry found for \"{text}\"",
   "@wordDetailNotFound": {
     "description": "Shown on the word detail screen when no lemma rows match the headword.",

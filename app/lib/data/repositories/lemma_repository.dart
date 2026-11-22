@@ -54,6 +54,23 @@ abstract class LemmaRepository {
     required int limit,
   });
 
+  /// Returns a core headword determined deterministically by [seed].
+  ///
+  /// Uses [seed] modulo the total distinct core headword count as an offset
+  /// into the A-Z sorted core list.  The same seed always returns the same
+  /// word (deterministic), making it suitable for a "Word of the Day" feature
+  /// where the seed is derived from the calendar date.
+  ///
+  /// Returns null when the pack has no core headwords.
+  Future<Headword?> randomCoreHeadword(int seed);
+
+  /// Returns the number of core headwords whose lowercased text appears in [texts].
+  ///
+  /// Used by [exploreStatsProvider] to count how many of the user's history
+  /// entries correspond to core headwords, giving the "N explored" progress
+  /// figure.  Returns 0 when [texts] is empty.
+  Future<int> countCoreInSet(List<String> texts);
+
   /// Returns form-index hits for [query] using a case-insensitive exact match.
   ///
   /// Searches the optional form_index table for inflected surface forms (e.g.

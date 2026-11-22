@@ -300,6 +300,23 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get exploreWordOfTheDay => 'Word of the Day';
+
+  @override
+  String get exploreSurpriseMe => 'Surprise me';
+
+  @override
+  String exploreProgress(int explored, int total) {
+    return '$explored of $total explored';
+  }
+
+  @override
+  String get exploreSpeakWord => 'Speak word';
+
+  @override
+  String get exploreSaveWord => 'Save to vocabulary';
+
+  @override
   String wordDetailNotFound(String text) {
     return 'No entry found for \"$text\"';
   }

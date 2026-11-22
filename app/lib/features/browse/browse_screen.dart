@@ -29,6 +29,7 @@ import '../../services/vosk_speech_controller_provider.dart';
 import '../../data/models/form_result.dart';
 import '../../data/models/headword.dart';
 import '../../data/pack_manager_provider.dart';
+import 'explore_header.dart';
 import '../../data/repositories/lemma_repository.dart';
 import '../../data/settings_providers.dart';
 import '../../data/user_database_provider.dart';
@@ -530,31 +531,45 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
           ),
         ],
       ),
-      body: Row(
+      body: Column(
         children: [
-          // ── Main list ──────────────────────────────────────────────────────
-          Expanded(
-            child: _searchQuery.isEmpty
-                ? _PagedList(
-                    pageData: _pageData,
-                    isLoadingMore: _isLoadingMore,
-                    scrollController: _scrollController,
-                    dictLang: dictLang,
-                  )
-                : _SearchResultsList(
-                    query: _searchQuery,
-                    coreOnly: coreOnly,
-                    repo: repo,
-                    dictLang: dictLang,
-                  ),
-          ),
+          // ── Explore hero header ────────────────────────────────────────────
+          // Hidden during active search and when the viewport is too small
+          // (keyboard visible), where the header would overflow.
+          if (_searchQuery.isEmpty &&
+              MediaQuery.sizeOf(context).height >= 400)
+            ExploreHeader(dictLang: dictLang),
 
-          // ── Letter strip (right side, 24 dp) ──────────────────────────────
-          if (_searchQuery.isEmpty && _letterIndex.isNotEmpty)
-            LetterStrip(
-              letters: _letterIndex.keys.toList(),
-              onLetterSelected: _onLetterSelected,
+          // ── List area ───────────────────────────────────────────────────────
+          Expanded(
+            child: Row(
+              children: [
+                // ── Main list ────────────────────────────────────────────────
+                Expanded(
+                  child: _searchQuery.isEmpty
+                      ? _PagedList(
+                          pageData: _pageData,
+                          isLoadingMore: _isLoadingMore,
+                          scrollController: _scrollController,
+                          dictLang: dictLang,
+                        )
+                      : _SearchResultsList(
+                          query: _searchQuery,
+                          coreOnly: coreOnly,
+                          repo: repo,
+                          dictLang: dictLang,
+                        ),
+                ),
+
+                // ── Letter strip (right side, 24 dp) ─────────────────────────
+                if (_searchQuery.isEmpty && _letterIndex.isNotEmpty)
+                  LetterStrip(
+                    letters: _letterIndex.keys.toList(),
+                    onLetterSelected: _onLetterSelected,
+                  ),
+              ],
             ),
+          ),
         ],
       ),
     );

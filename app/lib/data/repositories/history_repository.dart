@@ -61,6 +61,22 @@ class HistoryRepository {
   Future<void> deleteEntry(int id) =>
       (_db.delete(_db.history)..where((t) => t.id.equals(id))).go();
 
+  /// Returns the distinct headword texts recorded for [lang].
+  ///
+  /// Used by [exploreStatsProvider] to cross-query the lemma repository and
+  /// count how many of the user's viewed words are core headwords.
+  /// The result is deduplicated because history may contain multiple visits to
+  /// the same word.
+  Future<List<String>> distinctLemmasForLang(String lang) async {
+    // customSelect executes raw SQL against the Drift-managed database and
+    // returns plain QueryRow results (not type-safe Drift rows).
+    final rows = await _db.customSelect(
+      'SELECT DISTINCT lemma_text FROM history WHERE lang = ?',
+      variables: [Variable.withString(lang)],
+    ).get();
+    return rows.map((r) => r.read<String>('lemma_text')).toList();
+  }
+
   /// Clears all history entries.
   Future<void> clearAll() => _db.delete(_db.history).go();
 }

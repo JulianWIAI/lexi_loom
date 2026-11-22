@@ -174,6 +174,9 @@ void main() {
             speechModelManagerProvider.overrideWith(
               () => _StubSpeechModelManager(),
             ),
+            // ExploreHeader watches historyRepositoryProvider → userDatabaseProvider
+            // → path_provider.  Inject fakes to avoid the platform channel.
+            ...fakeUserRepoOverrides(),
           ],
           child: _wrap(const BrowseScreen(), AppTheme.light),
         ),
@@ -196,6 +199,9 @@ void main() {
             speechModelManagerProvider.overrideWith(
               () => _StubSpeechModelManager(),
             ),
+            // ExploreHeader watches historyRepositoryProvider → userDatabaseProvider
+            // → path_provider.  Inject fakes to avoid the platform channel.
+            ...fakeUserRepoOverrides(),
           ],
           child: _wrap(const BrowseScreen(), AppTheme.dark),
         ),
