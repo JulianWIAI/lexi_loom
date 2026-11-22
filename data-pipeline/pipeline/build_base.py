@@ -311,18 +311,20 @@ def run_build_base(raw_dir: Path, out_dir: Path) -> None:
                 concept_count += 1
 
                 # Assign categories from the sense.
-                # Primary source: senses[].categories[].name (structured objects
-                # like {"name": "en:Food and drink", "kind": "topical", ...}).
+                # Primary source: senses[].categories — Wiktionary category page
+                # titles.  In the Kaikki/Wiktextract format these are plain strings
+                # like "en:Food and drink" or "en:Fruits".  Older dump versions
+                # used dicts with a "name" key; handle both defensively.
                 # Fallback: senses[].topics (plain string list, noisier).
-                # Using senses[].categories is more reliable because the names are
-                # curated Wiktionary category page titles; topics are user tags and
-                # can appear on many entries for non-category reasons (e.g. "work"
-                # appearing in a usage label).
-                wikt_cat_names: list[str] = [
-                    c.get('name', '')
-                    for c in sense.get('categories', [])
-                    if isinstance(c, dict)
-                ]
+                raw_cats = sense.get('categories', [])
+                wikt_cat_names: list[str] = []
+                for c in raw_cats:
+                    if isinstance(c, str):
+                        wikt_cat_names.append(c)
+                    elif isinstance(c, dict):
+                        name = c.get('name', '')
+                        if name:
+                            wikt_cat_names.append(name)
                 cat_keys: list[str] = map_wikt_categories(wikt_cat_names)
                 if not cat_keys:
                     # Fall back to topics when structured categories give nothing.
