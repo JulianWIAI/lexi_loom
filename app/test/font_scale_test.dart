@@ -420,4 +420,72 @@ void main() {
       },
     );
   });
+
+  // ── BrowseScreen dark mode + 1.3× ─────────────────────────────────────────────
+
+  group('BrowseScreen dark mode at 1.3× font scale', () {
+    testWidgets('renders without overflow in dark theme', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
+            ...fakeUserRepoOverrides(),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            themeMode: ThemeMode.dark,
+            darkTheme: ThemeData.dark(useMaterial3: true),
+            home: Builder(
+              builder: (context) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: const TextScaler.linear(1.3)),
+                child: const BrowseScreen(),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(HeadwordTile), findsWidgets);
+    });
+  });
+
+  // ── WordDetailScreen dark mode + 1.3× ─────────────────────────────────────────
+
+  group('WordDetailScreen dark mode at 1.3× font scale', () {
+    testWidgets('renders "bank" without overflow in dark theme', (tester) async {
+      const WordDetailArgs args = WordDetailArgs(text: 'bank', dictLang: 'en');
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
+            ...fakeUserRepoOverrides(),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            themeMode: ThemeMode.dark,
+            darkTheme: ThemeData.dark(useMaterial3: true),
+            home: Builder(
+              builder: (context) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: const TextScaler.linear(1.3)),
+                child: WordDetailScreen(args: args),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('bank'), findsWidgets);
+    });
+  });
 }

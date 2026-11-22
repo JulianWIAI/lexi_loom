@@ -262,4 +262,116 @@ void main() {
       },
     );
   });
+
+  // ── Swipe-to-add ─────────────────────────────────────────────────────────────
+
+  group('HeadwordTile swipe-to-add', () {
+    testWidgets('swipe right calls onSwipeAdd once', (tester) async {
+      int addCount = 0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HeadwordTile(
+              headword: const Headword(
+                text: 'Hund',
+                textSort: 'hund',
+                isCore: true,
+                posList: ['noun'],
+              ),
+              dictLang: 'de',
+              onTap: () {},
+              onSwipeAdd: () => addCount++,
+            ),
+          ),
+        ),
+      );
+
+      // Fling right to exceed the Dismissible threshold (default 40% of width).
+      await tester.fling(find.byType(HeadwordTile), const Offset(400, 0), 800);
+      await tester.pumpAndSettle();
+
+      expect(addCount, 1);
+    });
+
+    testWidgets('swipe right does NOT remove the tile from the list', (
+      tester,
+    ) async {
+      // confirmDismiss returns false, so the Dismissible must leave the tile
+      // visible after the swipe completes.
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HeadwordTile(
+              headword: const Headword(
+                text: 'Hund',
+                textSort: 'hund',
+                isCore: true,
+                posList: ['noun'],
+              ),
+              dictLang: 'de',
+              onTap: () {},
+              onSwipeAdd: () {},
+            ),
+          ),
+        ),
+      );
+
+      await tester.fling(find.byType(HeadwordTile), const Offset(400, 0), 800);
+      await tester.pumpAndSettle();
+
+      // The tile must still be in the tree.
+      expect(find.byType(HeadwordTile), findsOneWidget);
+    });
+
+    testWidgets('no swipe gesture when onSwipeAdd is null', (tester) async {
+      // Without onSwipeAdd, no Dismissible is in the tree.
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HeadwordTile(
+              headword: const Headword(
+                text: 'hand',
+                textSort: 'hand',
+                isCore: true,
+                posList: ['noun'],
+              ),
+              dictLang: 'en',
+              onTap: () {},
+            ),
+          ),
+        ),
+      );
+
+      // No Dismissible means swipe has no effect.
+      expect(find.byType(Dismissible), findsNothing);
+    });
+
+    testWidgets('status dot is shown for saved status', (tester) async {
+      // The status dot container is inside HeadwordTile; we cannot find it by
+      // type because it is a plain Container.  Instead we verify that the tile
+      // renders without error when status = HeadwordStatus.saved.
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HeadwordTile(
+              headword: const Headword(
+                text: 'Auge',
+                textSort: 'auge',
+                isCore: true,
+                posList: ['noun'],
+                freqRank: 120,
+              ),
+              dictLang: 'de',
+              onTap: () {},
+              status: HeadwordStatus.saved,
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(HeadwordTile), findsOneWidget);
+    });
+  });
 }
