@@ -45,6 +45,8 @@ class PathLessonNode extends StatefulWidget {
     required this.accentColor,
     required this.semanticLabel,
     this.onTap,
+    this.locked = false,
+    this.tooltip,
   });
 
   /// 1-based global lesson number, displayed inside not-started nodes.
@@ -62,6 +64,15 @@ class PathLessonNode extends StatefulWidget {
 
   /// Called when the user taps the node.
   final VoidCallback? onTap;
+
+  /// When true the node is drawn dimmed with a lock icon overlay and taps
+  /// are disabled.  Used in guided mode for lessons whose predecessor is
+  /// not yet complete.
+  final bool locked;
+
+  /// Optional tooltip text shown on long-press/hover.  Used to surface the
+  /// lesson description (unit name + word preview) without opening the lesson.
+  final String? tooltip;
 
   @override
   State<PathLessonNode> createState() => _PathLessonNodeState();
@@ -214,8 +225,28 @@ class _PathLessonNodeState extends State<PathLessonNode>
     );
 
     // Wrap in a ScaleTransition for the pulsing "next" animation.
-    if (widget.state == LessonNodeState.next) {
+    if (widget.state == LessonNodeState.next && !widget.locked) {
       node = ScaleTransition(scale: _scale, child: node);
+    }
+
+    // Locked state: dim the whole node and overlay a small lock icon so the
+    // user sees that the lesson will unlock once the predecessor is done.
+    if (widget.locked) {
+      node = Opacity(
+        opacity: 0.45,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            node,
+            const Icon(Icons.lock_outline, size: 14, color: Colors.black54),
+          ],
+        ),
+      );
+    }
+
+    // When a tooltip is provided, wrap so the description is discoverable.
+    if (widget.tooltip != null && widget.tooltip!.isNotEmpty) {
+      node = Tooltip(message: widget.tooltip!, child: node);
     }
 
     return node;

@@ -964,4 +964,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get navExplore => 'Explore';
+
+  @override
+  String get learnPathModeGuided => 'Guided';
+
+  @override
+  String get learnPathModeFree => 'Free';
+
+  @override
+  String get learnPathViewAllLevels => 'View all levels';
+
+  @override
+  String get learnPathNotInstalled =>
+      'Install a language pack to unlock the learning path.';
+
+  @override
+  String get learnGuidedLists => 'Guided Lists';
+
+  @override
+  String learnListProgress(int learned, int total) {
+    return '$learned / $total learned';
+  }
+
+  @override
+  String get pathOverviewTitle => 'Path Overview';
+
+  @override
+  String pathOverviewLevel(int level, String name) {
+    return 'Level $level: $name';
+  }
+
+  @override
+  String pathOverviewProgress(int learned, int total) {
+    return '$learned / $total words';
+  }
 }

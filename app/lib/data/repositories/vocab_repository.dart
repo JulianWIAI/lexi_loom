@@ -179,4 +179,30 @@ abstract class VocabRepository {
     String? category,
     required int dueBefore,
   });
+
+  // ── Learned-state methods (schema v8) ───────────────────────────────────────
+
+  /// Marks [headwordText] in [language] as learned now.
+  ///
+  /// Upserts the entry if it does not yet exist, then writes the current
+  /// millisecond timestamp to [learnedAt] and sets [freqRank] from the pack.
+  /// Called by the lesson flow on completion so path progress and vocabulary
+  /// share one "learned" source.
+  Future<void> markLearned({
+    required String language,
+    required String headwordText,
+    required String englishGloss,
+    int? freqRank,
+  });
+
+  /// Streams the count of learned entries in [language] whose [freqRank] falls
+  /// within [rankFrom]..[rankTo] (inclusive).
+  ///
+  /// Used by the path overview screen to drive per-level progress rings.
+  Stream<int> watchLearnedCountInBand(String language, int rankFrom, int rankTo);
+
+  /// Streams the count of learned entries that belong to vocab list [listId].
+  ///
+  /// Shown next to each list name on the Learn tab.
+  Stream<int> watchLearnedCountInList(int listId);
 }

@@ -542,3 +542,29 @@ final debugClockOffsetDaysProvider =
     AsyncNotifierProvider<DebugClockOffsetNotifier, int>(
       DebugClockOffsetNotifier.new,
     );
+
+// ── Learning-path mode (per language) ────────────────────────────────────────
+
+/// Per-language learning-path mode: 'guided' (locked, sequential) or 'free'
+/// (all lessons open).  Stored per language so one pack can be guided while
+/// another is free, matching how learners progress differently in each.
+///
+/// Reading: `ref.watch(pathModeProvider(lang))` → `AsyncValue<String>`.
+/// Writing: call [setPathMode] which persists and invalidates the provider.
+final pathModeProvider = FutureProvider.autoDispose
+    .family<String, String>((ref, lang) async {
+  final SettingsService svc = await ref.watch(settingsServiceProvider.future);
+  return svc.getPathMode(lang);
+});
+
+/// Persists [mode] ('guided' or 'free') for [lang] and refreshes the provider.
+///
+/// Usage: `await ref.read(setPathModeProvider)(lang, mode)`.
+/// Calling [ProviderRef.invalidate] after writing causes [pathModeProvider]
+/// to re-read the new value from [SettingsService] on the next frame.
+Future<void> setPathMode(WidgetRef ref, String lang, String mode) async {
+  final SettingsService svc =
+      await ref.read(settingsServiceProvider.future);
+  await svc.setPathMode(lang, mode);
+  ref.invalidate(pathModeProvider(lang));
+}

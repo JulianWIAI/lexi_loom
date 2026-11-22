@@ -1,0 +1,175 @@
+/// Helper that lets the user save a path unit's words as a custom study list.
+///
+/// [SaveAsListButton.showSaveDialog] shows a confirmation bottom sheet with a
+/// pre-filled list name.  On confirm it calls [VocabListRepository.createListFromWords]
+/// and shows a SnackBar with the result.  Duplicate detection is handled by the
+/// repository: if a list with the same name and language already exists, the
+/// user sees an "Already saved" message instead.
+///
+/// Architecture position: features/learn/path layer — called from
+/// [PathLessonTile] and [PathUnitTile].
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../data/repositories/vocab_list_repository.dart';
+import '../../../data/user_database_provider.dart';
+import 'path_word.dart';
+
+/// Static utilities for saving path content as a study list.
+abstract final class SaveAsListButton {
+  /// Shows a bottom-sheet dialog to save [words] as a vocab list.
+  ///
+  /// [defaultName] pre-fills the list name input.
+  /// [language] is the BCP-47 code of the dictionary language.
+  /// [source] is 'path' or 'category'.
+  ///
+  /// Uses [ProviderScope.containerOf] to read the [vocabListRepositoryProvider]
+  /// without requiring a [WidgetRef] from the caller.
+  static Future<void> showSaveDialog({
+    required BuildContext context,
+    required String defaultName,
+    required String language,
+    required List<PathWord> words,
+    required String source,
+  }) async {
+    final String? confirmedName = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _SaveAsListSheet(
+        defaultName: defaultName,
+        wordCount: words.length,
+      ),
+    );
+    if (confirmedName == null || !context.mounted) return;
+
+    // Read the repository via the ProviderContainer that wraps the widget tree.
+    final VocabListRepository repo = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(vocabListRepositoryProvider);
+
+    final wordRecords = words
+        .map(
+          (w) => (
+            headwordText: w.text,
+            englishGloss: w.englishGloss ?? '',
+            freqRank: w.freqRank as int?,
+          ),
+        )
+        .toList();
+
+    final result = await repo.createListFromWords(
+      name: confirmedName,
+      language: language,
+      source: source,
+      words: wordRecords,
+    );
+
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          result.alreadyExisted
+              ? '"$confirmedName" is already saved'
+              : 'Saved as "$confirmedName"',
+        ),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+}
+
+// ── Bottom sheet ──────────────────────────────────────────────────────────────
+
+/// Modal bottom sheet for confirming (and optionally editing) the list name.
+class _SaveAsListSheet extends StatefulWidget {
+  const _SaveAsListSheet({required this.defaultName, required this.wordCount});
+
+  /// Pre-filled list name, editable by the user.
+  final String defaultName;
+
+  /// Number of words that will be added to the list; shown as context.
+  final int wordCount;
+
+  @override
+  State<_SaveAsListSheet> createState() => _SaveAsListSheetState();
+}
+
+class _SaveAsListSheetState extends State<_SaveAsListSheet> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.defaultName);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 24,
+        right: 24,
+        top: 24,
+        bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Save as study list', style: theme.textTheme.titleLarge),
+          const SizedBox(height: 4),
+          Text(
+            '${widget.wordCount} ${widget.wordCount == 1 ? 'word' : 'words'} will be added',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'List name',
+              border: OutlineInputBorder(),
+            ),
+            textInputAction: TextInputAction.done,
+            onSubmitted: (v) => _confirm(),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: _confirm,
+                child: const Text('Save'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirm() {
+    final String name = _controller.text.trim();
+    if (name.isNotEmpty) Navigator.pop(context, name);
+  }
+}

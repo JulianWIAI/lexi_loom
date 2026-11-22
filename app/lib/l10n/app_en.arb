@@ -1141,5 +1141,50 @@
   },
 
   "navExplore": "Explore",
-  "@navExplore": {"description": "Segmented button label for the Explore sub-screen inside the Dictionary tab."}
+  "@navExplore": {"description": "Segmented button label for the Explore sub-screen inside the Dictionary tab."},
+
+  "learnPathModeGuided": "Guided",
+  "@learnPathModeGuided": {"description": "Label for the 'Guided' segment of the path-mode toggle — lessons unlock in order."},
+
+  "learnPathModeFree": "Free",
+  "@learnPathModeFree": {"description": "Label for the 'Free' segment of the path-mode toggle — all lessons are open."},
+
+  "learnPathViewAllLevels": "View all levels",
+  "@learnPathViewAllLevels": {"description": "Tooltip on the overview icon button that opens the path overview screen."},
+
+  "learnPathNotInstalled": "Install a language pack to unlock the learning path.",
+  "@learnPathNotInstalled": {"description": "Placeholder text shown in the path section when no pack is installed for the selected language."},
+
+  "learnGuidedLists": "Guided Lists",
+  "@learnGuidedLists": {"description": "Section header on the Learn tab for lists created by the learning path (source ≠ 'user')."},
+
+  "learnListProgress": "{learned} / {total} learned",
+  "@learnListProgress": {
+    "description": "Progress subtitle on a vocab-list card showing how many words have been learned.",
+    "placeholders": {
+      "learned": {"type": "int", "description": "Number of words marked as learned."},
+      "total":   {"type": "int", "description": "Total words in the list."}
+    }
+  },
+
+  "pathOverviewTitle": "Path Overview",
+  "@pathOverviewTitle": {"description": "AppBar title for the learning-path overview screen."},
+
+  "pathOverviewLevel": "Level {level}: {name}",
+  "@pathOverviewLevel": {
+    "description": "Heading for a level card on the path overview screen.",
+    "placeholders": {
+      "level": {"type": "int"},
+      "name":  {"type": "String"}
+    }
+  },
+
+  "pathOverviewProgress": "{learned} / {total} words",
+  "@pathOverviewProgress": {
+    "description": "Progress line on a level card showing learned / total word count.",
+    "placeholders": {
+      "learned": {"type": "int"},
+      "total":   {"type": "int"}
+    }
+  }
 }

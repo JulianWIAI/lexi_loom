@@ -191,7 +191,7 @@ abstract final class PathGenerator {
           key: bucket.key,
           name: bucket.name,
           categoryKey: bucket.categoryKey,
-          lessons: _splitIntoLessons(bucket.words, lessonSize),
+          lessons: _splitIntoLessons(bucket.words, lessonSize, bucket.name),
         ),
       );
     }
@@ -204,7 +204,7 @@ abstract final class PathGenerator {
           key: kPathEverydayUnitKey,
           name: 'Everyday words',
           categoryKey: null,
-          lessons: _splitIntoLessons(everyday, lessonSize),
+          lessons: _splitIntoLessons(everyday, lessonSize, 'Everyday words'),
         ),
       );
     }
@@ -219,15 +219,19 @@ abstract final class PathGenerator {
   /// Cuts [words] into [PathLesson]s of at most [lessonSize] entries.
   ///
   /// Words are already ordered by freqRank (inherited from the caller).
+  /// [unitName] is stored on each lesson so downstream widgets can show
+  /// "which unit is this lesson from?" without a reverse lookup.
   static List<PathLesson> _splitIntoLessons(
     List<PathWord> words,
     int lessonSize,
+    String unitName,
   ) {
     final List<PathLesson> lessons = [];
     for (int i = 0; i < words.length; i += lessonSize) {
       lessons.add(
         PathLesson(
           index: lessons.length,
+          unitName: unitName,
           words: words.sublist(i, min(i + lessonSize, words.length)),
         ),
       );

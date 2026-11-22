@@ -178,7 +178,7 @@ class LessonFlowNotifier extends Notifier<LessonFlowState> {
     final vocabRepo = ref.read(vocabRepositoryProvider);
     final progressRepo = ref.read(pathProgressRepositoryProvider);
 
-    // Add each word to the vocabulary (no-op if already saved).
+    // Add each word to the vocabulary and mark it as learned.
     for (final word in args.words) {
       await vocabRepo.add(
         language: args.language,
@@ -186,6 +186,13 @@ class LessonFlowNotifier extends Notifier<LessonFlowState> {
         lemmaId: word.lemmaId,
         englishGloss: word.englishGloss ?? '',
         categoryName: word.categoryName,
+      );
+      // Write the learned timestamp so progress rings and list counters update.
+      await vocabRepo.markLearned(
+        language: args.language,
+        headwordText: word.text,
+        englishGloss: word.englishGloss ?? '',
+        freqRank: word.freqRank,
       );
     }
 

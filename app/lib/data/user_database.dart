@@ -5,7 +5,7 @@
 /// (or `lemmaText + lang` for History) as the durable key; `lemmaId` is stored as
 /// a fast-lookup cache but may become stale if a pack is rebuilt.
 ///
-/// Schema version: 7
+/// Schema version: 8
 ///   v1 → v2: Favorites table removed, VocabEntries added.  Existing favorite
 ///   rows are migrated: headword and language are preserved; englishGloss is set
 ///   to '' since favorites carried no sense information.
@@ -26,6 +26,10 @@
 ///   language for existing lists.  Lists spanning multiple languages are split
 ///   into one per-language list named `"<name> (<lang>)"`.  Empty lists keep
 ///   language = '' (unset).
+///   v7 → v8: vocab_entries gains learned_at and freq_rank columns so the path
+///   lessons can share one "learned word" source with the vocabulary list.
+///   vocab_lists gains a source column ('user' | 'path' | 'category') so the
+///   Learn tab can group guided (path/category) lists separately from user lists.
 ///
 /// The generated companion file `user_database.g.dart` is produced by running:
 ///   flutter pub run build_runner build --delete-conflicting-outputs
@@ -108,6 +112,19 @@ class VocabEntries extends Table {
   /// SRS: when the entry reached the mastered state; ms since epoch.
   IntColumn get masteredAt => integer().nullable()();
 
+  /// When this entry was first marked as learned; null = not yet learned.
+  ///
+  /// Added in schema v8.  Written by [DriftVocabRepository.markLearned] on
+  /// lesson completion so path progress and vocabulary share one source.
+  IntColumn get learnedAt => integer().nullable()();
+
+  /// Frequency rank from the pack when the word was added/learned.
+  ///
+  /// Added in schema v8.  Null for entries added before v8 (retroactive
+  /// backfill is out of scope).  Used to compute learned-count-in-band
+  /// progress rings on the path overview screen.
+  IntColumn get freqRank => integer().nullable()();
+
   /// Only one entry per (language, headword, englishGloss) triple.
   @override
   List<Set<Column>> get uniqueKeys => [
@@ -174,6 +191,14 @@ class VocabLists extends Table {
 
   /// Optional hex color string for the list chip (e.g. '#FF5722').  Null = default.
   TextColumn get color => text().nullable()();
+
+  /// Where this list came from: 'user' (manually created), 'path' (auto-saved
+  /// from a path lesson or unit), or 'category' (auto-saved from a category).
+  ///
+  /// Added in schema v8.  Defaults to 'user' so pre-v8 rows and manual lists
+  /// behave unchanged.  The Learn tab separates "My Lists" (user) from
+  /// "Guided Lists" (path/category) using this column.
+  TextColumn get source => text().withDefault(const Constant('user'))();
 }
 
 /// Join table linking [VocabLists] to [VocabEntries].
@@ -239,7 +264,7 @@ class UserDatabase extends _$UserDatabase {
   UserDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -433,6 +458,26 @@ class UserDatabase extends _$UserDatabase {
             );
           }
         }
+      }
+      if (from < 8) {
+        // v7 → v8: add learned_at and freq_rank to vocab_entries and source
+        // to vocab_lists.  Raw SQL keeps the migration independent of the
+        // generated accessors, matching the pattern used by earlier migrations.
+        await customStatement(
+          'ALTER TABLE vocab_entries ADD COLUMN learned_at INTEGER',
+        );
+        await customStatement(
+          'ALTER TABLE vocab_entries ADD COLUMN freq_rank INTEGER',
+        );
+        await customStatement(
+          "ALTER TABLE vocab_lists ADD COLUMN source TEXT NOT NULL DEFAULT 'user'",
+        );
+        // Composite index used by watchLearnedCountInBand for per-level
+        // progress rings on the path overview screen.
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS idx_vocab_learned '
+          'ON vocab_entries(language, learned_at, freq_rank)',
+        );
       }
     },
   );

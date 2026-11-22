@@ -256,6 +256,20 @@ class SettingsService {
   Future<void> setShowJapaneseLearning(bool show) =>
       _prefs.setBool(kPrefShowJapanese, show);
 
+  // ── Path mode (per language) ─────────────────────────────────────────────────
+
+  /// Returns the learning-path mode for [lang].
+  ///
+  /// 'guided' (default) locks lessons sequentially; 'free' opens all lessons.
+  /// Stored per language so one pack can be in guided mode while another is
+  /// free.
+  Future<String> getPathMode(String lang) async =>
+      _prefs.getString('path_mode_$lang') ?? 'guided';
+
+  /// Persists the per-language path mode. [mode] must be 'guided' or 'free'.
+  Future<void> setPathMode(String lang, String mode) =>
+      _prefs.setString('path_mode_$lang', mode);
+
   // ── Debug clock offset (debug builds only) ───────────────────────────────────
 
   /// Number of days added to [DateTime.now()] when constructing the SRS clock.

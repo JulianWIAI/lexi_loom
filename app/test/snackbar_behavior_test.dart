@@ -99,6 +99,24 @@ class _StubVocab implements VocabRepository {
     String? category,
     required int dueBefore,
   }) => Stream.value(0);
+
+  @override
+  Future<void> markLearned({
+    required String language,
+    required String headwordText,
+    required String englishGloss,
+    int? freqRank,
+  }) async {}
+
+  @override
+  Stream<int> watchLearnedCountInBand(
+    String language,
+    int rankFrom,
+    int rankTo,
+  ) => Stream.value(0);
+
+  @override
+  Stream<int> watchLearnedCountInList(int listId) => Stream.value(0);
 }
 
 // ---------------------------------------------------------------------------

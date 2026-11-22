@@ -43,6 +43,7 @@ import '../features/learn/kana/kana_trainer_screen.dart';
 import '../features/learn/lesson/lesson_args.dart';
 import '../features/learn/lesson/lesson_flow_notifier.dart';
 import '../features/learn/lesson/lesson_screen.dart';
+import '../features/learn/path/path_overview_screen.dart';
 import '../features/word_detail/word_detail_args.dart';
 import '../features/word_detail/word_detail_screen.dart';
 import '../spike/speech_spike_screen.dart';
@@ -111,6 +112,10 @@ const String kRouteAbout = 'about';
 
 /// Route name for the kana chart screen (hiragana and katakana reference).
 const String kRouteKanaChart = 'kana-chart';
+
+/// Route name for the path overview screen (all 6 levels, progress rings).
+// ignore: prefer_const_declarations (kept here so router.dart is self-contained)
+const String kRoutePathOverview = 'path-overview';
 
 /// Route name for the kana trainer screen (hiragana and katakana practice).
 const String kRouteKanaTrainer = 'kana-trainer';
@@ -213,6 +218,17 @@ final GoRouter appRouter = GoRouter(
       name: kRouteKanaTrainer,
       builder: (BuildContext context, GoRouterState state) =>
           const KanaTrainerScreen(),
+    ),
+
+    // Path overview screen — full-screen push outside the shell, language
+    // passed via GoRouterState.extra as a BCP-47 String.
+    GoRoute(
+      path: '/path-overview',
+      name: kRoutePathOverview,
+      builder: (BuildContext context, GoRouterState state) {
+        final String language = state.extra! as String;
+        return PathOverviewScreen(language: language);
+      },
     ),
 
     // Lesson screen — full-screen push outside the shell so it has its own

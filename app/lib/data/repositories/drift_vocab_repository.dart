@@ -197,6 +197,105 @@ class DriftVocabRepository implements VocabRepository {
   }
 
   // -------------------------------------------------------------------------
+  // Learned-state methods (schema v8)
+  // -------------------------------------------------------------------------
+
+  /// Marks [headwordText] in [language] as learned right now.
+  ///
+  /// Upserts the entry first (so the row exists even if the user never
+  /// manually saved the word), then writes the current millisecond timestamp
+  /// to learned_at and refreshes freq_rank from the pack value.
+  ///
+  /// Called by the lesson flow on successful completion so the learned state
+  /// becomes visible in list-progress counters and path overview rings.
+  @override
+  Future<void> markLearned({
+    required String language,
+    required String headwordText,
+    required String englishGloss,
+    int? freqRank,
+  }) async {
+    final int now = DateTime.now().millisecondsSinceEpoch;
+    // insertOnConflictUpdate uses the primary key, not the unique constraint,
+    // so we follow with an explicit UPDATE keyed by the unique triple. The
+    // first call creates the row if absent; the second guarantees learned_at
+    // and freq_rank are set whether the row is new or existing.
+    await _db.into(_db.vocabEntries).insertOnConflictUpdate(
+          VocabEntriesCompanion.insert(
+            language: language,
+            headwordText: headwordText,
+            englishGloss: Value(englishGloss),
+            freqRank: Value(freqRank),
+            learnedAt: Value(now),
+          ),
+        );
+    await (_db.update(_db.vocabEntries)
+          ..where((e) =>
+              e.language.equals(language) &
+              e.headwordText.equals(headwordText) &
+              e.englishGloss.equals(englishGloss)))
+        .write(VocabEntriesCompanion(
+      learnedAt: Value(now),
+      freqRank: Value(freqRank),
+    ));
+  }
+
+  /// Clears learned_at for the entry identified by the (language, headword,
+  /// englishGloss) triple.  Used by tests and the "unmark learned" admin path.
+  Future<void> unmarkLearned({
+    required String language,
+    required String headwordText,
+    required String englishGloss,
+  }) async {
+    await (_db.update(_db.vocabEntries)
+          ..where((e) =>
+              e.language.equals(language) &
+              e.headwordText.equals(headwordText) &
+              e.englishGloss.equals(englishGloss)))
+        .write(const VocabEntriesCompanion(learnedAt: Value(null)));
+  }
+
+  /// Streams the count of learned entries in [language] whose [freqRank]
+  /// falls within [rankFrom]..[rankTo] (inclusive).
+  ///
+  /// Drives the per-level progress rings on the path overview screen.
+  @override
+  Stream<int> watchLearnedCountInBand(
+    String language,
+    int rankFrom,
+    int rankTo,
+  ) {
+    final countExp = _db.vocabEntries.id.count();
+    return (_db.selectOnly(_db.vocabEntries)
+          ..addColumns([countExp])
+          ..where(_db.vocabEntries.language.equals(language) &
+              _db.vocabEntries.learnedAt.isNotNull() &
+              _db.vocabEntries.freqRank
+                  .isBetweenValues(rankFrom, rankTo)))
+        .watchSingle()
+        .map((row) => row.read(countExp) ?? 0);
+  }
+
+  /// Streams the count of learned entries that belong to vocab list [listId].
+  /// Shown next to each list name on the Learn tab.
+  @override
+  Stream<int> watchLearnedCountInList(int listId) {
+    final countExp = _db.vocabEntries.id.count();
+    return (_db.selectOnly(_db.vocabEntries)
+          ..addColumns([countExp])
+          ..join([
+            innerJoin(
+              _db.vocabListEntries,
+              _db.vocabListEntries.vocabEntryId.equalsExp(_db.vocabEntries.id),
+            ),
+          ])
+          ..where(_db.vocabListEntries.listId.equals(listId) &
+              _db.vocabEntries.learnedAt.isNotNull()))
+        .watchSingle()
+        .map((row) => row.read(countExp) ?? 0);
+  }
+
+  // -------------------------------------------------------------------------
   // SRS methods
   // -------------------------------------------------------------------------
 

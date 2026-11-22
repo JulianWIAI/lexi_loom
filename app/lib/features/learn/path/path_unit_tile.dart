@@ -10,6 +10,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../../data/repositories/path_progress_repository.dart';
+import 'path_lesson.dart';
 import 'path_lesson_tile.dart';
 import 'path_unit.dart';
 
@@ -22,6 +23,7 @@ class PathUnitTile extends StatelessWidget {
     required this.level,
     required this.language,
     required this.completedLessons,
+    this.pathMode = 'guided',
   });
 
   /// The unit to display.
@@ -35,6 +37,27 @@ class PathUnitTile extends StatelessWidget {
 
   /// Set of completed lessons forwarded to each [PathLessonTile].
   final Set<LessonKey> completedLessons;
+
+  /// 'guided' locks sequential lessons; 'free' opens everything.
+  final String pathMode;
+
+  /// Returns whether [indexInUnit] should be locked in guided mode.
+  ///
+  /// A lesson is locked when the previous same-unit lesson is not yet done.
+  /// Cross-unit locking (first lesson of unit N depends on last lesson of
+  /// unit N-1) is handled by the winding view, which has the global index.
+  bool _isLocked(int indexInUnit) {
+    if (pathMode != 'guided') return false;
+    if (indexInUnit == 0) return false;
+    final PathLesson prev = unit.lessons[indexInUnit - 1];
+    final LessonKey prevKey = LessonKey(
+      language: language,
+      level: level,
+      unitKey: unit.key,
+      lessonIndex: prev.index,
+    );
+    return !completedLessons.contains(prevKey);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -58,17 +81,17 @@ class PathUnitTile extends StatelessWidget {
           Wrap(
             spacing: 0,
             runSpacing: 0,
-            children: unit.lessons
-                .map(
-                  (lesson) => PathLessonTile(
-                    lesson: lesson,
-                    unit: unit,
-                    level: level,
-                    language: language,
-                    completedLessons: completedLessons,
-                  ),
-                )
-                .toList(),
+            children: [
+              for (int i = 0; i < unit.lessons.length; i++)
+                PathLessonTile(
+                  lesson: unit.lessons[i],
+                  unit: unit,
+                  level: level,
+                  language: language,
+                  completedLessons: completedLessons,
+                  locked: _isLocked(i),
+                ),
+            ],
           ),
         ],
       ),

@@ -64,7 +64,7 @@ LearningPath _buildFixturePath() {
             name: 'Body',
             categoryKey: 'body',
             lessons: [
-              PathLesson(index: 0, words: bodyWords),
+              PathLesson(index: 0, unitName: 'Body', words: bodyWords),
             ],
           ),
           PathUnit(
@@ -72,9 +72,9 @@ LearningPath _buildFixturePath() {
             name: 'Everyday words',
             categoryKey: null,
             lessons: [
-              PathLesson(index: 0, words: everydayWords.sublist(0, 10)),
-              PathLesson(index: 1, words: everydayWords.sublist(10, 20)),
-              PathLesson(index: 2, words: everydayWords.sublist(20, 30)),
+              PathLesson(index: 0, unitName: 'Everyday words', words: everydayWords.sublist(0, 10)),
+              PathLesson(index: 1, unitName: 'Everyday words', words: everydayWords.sublist(10, 20)),
+              PathLesson(index: 2, unitName: 'Everyday words', words: everydayWords.sublist(20, 30)),
             ],
           ),
         ],

@@ -229,6 +229,25 @@ const String kPathEverydayUnitKey = 'everyday';
 /// Route name for the lesson flow screen.
 const String kRouteLesson = 'lesson';
 
+/// Route name for the learning-path overview screen.
+///
+/// Shows all 6 levels at once with a progress ring per level.  Reached from
+/// the Learning Path section on the Learn tab via a map/overview icon button.
+const String kRoutePathOverview = 'path-overview';
+
+/// Human-readable names for each of the six path levels.
+///
+/// Keyed by level number (1–6).  Used by the overview screen heading and the
+/// level section titles so the number is paired with a short descriptive name.
+const Map<int, String> kPathLevelNames = {
+  1: 'First Steps',
+  2: 'Building Blocks',
+  3: 'Everyday Life',
+  4: 'Expanding Horizons',
+  5: 'Advanced Fluency',
+  6: 'Fluency',
+};
+
 /// POS tags that classify a word as a grammar / function word.
 ///
 /// Words whose sole POS is one of these go into the Basics unit of Level 1

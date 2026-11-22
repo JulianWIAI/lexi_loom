@@ -686,7 +686,7 @@ LearningPath _buildGoldenPath() {
             name: 'Body',
             categoryKey: 'body',
             lessons: [
-              PathLesson(index: 0, words: bodyWords),
+              PathLesson(index: 0, unitName: 'Body', words: bodyWords),
             ],
           ),
           PathUnit(
@@ -694,7 +694,7 @@ LearningPath _buildGoldenPath() {
             name: 'Everyday words',
             categoryKey: null,
             lessons: [
-              PathLesson(index: 0, words: everydayWords),
+              PathLesson(index: 0, unitName: 'Everyday words', words: everydayWords),
             ],
           ),
         ],

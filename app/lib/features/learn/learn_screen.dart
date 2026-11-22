@@ -1,16 +1,16 @@
 /// Learn tab screen for Lexi Loom.
 ///
-/// Presents four sections:
+/// Presents five sections:
 ///   1. **Learning Path** (conditional) — shown for non-English dictionary
 ///      languages.
 ///   2. **My Vocabulary** — taps into the saved-words screen ([kRouteVocab]).
-///   3. **My Lists** (conditional) — one card per custom vocab list with word
-///      count and due count.  Tapping opens [PracticeStartSheet] with the list
-///      pre-selected.
-///   4. **Practice** — opens the practice-start sheet so the user can choose
-///      a mode and begin a session.
-///   5. **Japanese** (conditional) — a placeholder section shown only when the
-///      Japanese pack is installed; it will be fleshed out in Phase 2.
+///   3. **My Lists** (conditional) — user-created lists (source = 'user')
+///      scoped to the current dictionary language.  Each card shows word count
+///      and learned count.  Tapping opens [PracticeStartSheet].
+///   4. **Guided Lists** (conditional) — lists created by the learning path
+///      (source ≠ 'user') scoped to the current dictionary language.
+///   5. **Practice** — opens the practice-start sheet.
+///   6. **Japanese** (conditional) — kana chart and trainer.
 ///
 /// Architecture position: features/learn layer — routed to by [kRouteLearn].
 library;
@@ -41,7 +41,7 @@ final _totalVocabProvider = StreamProvider.autoDispose<int>((ref) {
       .map((entries) => entries.length);
 });
 
-/// StreamProvider for all custom vocab lists — shown in the My Lists section.
+/// StreamProvider for all custom vocab lists — split into user/guided in build.
 final _learnListsProvider = StreamProvider.autoDispose<List<VocabList>>((ref) {
   return ref.watch(vocabListRepositoryProvider).watchLists();
 });
@@ -58,6 +58,14 @@ final _listEntryCountProvider = StreamProvider.autoDispose
           .map((entries) => entries.length);
     });
 
+/// StreamProvider.family for the number of learned entries in a vocab list.
+final _listLearnedCountProvider = StreamProvider.autoDispose
+    .family<int, _ListCountKey>((ref, key) {
+      return ref
+          .watch(vocabRepositoryProvider)
+          .watchLearnedCountInList(key.listId);
+    });
+
 /// Learn tab: vocabulary management and practice entry points.
 class LearnScreen extends ConsumerWidget {
   /// Creates the learn screen.
@@ -72,23 +80,36 @@ class LearnScreen extends ConsumerWidget {
     // multiple-choice mode (requires ≥ 4 entries for distractors).
     final int vocabTotal = ref.watch(_totalVocabProvider).asData?.value ?? 0;
 
-    // Determine whether the Japanese pack is installed so we can show the
-    // Japanese section placeholder.
+    // Determine whether the Japanese pack is installed.
     final packState = ref.watch(packManagerProvider);
     final bool jaInstalled = packState.asData?.value.packFor('ja') != null;
 
     // The learning path is only available for non-English dictionary languages.
-    // English ('en') has no path because it is the UI language and the app
-    // ships no English pack with a learning path at this stage.
     final String? dictLang = ref.watch(dictLanguageProvider).asData?.value;
     final bool showPath = dictLang != null && dictLang != 'en';
 
-    // All custom vocab lists for the My Lists section.
-    final List<VocabList> lists =
+    // Split all vocab lists into user-created and guided (path/category),
+    // both scoped to the current dictionary language.
+    final List<VocabList> allLists =
         ref.watch(_learnListsProvider).asData?.value ?? [];
+    final List<VocabList> userLists = allLists
+        .where(
+          (l) =>
+              l.source == 'user' &&
+              (l.language == dictLang || l.language.isEmpty),
+        )
+        .toList();
+    final List<VocabList> guidedLists = allLists
+        .where(
+          (l) =>
+              l.source != 'user' &&
+              (dictLang == null ||
+                  l.language == dictLang ||
+                  l.language.isEmpty),
+        )
+        .toList();
 
-    // Show the Japanese section when the pack is installed OR the user has
-    // enabled the "Show Japanese learning" setting (kana works without a pack).
+    // Show the Japanese section when the pack is installed OR the toggle is on.
     final bool showJapanese =
         ref.watch(showJapaneseLearningProvider).asData?.value ?? false;
 
@@ -108,17 +129,29 @@ class LearnScreen extends ConsumerWidget {
             icon: Icons.bookmark_outline,
             title: l10n.navVocab,
             subtitle: 'Browse and manage your saved words',
-            // pushNamed (not goNamed) so the Navigator stack records a previous
-            // entry; Flutter then shows an automatic back arrow on VocabScreen
-            // and the Learn tab re-tap returns here via goNamed(kRouteLearn).
             onTap: () => context.pushNamed(kRouteVocab),
           ),
 
           // ── My Lists ──────────────────────────────────────────────────────
-          if (lists.isNotEmpty) ...[
+          if (userLists.isNotEmpty) ...[
             const Divider(indent: 16, endIndent: 16),
             _SectionHeader(label: l10n.learnMyLists, theme: theme),
-            for (final VocabList list in lists)
+            for (final VocabList list in userLists)
+              _ListCard(
+                list: list,
+                onTap: () => _openPracticeSheetForList(
+                  context,
+                  vocabTotal,
+                  list,
+                ),
+              ),
+          ],
+
+          // ── Guided Lists ──────────────────────────────────────────────────
+          if (guidedLists.isNotEmpty) ...[
+            const Divider(indent: 16, endIndent: 16),
+            _SectionHeader(label: l10n.learnGuidedLists, theme: theme),
+            for (final VocabList list in guidedLists)
               _ListCard(
                 list: list,
                 onTap: () => _openPracticeSheetForList(
@@ -141,9 +174,6 @@ class LearnScreen extends ConsumerWidget {
           ),
 
           // ── Japanese ──────────────────────────────────────────────────────
-          // Visible when the pack is installed or the user toggled the
-          // "Show Japanese learning" setting — kana content works without
-          // the pack, so the section appears either way.
           if (jaInstalled || showJapanese) ...[
             const Divider(indent: 16, endIndent: 16),
             JapaneseSectionCard(
@@ -213,10 +243,10 @@ class _SectionHeader extends StatelessWidget {
   );
 }
 
-/// Card for a custom vocab list in the My Lists section.
+/// Card for a custom vocab list in the My Lists / Guided Lists section.
 ///
-/// Shows the list name, word count, and due count.  Tapping opens the
-/// practice start sheet with this list pre-selected.
+/// Shows the list name, word count, and how many words have been learned.
+/// Tapping opens the practice start sheet with this list pre-selected.
 class _ListCard extends ConsumerWidget {
   const _ListCard({required this.list, required this.onTap});
 
@@ -231,6 +261,11 @@ class _ListCard extends ConsumerWidget {
             .asData
             ?.value ??
         0;
+    final int learnedCount = ref
+            .watch(_listLearnedCountProvider((listId: list.id)))
+            .asData
+            ?.value ??
+        0;
 
     return ListTile(
       leading: Icon(
@@ -238,7 +273,11 @@ class _ListCard extends ConsumerWidget {
         color: Theme.of(context).colorScheme.primary,
       ),
       title: Text(list.name),
-      subtitle: Text(l10n.learnListWords(wordCount)),
+      subtitle: Text(
+        learnedCount > 0
+            ? l10n.learnListProgress(learnedCount, wordCount)
+            : l10n.learnListWords(wordCount),
+      ),
       trailing: const Icon(Icons.chevron_right),
       onTap: onTap,
     );

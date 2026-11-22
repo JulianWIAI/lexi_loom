@@ -67,6 +67,7 @@ class PathWindingView extends StatelessWidget {
     required this.path,
     required this.completedLessons,
     required this.language,
+    this.pathMode = 'guided',
   });
 
   /// The structured learning path to render.
@@ -78,9 +79,14 @@ class PathWindingView extends StatelessWidget {
   /// BCP-47 language code forwarded to [LessonArgs].
   final String language;
 
+  /// 'guided' locks lessons whose predecessor is not yet complete.
+  /// 'free' opens every lesson unconditionally.
+  final String pathMode;
+
   @override
   Widget build(BuildContext context) {
-    final List<_PathItem> items = _buildItems(path, completedLessons, language);
+    final List<_PathItem> items =
+        _buildItems(path, completedLessons, language, pathMode);
     if (items.isEmpty) return const SizedBox.shrink();
 
     return LayoutBuilder(
@@ -163,12 +169,19 @@ class PathWindingView extends StatelessWidget {
           lessonNumber: p.globalNumber,
           state: p.item.state,
           accentColor: p.item.accentColor,
-          semanticLabel:
-              'Lesson ${p.globalNumber}, ${_stateLabel(p.item.state)}',
-          onTap: () => context.pushNamed(
-            kRouteLesson,
-            extra: p.item.args,
-          ),
+          locked: p.item.locked,
+          tooltip: p.item.description,
+          semanticLabel: p.item.locked
+              ? 'Lesson ${p.globalNumber}, locked'
+              : 'Lesson ${p.globalNumber}, ${_stateLabel(p.item.state)}',
+          // In guided mode locked lessons cannot be opened until the previous
+          // lesson is completed.  onTap becomes null so taps are ignored.
+          onTap: p.item.locked
+              ? null
+              : () => context.pushNamed(
+                    kRouteLesson,
+                    extra: p.item.args,
+                  ),
         ),
       );
     }
@@ -236,9 +249,13 @@ class PathWindingView extends StatelessWidget {
     LearningPath path,
     Set<LessonKey> completedLessons,
     String language,
+    String pathMode,
   ) {
     final List<_PathItem> items = [];
     bool nextAssigned = false;
+    // Previous lesson's completion state, used for guided-mode lock check.
+    // A lesson is locked when the previous lesson exists and is not done.
+    bool previousDone = true;
 
     for (final PathLevel level in path.levels) {
       for (final PathUnit unit in level.units) {
@@ -267,6 +284,11 @@ class PathWindingView extends StatelessWidget {
             state = LessonNodeState.notStarted;
           }
 
+          // Guided mode: lock any lesson whose predecessor is not yet done
+          // (and that itself is not done).  Free mode: never lock.
+          final bool locked =
+              pathMode == 'guided' && !done && !previousDone;
+
           items.add(
             _LessonItem(
               args: LessonArgs(
@@ -279,8 +301,11 @@ class PathWindingView extends StatelessWidget {
               ),
               state: state,
               accentColor: accent,
+              locked: locked,
+              description: lesson.description,
             ),
           );
+          previousDone = done;
         }
       }
 
@@ -322,11 +347,19 @@ final class _LessonItem extends _PathItem {
     required this.args,
     required this.state,
     required this.accentColor,
+    this.locked = false,
+    this.description = '',
   });
 
   final LessonArgs args;
   final LessonNodeState state;
   final Color accentColor;
+
+  /// True when guided mode locks this lesson until its predecessor is done.
+  final bool locked;
+
+  /// Short "UnitName: w1, w2, w3 and N more" description for tooltip.
+  final String description;
 }
 
 /// A level-completion trophy in the flat item list.

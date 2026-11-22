@@ -129,4 +129,19 @@ abstract class VocabListRepository {
   /// Throws [StateError] if [listId] does not exist.  Useful for export and
   /// share features.
   Future<VocabListExport> exportList(int listId);
+
+  /// Creates a vocab list named [name] for [language] containing [words].
+  ///
+  /// [source] is 'user', 'path' or 'category' — used to group lists in the
+  /// Learn tab.  If a list with the same [name] and [language] already exists,
+  /// returns its id without creating a duplicate; [alreadyExisted] will be
+  /// true in that case.  Each word is upserted into vocab_entries before being
+  /// added to the list so the foreign keys are always valid.
+  Future<({int listId, bool alreadyExisted})> createListFromWords({
+    required String name,
+    required String language,
+    required String source,
+    required List<({String headwordText, String englishGloss, int? freqRank})>
+        words,
+  });
 }

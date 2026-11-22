@@ -1777,6 +1777,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Explore'**
   String get navExplore;
+
+  /// Label for the 'Guided' segment of the path-mode toggle — lessons unlock in order.
+  ///
+  /// In en, this message translates to:
+  /// **'Guided'**
+  String get learnPathModeGuided;
+
+  /// Label for the 'Free' segment of the path-mode toggle — all lessons are open.
+  ///
+  /// In en, this message translates to:
+  /// **'Free'**
+  String get learnPathModeFree;
+
+  /// Tooltip on the overview icon button that opens the path overview screen.
+  ///
+  /// In en, this message translates to:
+  /// **'View all levels'**
+  String get learnPathViewAllLevels;
+
+  /// Placeholder text shown in the path section when no pack is installed for the selected language.
+  ///
+  /// In en, this message translates to:
+  /// **'Install a language pack to unlock the learning path.'**
+  String get learnPathNotInstalled;
+
+  /// Section header on the Learn tab for lists created by the learning path (source ≠ 'user').
+  ///
+  /// In en, this message translates to:
+  /// **'Guided Lists'**
+  String get learnGuidedLists;
+
+  /// Progress subtitle on a vocab-list card showing how many words have been learned.
+  ///
+  /// In en, this message translates to:
+  /// **'{learned} / {total} learned'**
+  String learnListProgress(int learned, int total);
+
+  /// AppBar title for the learning-path overview screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Path Overview'**
+  String get pathOverviewTitle;
+
+  /// Heading for a level card on the path overview screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Level {level}: {name}'**
+  String pathOverviewLevel(int level, String name);
+
+  /// Progress line on a level card showing learned / total word count.
+  ///
+  /// In en, this message translates to:
+  /// **'{learned} / {total} words'**
+  String pathOverviewProgress(int learned, int total);
 }
 
 class _AppLocalizationsDelegate

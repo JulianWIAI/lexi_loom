@@ -21,6 +21,7 @@ class PathLevelSection extends StatefulWidget {
     required this.level,
     required this.completedLessons,
     required this.language,
+    this.pathMode = 'guided',
   });
 
   /// The level to display.
@@ -31,6 +32,9 @@ class PathLevelSection extends StatefulWidget {
 
   /// BCP-47 language code forwarded to [PathUnitTile].
   final String language;
+
+  /// 'guided' locks sequential lessons; 'free' opens everything.
+  final String pathMode;
 
   @override
   State<PathLevelSection> createState() => _PathLevelSectionState();
@@ -85,6 +89,7 @@ class _PathLevelSectionState extends State<PathLevelSection> {
               level: widget.level.number,
               language: widget.language,
               completedLessons: widget.completedLessons,
+              pathMode: widget.pathMode,
             ),
           )
           .toList(),

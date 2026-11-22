@@ -77,6 +77,7 @@ class FakeVocabListRepository implements VocabListRepository {
         name: name,
         language: language,
         color: color,
+        source: 'user',
         createdAt: DateTime.now(),
       ),
     );
@@ -118,6 +119,24 @@ class FakeVocabListRepository implements VocabListRepository {
   Future<VocabListExport> exportList(int listId) async {
     final VocabList list = _lists.firstWhere((l) => l.id == listId);
     return VocabListExport(name: list.name, entries: []);
+  }
+
+  @override
+  Future<({int listId, bool alreadyExisted})> createListFromWords({
+    required String name,
+    required String language,
+    required String source,
+    required List<({String headwordText, String englishGloss, int? freqRank})>
+        words,
+  }) async {
+    final existing = _lists.where(
+      (l) => l.name == name && l.language == language,
+    );
+    if (existing.isNotEmpty) {
+      return (listId: existing.first.id, alreadyExisted: true);
+    }
+    final int id = await createList(name, language);
+    return (listId: id, alreadyExisted: false);
   }
 }
 
@@ -206,6 +225,24 @@ class _FakeVocabRepository implements VocabRepository {
     String? category,
     required int dueBefore,
   }) => Stream.value(0);
+
+  @override
+  Future<void> markLearned({
+    required String language,
+    required String headwordText,
+    required String englishGloss,
+    int? freqRank,
+  }) async {}
+
+  @override
+  Stream<int> watchLearnedCountInBand(
+    String language,
+    int rankFrom,
+    int rankTo,
+  ) => Stream.value(0);
+
+  @override
+  Stream<int> watchLearnedCountInList(int listId) => Stream.value(0);
 }
 
 /// [HistoryRepository] that records nothing and returns empty streams.

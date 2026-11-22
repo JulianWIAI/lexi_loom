@@ -87,6 +87,21 @@ here with its date, rationale, and alternatives considered.
 
 **Follow-up:** If reminders consistently fail on a specific device, re-evaluate `USE_EXACT_ALARM` or switch to `WorkManager` for the daily trigger.
 
+## 2026-11-22 — Round 18: Guided/Free path mode, path overview, save-as-list, learned state
+
+**Decision:** Round 18 adds the following to the structured learning path:
+1. **Guided/Free toggle** — `pathModeProvider(lang)` backed by `SettingsService.getPathMode/setPathMode` using the key `path_mode_<lang>`. Implemented as a lambda-based `FutureProvider.autoDispose.family` rather than a `FamilyAsyncNotifier` because `FamilyAsyncNotifier` does not exist in Riverpod 3.x. The toggle uses `SegmentedButton<String>` in `PathSection`.
+2. **Path overview screen** — `PathOverviewScreen` with per-level progress rings, reached via `kRoutePathOverview = 'path-overview'`. Language is passed as `GoRouterState.extra` (a bare `String`), consistent with how other simple-argument screens work in this codebase.
+3. **Save-as-list** — `SaveAsListButton.showSaveDialog` creates/deduplicates lists via `VocabListRepository.createListFromWords`. Duplicate detection is name + language. `ProviderScope.containerOf(context).read(...)` accesses Riverpod from the static helper without a `WidgetRef`.
+4. **Learned state (schema v8)** — `markLearned`, `watchLearnedCountInBand`, `watchLearnedCountInList` added to the abstract `VocabRepository` interface so the overview screen and Learn tab can access them without depending on the concrete Drift implementation.
+5. **Learn tab list filtering** — My Lists shows `source == 'user'` lists scoped to `dictLang`; Guided Lists shows `source != 'user'` lists for the same language. Filtering is done locally in `LearnScreen.build` from the full list stream rather than adding a new family provider, keeping provider count manageable.
+
+**Rationale:** Keeping the learned state in `vocab_entries.learned_at` (instead of a separate progress table) means path progress and vocabulary share one source of truth. The `markLearned` call in `LessonFlowNotifier.saveAndFinish` follows the same word-by-word loop already used for `add`, so the transaction cost is minimal.
+
+**Alternatives considered:** Storing learned state in `path_progress_entries` — rejected because it would require a join to count learned words per vocabulary list. A separate `FamilyAsyncNotifier` for `pathMode` — rejected because Riverpod 3.x removed the `FamilyAsyncNotifier` base class.
+
+**Follow-up:** The pack-not-installed card in `PathSection` shows a generic message without the language name. If a language-name lookup from the pack manager proves useful, it can be added in a later round.
+
 ## Round 18 / Item 0 — Design audit (2026-11-22)
 ### Changed
 - word_detail_screen.dart: Fraunces headword in AppBar title (headlineMedium, w700)

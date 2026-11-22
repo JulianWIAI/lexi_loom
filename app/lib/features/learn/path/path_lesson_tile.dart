@@ -1,7 +1,8 @@
 /// A tappable tile representing one lesson inside a [PathUnitTile].
 ///
 /// Displays the lesson number, a completion checkmark or play icon, and
-/// navigates to [LessonScreen] on tap via [kRouteLesson].
+/// navigates to [LessonScreen] on tap via [kRouteLesson].  In guided mode a
+/// locked overlay disables tapping until the previous lesson is completed.
 ///
 /// Architecture position: features/learn/path layer — rendered by
 /// [PathUnitTile].
@@ -15,6 +16,7 @@ import '../../../data/repositories/path_progress_repository.dart';
 import '../lesson/lesson_args.dart';
 import 'path_lesson.dart';
 import 'path_unit.dart';
+import 'save_as_list_button.dart';
 
 /// A small tappable [Card] representing one lesson in the learning path.
 class PathLessonTile extends StatelessWidget {
@@ -26,6 +28,7 @@ class PathLessonTile extends StatelessWidget {
     required this.level,
     required this.language,
     required this.completedLessons,
+    this.locked = false,
   });
 
   /// The lesson this tile represents.
@@ -43,6 +46,10 @@ class PathLessonTile extends StatelessWidget {
   /// Set of completed lessons used to determine the tile's icon state.
   final Set<LessonKey> completedLessons;
 
+  /// When true the tile shows a lock overlay and tapping is disabled.
+  /// Set in guided mode for lessons whose predecessor is not yet complete.
+  final bool locked;
+
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
@@ -56,27 +63,51 @@ class PathLessonTile extends StatelessWidget {
     );
     final bool done = completedLessons.contains(key);
 
+    // Compose tooltip: in addition to the completion state, show the
+    // lesson description so the user sees which words are in the lesson
+    // without opening it.
+    final String tooltip = done
+        ? 'Lesson ${lesson.index + 1} — completed\n${lesson.description}'
+        : locked
+            ? 'Locked — finish the previous lesson first\n${lesson.description}'
+            : 'Lesson ${lesson.index + 1}\n${lesson.description}';
+
     return Tooltip(
-      message: done ? 'Lesson ${lesson.index + 1} — completed' : 'Lesson ${lesson.index + 1}',
+      message: tooltip,
       child: Card(
         margin: const EdgeInsets.all(4),
-        // Use a subtly filled surface for completed lessons.
-        color: done
-            ? theme.colorScheme.secondaryContainer
-            : theme.colorScheme.surfaceContainerLow,
+        // Use a subtly filled surface for completed lessons; dim when locked.
+        color: locked
+            ? theme.colorScheme.surfaceContainerLow.withAlpha(120)
+            : done
+                ? theme.colorScheme.secondaryContainer
+                : theme.colorScheme.surfaceContainerLow,
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: () => context.pushNamed(
-            kRouteLesson,
-            extra: LessonArgs(
-              language: language,
-              level: level,
-              unitKey: unit.key,
-              unitName: unit.name,
-              lessonIndex: lesson.index,
-              words: lesson.words,
-            ),
-          ),
+          onTap: locked
+              ? null
+              : () => context.pushNamed(
+                    kRouteLesson,
+                    extra: LessonArgs(
+                      language: language,
+                      level: level,
+                      unitKey: unit.key,
+                      unitName: unit.name,
+                      lessonIndex: lesson.index,
+                      words: lesson.words,
+                    ),
+                  ),
+          // Long-press opens the save-as-list dialog so the user can save the
+          // lesson's words as a study list without entering the lesson itself.
+          onLongPress: locked
+              ? null
+              : () => SaveAsListButton.showSaveDialog(
+                    context: context,
+                    defaultName: '${unit.name} · Lesson ${lesson.index + 1}',
+                    language: language,
+                    words: lesson.words,
+                    source: 'path',
+                  ),
           child: SizedBox(
             width: 56,
             height: 56,
@@ -84,20 +115,29 @@ class PathLessonTile extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
-                  done ? Icons.check_circle_outline : Icons.play_circle_outline,
+                  locked
+                      ? Icons.lock_outline
+                      : done
+                          ? Icons.check_circle_outline
+                          : Icons.play_circle_outline,
                   size: 20,
-                  color: done
-                      ? theme.colorScheme.onSecondaryContainer
-                      : theme.colorScheme.primary,
-                  semanticLabel: done ? 'Completed' : 'Start',
+                  color: locked
+                      ? theme.colorScheme.onSurface.withAlpha(60)
+                      : done
+                          ? theme.colorScheme.onSecondaryContainer
+                          : theme.colorScheme.primary,
+                  semanticLabel:
+                      locked ? 'Locked' : (done ? 'Completed' : 'Start'),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '${lesson.index + 1}',
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: done
-                        ? theme.colorScheme.onSecondaryContainer
-                        : theme.colorScheme.onSurface,
+                    color: locked
+                        ? theme.colorScheme.onSurface.withAlpha(60)
+                        : done
+                            ? theme.colorScheme.onSecondaryContainer
+                            : theme.colorScheme.onSurface,
                     fontWeight: FontWeight.w600,
                   ),
                 ),

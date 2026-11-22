@@ -173,4 +173,66 @@ class DriftVocabListRepository implements VocabListRepository {
 
     return VocabListExport(name: list.name, entries: entries);
   }
+
+  // -------------------------------------------------------------------------
+  // Bulk-create from word list
+  // -------------------------------------------------------------------------
+
+  @override
+  Future<({int listId, bool alreadyExisted})> createListFromWords({
+    required String name,
+    required String language,
+    required String source,
+    required List<({String headwordText, String englishGloss, int? freqRank})>
+        words,
+  }) async {
+    // Check for an existing list with the same name + language so callers can
+    // present an "already saved" message instead of silently duplicating.
+    final existing = await (_db.select(_db.vocabLists)
+          ..where((l) => l.name.equals(name) & l.language.equals(language)))
+        .getSingleOrNull();
+    if (existing != null) {
+      return (listId: existing.id, alreadyExisted: true);
+    }
+
+    return _db.transaction(() async {
+      final int listId = await _db.into(_db.vocabLists).insert(
+        VocabListsCompanion.insert(
+          name: name,
+          language: Value(language),
+          source: Value(source),
+        ),
+      );
+
+      for (final w in words) {
+        // Upsert the vocab entry so the foreign key is always valid.
+        await _db.into(_db.vocabEntries).insertOnConflictUpdate(
+          VocabEntriesCompanion.insert(
+            language: language,
+            headwordText: w.headwordText,
+            englishGloss: Value(w.englishGloss),
+            freqRank: Value(w.freqRank),
+          ),
+        );
+        // Find the entry id by its durable key.
+        final entry = await (_db.select(_db.vocabEntries)
+              ..where(
+                (e) =>
+                    e.language.equals(language) &
+                    e.headwordText.equals(w.headwordText) &
+                    e.englishGloss.equals(w.englishGloss),
+              ))
+            .getSingle();
+
+        await _db.into(_db.vocabListEntries).insertOnConflictUpdate(
+          VocabListEntriesCompanion.insert(
+            listId: listId,
+            vocabEntryId: entry.id,
+          ),
+        );
+      }
+
+      return (listId: listId, alreadyExisted: false);
+    });
+  }
 }

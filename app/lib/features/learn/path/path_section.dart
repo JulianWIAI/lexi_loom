@@ -4,13 +4,13 @@
 /// language and renders:
 ///   - A loading indicator while the path is building.
 ///   - An error tile on failure.
-///   - Nothing ([SizedBox.shrink]) when the pack is not installed.
+///   - A friendly card when the pack is not installed.
 ///   - An info tile when the pack has too few core words.
-///   - A section header with a winding/list toggle, a "Continue / All done!"
-///     button, and either [PathWindingView] (default) or the [PathLevelSection]
-///     list view depending on the toggle state.
-///
-/// The view-mode toggle is local state (does not persist across sessions).
+///   - A Guided/Free mode toggle that persists per language via
+///     [pathModeProvider].
+///   - A section header with a winding/list toggle and an overview button.
+///   - A "Continue / All done!" button.
+///   - Either [PathWindingView] (default) or [PathLevelSection] list view.
 ///
 /// Architecture position: features/learn/path layer — inserted into
 /// [LearnScreen]'s ListView.
@@ -22,6 +22,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/constants.dart';
 import '../../../data/repositories/path_progress_repository.dart';
+import '../../../data/settings_providers.dart';
 import '../../../l10n/app_localizations.dart';
 import '../lesson/lesson_args.dart';
 import 'learning_path.dart';
@@ -65,6 +66,11 @@ class _PathSectionState extends ConsumerState<PathSection> {
     final bool packInstalled =
         ref.watch(pathRepositoryProvider(widget.language)) != null;
 
+    // Current path mode — 'guided' (locked) or 'free' (all open).  Defaults
+    // to 'guided' while the preference is loading.
+    final String pathMode =
+        ref.watch(pathModeProvider(widget.language)).asData?.value ?? 'guided';
+
     // Show a spinner while either provider is loading.
     if (pathAsync.isLoading) {
       return const Padding(
@@ -91,8 +97,31 @@ class _PathSectionState extends ConsumerState<PathSection> {
 
     final LearningPath? path = pathAsync.asData?.value;
 
-    // No pack installed → hide the section silently.
-    if (!packInstalled) return const SizedBox.shrink();
+    // No pack installed → show a friendly install prompt.
+    if (!packInstalled) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.download_outlined,
+              color: theme.colorScheme.onSurfaceVariant,
+              size: 20,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                l10n.learnPathNotInstalled,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     // Pack is installed but has too few core words to generate any lessons.
     if (path == null) {
@@ -130,7 +159,7 @@ class _PathSectionState extends ConsumerState<PathSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // ── Section heading row with toggle ──────────────────────────────────
+        // ── Section heading row with overview + winding/list toggle ──────────
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 8, 0),
           child: Row(
@@ -142,6 +171,15 @@ class _PathSectionState extends ConsumerState<PathSection> {
                     color: theme.colorScheme.primary,
                     letterSpacing: 0.5,
                   ),
+                ),
+              ),
+              // Overview: pushes the path-overview screen.
+              IconButton(
+                icon: const Icon(Icons.map_outlined, size: 20),
+                tooltip: l10n.learnPathViewAllLevels,
+                onPressed: () => context.pushNamed(
+                  kRoutePathOverview,
+                  extra: widget.language,
                 ),
               ),
               // Toggle between winding visual and plain list.
@@ -156,6 +194,32 @@ class _PathSectionState extends ConsumerState<PathSection> {
                 onPressed: () => setState(() => _listMode = !_listMode),
               ),
             ],
+          ),
+        ),
+
+        // ── Guided / Free mode toggle ─────────────────────────────────────────
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: SegmentedButton<String>(
+            style: ButtonStyle(
+              visualDensity: VisualDensity.compact,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            segments: [
+              ButtonSegment(
+                value: 'guided',
+                label: Text(l10n.learnPathModeGuided),
+                icon: const Icon(Icons.lock_outline, size: 16),
+              ),
+              ButtonSegment(
+                value: 'free',
+                label: Text(l10n.learnPathModeFree),
+                icon: const Icon(Icons.lock_open_outlined, size: 16),
+              ),
+            ],
+            selected: {pathMode},
+            onSelectionChanged: (s) =>
+                setPathMode(ref, widget.language, s.first),
           ),
         ),
 
@@ -191,6 +255,7 @@ class _PathSectionState extends ConsumerState<PathSection> {
               level: level,
               completedLessons: completed,
               language: widget.language,
+              pathMode: pathMode,
             ),
           )
         else
@@ -201,6 +266,7 @@ class _PathSectionState extends ConsumerState<PathSection> {
               path: path,
               completedLessons: completed,
               language: widget.language,
+              pathMode: pathMode,
             ),
           ),
       ],
