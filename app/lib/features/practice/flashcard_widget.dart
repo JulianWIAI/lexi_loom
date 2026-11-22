@@ -464,7 +464,13 @@ class _FrontCardFace extends StatelessWidget {
         : (entry.englishGloss.isEmpty ? '—' : entry.englishGloss);
     final String langCode = foreignFirst ? entry.language : 'en';
 
-    return Card(
+    // Wrap in Semantics so screen readers announce the face as one unit.
+    // Label: "Front: <word>" so the user hears what face they are on and the
+    // word they are being tested on, without hearing all child widget labels.
+    return Semantics(
+      container: true,
+      label: 'Front: $displayText',
+      child: Card(
       elevation: 6,
       shadowColor: theme.colorScheme.shadow.withAlpha(80),
       shape: const RoundedRectangleBorder(
@@ -537,6 +543,7 @@ class _FrontCardFace extends StatelessWidget {
           ),
         ],
       ),
+      ), // Semantics
     );
   }
 }
@@ -572,7 +579,17 @@ class _BackCardFace extends StatelessWidget {
     final String langCode = foreignFirst ? 'en' : entry.language;
     final String speakText = foreignFirst ? entry.englishGloss : entry.headwordText;
 
-    return Card(
+    // Build the semantic label for the back face.
+    // Format: "Back: <gloss>. <definition>" (definition appended when present).
+    // This announces the answer face clearly without exposing every child widget.
+    final String semanticsLabel =
+        'Back: $glossText${definition != null && definition.isNotEmpty ? ". $definition" : ""}';
+
+    // Wrap in Semantics so screen readers announce the back face as one unit.
+    return Semantics(
+      container: true,
+      label: semanticsLabel,
+      child: Card(
       elevation: 6,
       shadowColor: theme.colorScheme.shadow.withAlpha(80),
       color: theme.colorScheme.surfaceContainerLow,
@@ -617,6 +634,7 @@ class _BackCardFace extends StatelessWidget {
           ],
         ),
       ),
+      ), // Semantics
     );
   }
 }

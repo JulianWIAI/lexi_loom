@@ -463,7 +463,11 @@ class _TypingArea extends StatelessWidget {
 /// Four character-choice buttons for choice mode.
 ///
 /// After answering, the correct button turns green and the wrong selection
-/// turns red; the other buttons remain neutral.
+/// turns red; the other buttons remain neutral.  To satisfy WCAG color-not-
+/// sole-signal requirements, a small icon is also shown in the bottom-right
+/// corner of the relevant tile after answering.  Each tile is wrapped in a
+/// [Semantics] node so screen readers announce the character, its romaji,
+/// and the result.
 class _ChoiceArea extends StatelessWidget {
   const _ChoiceArea({
     required this.choices,
@@ -491,10 +495,11 @@ class _ChoiceArea extends StatelessWidget {
       runSpacing: 8,
       alignment: WrapAlignment.center,
       children: choices.map((entry) {
+        final bool isCorrect = entry.character == correct.character;
+        final bool wasSelected = entry.character == selectedCharacter;
+
         Color? bgColor;
         if (answered) {
-          final bool isCorrect = entry.character == correct.character;
-          final bool wasSelected = entry.character == selectedCharacter;
           if (isCorrect) {
             bgColor = theme.colorScheme.secondaryContainer;
           } else if (wasSelected) {
@@ -502,39 +507,84 @@ class _ChoiceArea extends StatelessWidget {
           }
         }
 
+        // Build the accessibility label for this tile.
+        // Unanswered: "[character], [romaji]"
+        // Correct tile: "[character], [romaji], correct answer"
+        // Wrong-selection tile: "[character], [romaji], your selection, wrong answer"
+        final String semanticsLabel = answered
+            ? (isCorrect
+                ? '${entry.character}, ${entry.romaji}, correct answer'
+                : wasSelected
+                    ? '${entry.character}, ${entry.romaji}, your selection, wrong answer'
+                    : '${entry.character}, ${entry.romaji}')
+            : '${entry.character}, ${entry.romaji}';
+
         // Each choice tile is a 88×88 dp rounded square with a seigaiha
         // pattern at very low opacity behind the character, so the Japanese
         // identity of the screen is reinforced without distracting from the
         // answer choice.
-        return SizedBox(
-          width: 88,
-          height: 88,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: Material(
-              color: bgColor ?? theme.colorScheme.secondaryContainer,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // Seigaiha wave-scale pattern at alpha 16 — barely visible,
-                  // just enough to give each tile texture.
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: JapaneseMotifPainter(
-                        theme.colorScheme.onSurface.withAlpha(16),
+        return Semantics(
+          label: semanticsLabel,
+          // After answering, tiles are no longer interactive — exclude the
+          // button role so assistive tech does not announce them as buttons.
+          button: !answered,
+          // Suppress child semantics so the tile announces as one unit.
+          excludeSemantics: true,
+          child: SizedBox(
+            width: 88,
+            height: 88,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Material(
+                color: bgColor ?? theme.colorScheme.secondaryContainer,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    // Seigaiha wave-scale pattern at alpha 16 — barely visible,
+                    // just enough to give each tile texture.
+                    Positioned.fill(
+                      child: CustomPaint(
+                        painter: JapaneseMotifPainter(
+                          theme.colorScheme.onSurface.withAlpha(16),
+                        ),
                       ),
                     ),
-                  ),
-                  InkWell(
-                    onTap: answered ? null : () => onSelect(entry),
-                    child: Center(
-                      child: Text(
-                        entry.character,
-                        style: theme.textTheme.headlineMedium,
+                    InkWell(
+                      onTap: answered ? null : () => onSelect(entry),
+                      child: Center(
+                        child: Text(
+                          entry.character,
+                          style: theme.textTheme.headlineMedium,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                    // ── Feedback icon (color-not-sole-signal fix) ──────────────
+                    // After answering, a small icon in the bottom-right corner
+                    // provides a non-color signal: check for the correct tile,
+                    // cancel for the wrong selection.  This satisfies WCAG 1.4.1
+                    // (Use of Color) without cluttering the unanswered state.
+                    if (answered && isCorrect)
+                      Positioned(
+                        right: 4,
+                        bottom: 4,
+                        child: Icon(
+                          Icons.check_circle_outline,
+                          size: 20,
+                          color: theme.colorScheme.secondary,
+                        ),
+                      ),
+                    if (answered && wasSelected && !isCorrect)
+                      Positioned(
+                        right: 4,
+                        bottom: 4,
+                        child: Icon(
+                          Icons.cancel_outlined,
+                          size: 20,
+                          color: theme.colorScheme.error,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

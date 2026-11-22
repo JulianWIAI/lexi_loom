@@ -1,4 +1,4 @@
-/// Golden tests for four key screens in both paper (light) and night-loom
+/// Golden tests for key screens in both paper (light) and night-loom
 /// (dark) themes.
 ///
 /// Screens under test:
@@ -6,6 +6,9 @@
 ///   2. [LearnScreen] — Learn tab (empty lists, en dictionary)
 ///   3. [FlashcardWidget] — front face of a flashcard (shows question)
 ///   4. [SettingsScreen] — Settings tab
+///   5. [FlashcardWidget] — back face (answer) — added in D3 round
+///   6. [KanaTrainerScreen] — session phase, choice mode — added in D3 round
+///   7. [PathWindingView] — winding path — added in D3 round
 ///
 /// Each screen is rendered on a 390×844 logical-pixel canvas (iPhone 14 / common
 /// Android mid-range) at the default text scale (1.0×).  Golden files land in
@@ -25,12 +28,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'package:lexi_loom/core/constants.dart';
+import 'package:lexi_loom/data/models/kana_entry.dart';
 import 'package:lexi_loom/data/pack_manager.dart';
 import 'package:lexi_loom/data/pack_manager_provider.dart';
 import 'package:lexi_loom/data/user_database.dart';
 import 'package:lexi_loom/features/browse/browse_screen.dart';
 import 'package:lexi_loom/features/browse/explore_screen.dart';
+import 'package:lexi_loom/features/learn/kana/kana_trainer_notifier.dart';
+import 'package:lexi_loom/features/learn/kana/kana_trainer_screen.dart';
+import 'package:lexi_loom/features/learn/kana/kana_trainer_state.dart';
 import 'package:lexi_loom/features/learn/learn_screen.dart';
+import 'package:lexi_loom/features/learn/path/learning_path.dart';
+import 'package:lexi_loom/features/learn/path/path_lesson.dart';
+import 'package:lexi_loom/features/learn/path/path_level.dart';
+import 'package:lexi_loom/features/learn/path/path_unit.dart';
+import 'package:lexi_loom/features/learn/path/path_winding_view.dart';
+import 'package:lexi_loom/features/learn/path/path_word.dart';
 import 'package:lexi_loom/features/practice/flashcard_widget.dart';
 import 'package:lexi_loom/features/settings/settings_screen.dart';
 import 'package:lexi_loom/l10n/app_localizations.dart';
@@ -401,4 +414,291 @@ void main() {
       );
     });
   });
+
+  // ── FlashcardWidget back face ─────────────────────────────────────────────
+
+  group('FlashcardWidget back face golden', () {
+    testWidgets('light theme', (tester) async {
+      _setGoldenView(tester);
+      await tester.pumpWidget(
+        _wrap(
+          Scaffold(
+            body: FlashcardWidget(
+              entry: _vocabEntry(),
+              direction: kPracticeDirectionForeignFirst,
+              flipped: true,
+              onFlip: () {},
+              onCorrect: () {},
+              onWrong: () {},
+            ),
+          ),
+          AppTheme.light,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byType(FlashcardWidget),
+        matchesGoldenFile('goldens/flashcard_back_light.png'),
+      );
+    });
+
+    testWidgets('dark theme', (tester) async {
+      _setGoldenView(tester);
+      await tester.pumpWidget(
+        _wrap(
+          Scaffold(
+            body: FlashcardWidget(
+              entry: _vocabEntry(),
+              direction: kPracticeDirectionForeignFirst,
+              flipped: true,
+              onFlip: () {},
+              onCorrect: () {},
+              onWrong: () {},
+            ),
+          ),
+          AppTheme.dark,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byType(FlashcardWidget),
+        matchesGoldenFile('goldens/flashcard_back_dark.png'),
+      );
+    });
+  });
+
+  // ── KanaTrainerScreen session golden ──────────────────────────────────────
+
+  group('KanaTrainerScreen session golden', () {
+    testWidgets('light theme', (tester) async {
+      _setGoldenView(tester);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            kanaTrainerNotifierProvider.overrideWith(
+              () => _FixedKanaTrainerNotifier(),
+            ),
+          ],
+          child: _wrap(const KanaTrainerScreen(), AppTheme.light),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byType(KanaTrainerScreen),
+        matchesGoldenFile('goldens/kana_trainer_session_light.png'),
+      );
+    });
+
+    testWidgets('dark theme', (tester) async {
+      _setGoldenView(tester);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            kanaTrainerNotifierProvider.overrideWith(
+              () => _FixedKanaTrainerNotifier(),
+            ),
+          ],
+          child: _wrap(const KanaTrainerScreen(), AppTheme.dark),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byType(KanaTrainerScreen),
+        matchesGoldenFile('goldens/kana_trainer_session_dark.png'),
+      );
+    });
+  });
+
+  // ── PathWindingView golden ────────────────────────────────────────────────
+
+  group('PathWindingView golden', () {
+    testWidgets('light theme', (tester) async {
+      _setGoldenView(tester);
+      final LearningPath path = _buildGoldenPath();
+      await tester.pumpWidget(
+        _wrap(
+          Scaffold(
+            body: SingleChildScrollView(
+              child: PathWindingView(
+                path: path,
+                completedLessons: const {},
+                language: 'de',
+              ),
+            ),
+          ),
+          AppTheme.light,
+        ),
+      );
+      await tester.pump();
+
+      await expectLater(
+        find.byType(PathWindingView),
+        matchesGoldenFile('goldens/path_winding_light.png'),
+      );
+    });
+
+    testWidgets('dark theme', (tester) async {
+      _setGoldenView(tester);
+      final LearningPath path = _buildGoldenPath();
+      await tester.pumpWidget(
+        _wrap(
+          Scaffold(
+            body: SingleChildScrollView(
+              child: PathWindingView(
+                path: path,
+                completedLessons: const {},
+                language: 'de',
+              ),
+            ),
+          ),
+          AppTheme.dark,
+        ),
+      );
+      await tester.pump();
+
+      await expectLater(
+        find.byType(PathWindingView),
+        matchesGoldenFile('goldens/path_winding_dark.png'),
+      );
+    });
+  });
+}
+
+// ── KanaTrainerScreen golden helpers ──────────────────────────────────────────
+
+/// Fixed kana choices used for the [KanaTrainerScreen] session golden.
+const List<KanaEntry> _kGoldenChoices = [
+  KanaEntry(
+    character: 'あ',
+    script: 'hiragana',
+    romaji: 'a',
+    romajiVariants: [],
+    type: 'basic',
+    row: 'a',
+    hint: '',
+    confusedWith: [],
+    reviewStatus: 'generated',
+  ),
+  KanaEntry(
+    character: 'い',
+    script: 'hiragana',
+    romaji: 'i',
+    romajiVariants: [],
+    type: 'basic',
+    row: 'a',
+    hint: '',
+    confusedWith: [],
+    reviewStatus: 'generated',
+  ),
+  KanaEntry(
+    character: 'う',
+    script: 'hiragana',
+    romaji: 'u',
+    romajiVariants: [],
+    type: 'basic',
+    row: 'a',
+    hint: '',
+    confusedWith: [],
+    reviewStatus: 'generated',
+  ),
+  KanaEntry(
+    character: 'え',
+    script: 'hiragana',
+    romaji: 'e',
+    romajiVariants: [],
+    type: 'basic',
+    row: 'a',
+    hint: '',
+    confusedWith: [],
+    reviewStatus: 'generated',
+  ),
+];
+
+/// The first entry from [_kGoldenChoices], used as the [KanaTrainerState.current]
+/// value in [_FixedKanaTrainerNotifier].
+///
+/// Declared as a top-level const so it is usable inside a const constructor
+/// call — list indexing ([list][i]) is not a valid const expression in Dart.
+const KanaEntry _kGoldenCurrent = KanaEntry(
+  character: 'あ',
+  script: 'hiragana',
+  romaji: 'a',
+  romajiVariants: [],
+  type: 'basic',
+  row: 'a',
+  hint: '',
+  confusedWith: [],
+  reviewStatus: 'generated',
+);
+
+/// A [KanaTrainerNotifier] that returns a deterministic session state,
+/// bypassing all asset and SharedPreferences I/O so the golden is stable.
+class _FixedKanaTrainerNotifier extends KanaTrainerNotifier {
+  @override
+  KanaTrainerState build() => const KanaTrainerState(
+    phase: KanaTrainerPhase.session,
+    mode: 'choice',
+    script: 'hiragana',
+    weakOnly: false,
+    sessionLength: 4,
+    current: _kGoldenCurrent,
+    choices: _kGoldenChoices,
+    answered: false,
+    lastCorrect: false,
+    correctCount: 0,
+    totalInSession: 4,
+    queue: [],
+  );
+}
+
+// ── PathWindingView golden helper ─────────────────────────────────────────────
+
+/// Creates a minimal [PathWord].
+PathWord _goldenWord(String text, int rank) => PathWord(
+  lemmaId: rank,
+  text: text,
+  pos: 'noun',
+  freqRank: rank,
+  englishGloss: '$text meaning',
+);
+
+/// Returns a [LearningPath] with one level and two units for path goldens.
+///
+/// Kept minimal so the golden renders quickly and fits within the viewport.
+LearningPath _buildGoldenPath() {
+  final bodyWords = List.generate(10, (i) => _goldenWord('Hand$i', i + 1));
+  final everydayWords = List.generate(10, (i) => _goldenWord('Word$i', i + 11));
+
+  return LearningPath(
+    language: 'de',
+    levels: [
+      PathLevel(
+        number: 1,
+        rankFrom: 1,
+        rankTo: 500,
+        units: [
+          PathUnit(
+            key: 'body',
+            name: 'Body',
+            categoryKey: 'body',
+            lessons: [
+              PathLesson(index: 0, words: bodyWords),
+            ],
+          ),
+          PathUnit(
+            key: 'everyday',
+            name: 'Everyday words',
+            categoryKey: null,
+            lessons: [
+              PathLesson(index: 0, words: everydayWords),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
 }
