@@ -33,6 +33,7 @@ class KanaTrainerState {
     this.mode = 'typing',
     this.script = 'hiragana',
     this.weakOnly = false,
+    this.sessionLength = 20,
     this.queue = const [],
     this.current,
     this.choices = const [],
@@ -53,6 +54,11 @@ class KanaTrainerState {
 
   /// Whether only weak characters (high error rate) are practised.
   final bool weakOnly;
+
+  /// Maximum initial queue size per session.
+  ///
+  /// 0 means "all matching characters" (no cap).  Valid values: 0, 10, 20, 50.
+  final int sessionLength;
 
   /// Remaining entries to show in this session.
   final List<KanaEntry> queue;
@@ -81,6 +87,7 @@ class KanaTrainerState {
     String? mode,
     String? script,
     bool? weakOnly,
+    int? sessionLength,
     List<KanaEntry>? queue,
     KanaEntry? current,
     List<KanaEntry>? choices,
@@ -93,6 +100,7 @@ class KanaTrainerState {
     mode: mode ?? this.mode,
     script: script ?? this.script,
     weakOnly: weakOnly ?? this.weakOnly,
+    sessionLength: sessionLength ?? this.sessionLength,
     queue: queue ?? this.queue,
     current: current ?? this.current,
     choices: choices ?? this.choices,

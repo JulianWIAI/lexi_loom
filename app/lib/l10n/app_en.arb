@@ -1009,6 +1009,18 @@
   "kanaTrainerWeakOnlyHint": "Focus on characters you get wrong most often",
   "@kanaTrainerWeakOnlyHint": {"description": "Subtitle for the weak-characters-only toggle."},
 
+  "kanaTrainerSessionLengthLabel": "Session length",
+  "@kanaTrainerSessionLengthLabel": {"description": "Section label above the session-length selector chips on the kana trainer setup view."},
+
+  "kanaTrainerSessionCards": "{count} cards",
+  "@kanaTrainerSessionCards": {
+    "description": "Chip label showing a fixed session card count, e.g. '10 cards'.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+
+  "kanaTrainerSessionAll": "All",
+  "@kanaTrainerSessionAll": {"description": "Session-length chip label meaning all matching characters are included."},
+
   "kanaTrainerStart": "Start",
   "@kanaTrainerStart": {"description": "Button label that starts the kana trainer session from the setup view."},
 

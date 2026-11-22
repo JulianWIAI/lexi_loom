@@ -6,19 +6,24 @@
 ///   - [KanaAnswerChecker.pickDistractors]: count, no-duplicate, no-correct,
 ///     and confused-with priority.
 ///   - [KanaStatsRepository]: record, getFor, weakEntries, clearAll.
+///   - [KanaTrainerNotifier]: session length cap, all-cards mode, resetToSetup.
 ///
 /// Architecture position: test layer.
 library;
 
 import 'dart:math';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:lexi_loom/data/models/kana_char_stats.dart';
 import 'package:lexi_loom/data/models/kana_entry.dart';
+import 'package:lexi_loom/data/repositories/kana_repository.dart';
 import 'package:lexi_loom/data/repositories/kana_stats_repository.dart';
 import 'package:lexi_loom/features/learn/kana/kana_answer_checker.dart';
+import 'package:lexi_loom/features/learn/kana/kana_trainer_notifier.dart';
+import 'package:lexi_loom/features/learn/kana/kana_trainer_state.dart';
 
 // ── Fixtures ───────────────────────────────────────────────────────────────────
 
@@ -323,6 +328,132 @@ void main() {
       // A second instance backed by the same prefs object should see the data.
       final repo2 = KanaStatsRepository(prefs);
       expect(repo2.getFor('あ').correct, 1);
+    });
+  });
+
+  // ── KanaTrainerNotifier ───────────────────────────────────────────────────────
+
+  group('KanaTrainerNotifier', () {
+    /// Builds a [ProviderContainer] with [kanaEntriesProvider] overridden to
+    /// return [entries] and [kanaStatsRepositoryProvider] overridden to return
+    /// a fresh empty [KanaStatsRepository].
+    ProviderContainer makeContainer(List<KanaEntry> entries) {
+      SharedPreferences.setMockInitialValues({});
+      return ProviderContainer(
+        overrides: [
+          kanaEntriesProvider.overrideWith((_) async => entries),
+          kanaStatsRepositoryProvider.overrideWith(
+            (_) async => KanaStatsRepository(
+              await SharedPreferences.getInstance(),
+            ),
+          ),
+        ],
+      );
+    }
+
+    /// Five hiragana fixture entries used across notifier tests.
+    List<KanaEntry> fiveEntries() => [_shi(), _tsu(), _sa(), _su(), _a()];
+
+    test('initial state is setup phase', () {
+      final container = makeContainer([]);
+      addTearDown(container.dispose);
+      final state = container.read(kanaTrainerNotifierProvider);
+      expect(state.phase, KanaTrainerPhase.setup);
+    });
+
+    test('startSession with sessionLength=2 caps totalInSession at 2', () async {
+      final container = makeContainer(fiveEntries());
+      addTearDown(container.dispose);
+      final notifier = container.read(kanaTrainerNotifierProvider.notifier);
+
+      await notifier.startSession(
+        mode: 'typing',
+        script: 'hiragana',
+        weakOnly: false,
+        sessionLength: 2,
+      );
+
+      final state = container.read(kanaTrainerNotifierProvider);
+      expect(state.phase, KanaTrainerPhase.session);
+      // totalInSession = initial queue size + current card = sessionLength.
+      expect(state.totalInSession, 2);
+      // The remaining queue holds one entry (current is already removed).
+      expect(state.queue.length, 1);
+    });
+
+    test('startSession with sessionLength=0 uses all entries', () async {
+      final container = makeContainer(fiveEntries());
+      addTearDown(container.dispose);
+      final notifier = container.read(kanaTrainerNotifierProvider.notifier);
+
+      await notifier.startSession(
+        mode: 'typing',
+        script: 'hiragana',
+        weakOnly: false,
+        sessionLength: 0,
+      );
+
+      final state = container.read(kanaTrainerNotifierProvider);
+      expect(state.totalInSession, 5);
+    });
+
+    test('startSession stores sessionLength in state', () async {
+      final container = makeContainer(fiveEntries());
+      addTearDown(container.dispose);
+      final notifier = container.read(kanaTrainerNotifierProvider.notifier);
+
+      await notifier.startSession(
+        mode: 'typing',
+        script: 'hiragana',
+        weakOnly: false,
+        sessionLength: 10,
+      );
+
+      expect(container.read(kanaTrainerNotifierProvider).sessionLength, 10);
+    });
+
+    test('resetToSetup returns to setup phase and zeroes counters', () async {
+      final container = makeContainer(fiveEntries());
+      addTearDown(container.dispose);
+      final notifier = container.read(kanaTrainerNotifierProvider.notifier);
+
+      await notifier.startSession(
+        mode: 'typing',
+        script: 'hiragana',
+        weakOnly: false,
+        sessionLength: 2,
+      );
+      notifier.resetToSetup();
+
+      final state = container.read(kanaTrainerNotifierProvider);
+      expect(state.phase, KanaTrainerPhase.setup);
+      expect(state.correctCount, 0);
+      expect(state.totalInSession, 0);
+      expect(state.queue, isEmpty);
+    });
+
+    test('answering all cards correctly transitions to summary', () async {
+      // Use a sessionLength=1 so there is only one card to answer.
+      final container = makeContainer(fiveEntries());
+      addTearDown(container.dispose);
+      final notifier = container.read(kanaTrainerNotifierProvider.notifier);
+
+      await notifier.startSession(
+        mode: 'typing',
+        script: 'hiragana',
+        weakOnly: false,
+        sessionLength: 1,
+      );
+
+      // Answer correctly and advance.
+      final card = container.read(kanaTrainerNotifierProvider).current!;
+      notifier.checkTyping(card.romaji);
+      await notifier.next();
+
+      expect(
+        container.read(kanaTrainerNotifierProvider).phase,
+        KanaTrainerPhase.summary,
+      );
     });
   });
 }

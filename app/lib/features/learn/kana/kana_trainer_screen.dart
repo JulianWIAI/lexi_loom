@@ -36,6 +36,9 @@ class _KanaTrainerScreenState extends ConsumerState<KanaTrainerScreen> {
   String _script = 'hiragana';
   bool _weakOnly = false;
 
+  /// Maximum initial queue size per session.  0 = all matching characters.
+  int _sessionLength = 20;
+
   /// Text field controller for typing mode answers.
   final TextEditingController _typingController = TextEditingController();
 
@@ -50,6 +53,7 @@ class _KanaTrainerScreenState extends ConsumerState<KanaTrainerScreen> {
     _mode = initial.mode;
     _script = initial.script;
     _weakOnly = initial.weakOnly;
+    _sessionLength = initial.sessionLength;
   }
 
   @override
@@ -65,7 +69,16 @@ class _KanaTrainerScreenState extends ConsumerState<KanaTrainerScreen> {
     final KanaTrainerNotifier notifier =
         ref.read(kanaTrainerNotifierProvider.notifier);
 
-    return Scaffold(
+    // During a session, intercept the system/AppBar back action and return to
+    // the setup view rather than popping the KanaTrainerScreen route entirely.
+    return PopScope(
+      canPop: state.phase != KanaTrainerPhase.session,
+      onPopInvokedWithResult: (bool didPop, _) {
+        if (!didPop && state.phase == KanaTrainerPhase.session) {
+          notifier.resetToSetup();
+        }
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: Text(l10n.kanaTrainerTitle),
         actions: state.phase == KanaTrainerPhase.session
@@ -90,6 +103,7 @@ class _KanaTrainerScreenState extends ConsumerState<KanaTrainerScreen> {
         KanaTrainerPhase.session => _buildSession(context, l10n, state, notifier),
         KanaTrainerPhase.summary => _buildSummary(context, l10n, state, notifier),
       },
+    ),
     );
   }
 
@@ -149,12 +163,31 @@ class _KanaTrainerScreenState extends ConsumerState<KanaTrainerScreen> {
           onChanged: (v) => setState(() => _weakOnly = v),
           contentPadding: EdgeInsets.zero,
         ),
+        const SizedBox(height: 16),
+        _SectionLabel(l10n.kanaTrainerSessionLengthLabel),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final int len in const [10, 20, 50])
+              ChoiceChip(
+                label: Text(l10n.kanaTrainerSessionCards(len)),
+                selected: _sessionLength == len,
+                onSelected: (_) => setState(() => _sessionLength = len),
+              ),
+            ChoiceChip(
+              label: Text(l10n.kanaTrainerSessionAll),
+              selected: _sessionLength == 0,
+              onSelected: (_) => setState(() => _sessionLength = 0),
+            ),
+          ],
+        ),
         const SizedBox(height: 24),
         FilledButton(
           onPressed: () => notifier.startSession(
             mode: _mode,
             script: _script,
             weakOnly: _weakOnly,
+            sessionLength: _sessionLength,
           ),
           child: Text(l10n.kanaTrainerStart),
         ),

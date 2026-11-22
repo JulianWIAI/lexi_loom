@@ -849,6 +849,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Focus on characters you get wrong most often';
 
   @override
+  String get kanaTrainerSessionLengthLabel => 'Session length';
+
+  @override
+  String kanaTrainerSessionCards(int count) {
+    return '$count cards';
+  }
+
+  @override
+  String get kanaTrainerSessionAll => 'All';
+
+  @override
   String get kanaTrainerStart => 'Start';
 
   @override

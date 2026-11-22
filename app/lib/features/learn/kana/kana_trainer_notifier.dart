@@ -39,10 +39,12 @@ class KanaTrainerNotifier extends Notifier<KanaTrainerState> {
   /// [script] must be 'hiragana', 'katakana', or 'both'.
   /// When [weakOnly] is true only characters with a high error rate are
   /// included; if none qualify the full set is used as a fallback.
+  /// [sessionLength] caps the initial queue size (0 = all matching characters).
   Future<void> startSession({
     required String mode,
     required String script,
     required bool weakOnly,
+    required int sessionLength,
   }) async {
     final List<KanaEntry> all =
         await ref.read(kanaEntriesProvider.future);
@@ -65,6 +67,12 @@ class KanaTrainerNotifier extends Notifier<KanaTrainerState> {
 
     queue = List<KanaEntry>.from(queue)..shuffle(_rng);
 
+    // Cap the queue to sessionLength entries when a limit is set.
+    // Wrong-answer re-queuing still applies within that initial set.
+    if (sessionLength > 0 && queue.length > sessionLength) {
+      queue = queue.sublist(0, sessionLength);
+    }
+
     final KanaEntry first = queue.removeAt(0);
     final List<KanaEntry> choices = mode == 'choice'
         ? _buildChoices(first, scriptFiltered)
@@ -75,6 +83,7 @@ class KanaTrainerNotifier extends Notifier<KanaTrainerState> {
       mode: mode,
       script: script,
       weakOnly: weakOnly,
+      sessionLength: sessionLength,
       queue: queue,
       current: first,
       choices: choices,

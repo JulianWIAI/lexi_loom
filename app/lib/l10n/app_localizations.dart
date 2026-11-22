@@ -1574,6 +1574,24 @@ abstract class AppLocalizations {
   /// **'Focus on characters you get wrong most often'**
   String get kanaTrainerWeakOnlyHint;
 
+  /// Section label above the session-length selector chips on the kana trainer setup view.
+  ///
+  /// In en, this message translates to:
+  /// **'Session length'**
+  String get kanaTrainerSessionLengthLabel;
+
+  /// Chip label showing a fixed session card count, e.g. '10 cards'.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} cards'**
+  String kanaTrainerSessionCards(int count);
+
+  /// Session-length chip label meaning all matching characters are included.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get kanaTrainerSessionAll;
+
   /// Button label that starts the kana trainer session from the setup view.
   ///
   /// In en, this message translates to:
