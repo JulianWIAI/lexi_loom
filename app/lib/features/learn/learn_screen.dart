@@ -149,6 +149,12 @@ class LearnScreen extends ConsumerWidget {
               subtitle: l10n.kanaChartSubtitle,
               onTap: () => context.pushNamed(kRouteKanaChart),
             ),
+            _LearnTile(
+              icon: Icons.fitness_center_outlined,
+              title: l10n.kanaTrainerTitle,
+              subtitle: l10n.kanaTrainerSubtitle,
+              onTap: () => context.pushNamed(kRouteKanaTrainer),
+            ),
           ],
         ],
       ),

@@ -980,5 +980,89 @@
   "@kanaDetailConfusedLabel": {"description": "Label above the confused-with chips in the kana detail sheet."},
 
   "kanaDetailReviewGenerated": "Hint is generated — not yet reviewed",
-  "@kanaDetailReviewGenerated": {"description": "Small badge shown in the kana detail sheet when the hint has not been human-reviewed."}
+  "@kanaDetailReviewGenerated": {"description": "Small badge shown in the kana detail sheet when the hint has not been human-reviewed."},
+
+  "kanaTrainerTitle": "Kana Trainer",
+  "@kanaTrainerTitle": {"description": "AppBar title for the kana trainer screen, also used as a tile label on the Learn screen."},
+
+  "kanaTrainerSubtitle": "Practice hiragana and katakana",
+  "@kanaTrainerSubtitle": {"description": "Subtitle for the kana trainer tile on the Learn screen."},
+
+  "kanaTrainerModeLabel": "Mode",
+  "@kanaTrainerModeLabel": {"description": "Section label above the mode selector chips on the kana trainer setup view."},
+
+  "kanaTrainerTyping": "Typing",
+  "@kanaTrainerTyping": {"description": "Mode chip label — the user sees a character and types the romaji."},
+
+  "kanaTrainerChoice": "Choice",
+  "@kanaTrainerChoice": {"description": "Mode chip label — the user sees a romaji and picks the matching character from four options."},
+
+  "kanaTrainerScriptLabel": "Script",
+  "@kanaTrainerScriptLabel": {"description": "Section label above the script selector chips on the kana trainer setup view."},
+
+  "kanaTrainerBoth": "Both",
+  "@kanaTrainerBoth": {"description": "Script chip label meaning both hiragana and katakana are included."},
+
+  "kanaTrainerWeakOnly": "Weak characters only",
+  "@kanaTrainerWeakOnly": {"description": "Toggle label on the kana trainer setup view to restrict practice to high-error-rate characters."},
+
+  "kanaTrainerWeakOnlyHint": "Focus on characters you get wrong most often",
+  "@kanaTrainerWeakOnlyHint": {"description": "Subtitle for the weak-characters-only toggle."},
+
+  "kanaTrainerStart": "Start",
+  "@kanaTrainerStart": {"description": "Button label that starts the kana trainer session from the setup view."},
+
+  "kanaTrainerTypingHint": "Type romaji…",
+  "@kanaTrainerTypingHint": {"description": "Placeholder text in the kana trainer typing input field."},
+
+  "kanaTrainerCheck": "Check",
+  "@kanaTrainerCheck": {"description": "Button label that submits a typed romaji answer for evaluation."},
+
+  "kanaTrainerCorrectBanner": "Correct!",
+  "@kanaTrainerCorrectBanner": {"description": "Feedback label shown after a correct kana trainer answer."},
+
+  "kanaTrainerWrongBanner": "Wrong",
+  "@kanaTrainerWrongBanner": {"description": "Feedback label shown after an incorrect kana trainer answer."},
+
+  "kanaTrainerExpected": "Correct: {romaji}",
+  "@kanaTrainerExpected": {
+    "description": "Feedback line showing the expected romaji after a wrong answer.",
+    "placeholders": {"romaji": {"type": "String"}}
+  },
+
+  "kanaTrainerNext": "Next",
+  "@kanaTrainerNext": {"description": "Button label that advances to the next card after feedback is shown."},
+
+  "kanaTrainerProgress": "{current} / {total}",
+  "@kanaTrainerProgress": {
+    "description": "Progress counter shown in the kana trainer AppBar (correct so far / total in session).",
+    "placeholders": {
+      "current": {"type": "int"},
+      "total":   {"type": "int"}
+    }
+  },
+
+  "kanaTrainerWhichCharacter": "Which character reads as {romaji}?",
+  "@kanaTrainerWhichCharacter": {
+    "description": "Prompt shown above the four choice buttons in choice mode.",
+    "placeholders": {"romaji": {"type": "String"}}
+  },
+
+  "kanaTrainerSummaryTitle": "Session complete",
+  "@kanaTrainerSummaryTitle": {"description": "Heading on the kana trainer summary screen."},
+
+  "kanaTrainerScore": "{correct} / {total} correct",
+  "@kanaTrainerScore": {
+    "description": "Score line on the kana trainer summary screen.",
+    "placeholders": {
+      "correct": {"type": "int"},
+      "total":   {"type": "int"}
+    }
+  },
+
+  "kanaTrainerPracticeAgain": "Practice again",
+  "@kanaTrainerPracticeAgain": {"description": "Button on the kana trainer summary that returns to the setup view."},
+
+  "kanaTrainerDone": "Done",
+  "@kanaTrainerDone": {"description": "Button on the kana trainer summary that pops back to the Learn screen."}
 }

@@ -1,0 +1,494 @@
+/// Kana trainer screen — three-phase practice session for hiragana and katakana.
+///
+/// Phase setup: the user picks mode (typing/choice), script filter, and the
+/// weak-only flag, then presses Start.
+/// Phase session: one character is shown at a time; the user types romaji or
+/// picks from four distractor choices.  Wrong answers are re-added to the queue
+/// so every character must be answered correctly at least once.
+/// Phase summary: score and options to restart or leave.
+///
+/// Architecture position: features/learn/kana layer — pushed from [LearnScreen]
+/// via [kRouteKanaTrainer].
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../data/models/kana_entry.dart';
+import '../../../l10n/app_localizations.dart';
+import 'kana_trainer_notifier.dart';
+import 'kana_trainer_state.dart';
+
+/// Full-screen kana practice session driven by [KanaTrainerNotifier].
+class KanaTrainerScreen extends ConsumerStatefulWidget {
+  /// Creates the kana trainer screen.
+  const KanaTrainerScreen({super.key});
+
+  @override
+  ConsumerState<KanaTrainerScreen> createState() => _KanaTrainerScreenState();
+}
+
+class _KanaTrainerScreenState extends ConsumerState<KanaTrainerScreen> {
+  /// Current setup selections — initialised from notifier state so preferences
+  /// persist between sessions.
+  String _mode = 'typing';
+  String _script = 'hiragana';
+  bool _weakOnly = false;
+
+  /// Text field controller for typing mode answers.
+  final TextEditingController _typingController = TextEditingController();
+
+  /// The character the user selected in choice mode (null before answering).
+  String? _selectedChoice;
+
+  @override
+  void initState() {
+    super.initState();
+    // Seed setup controls from the last-used session values.
+    final KanaTrainerState initial = ref.read(kanaTrainerNotifierProvider);
+    _mode = initial.mode;
+    _script = initial.script;
+    _weakOnly = initial.weakOnly;
+  }
+
+  @override
+  void dispose() {
+    _typingController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final KanaTrainerState state = ref.watch(kanaTrainerNotifierProvider);
+    final KanaTrainerNotifier notifier =
+        ref.read(kanaTrainerNotifierProvider.notifier);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.kanaTrainerTitle),
+        actions: state.phase == KanaTrainerPhase.session
+            ? [
+                Padding(
+                  padding: const EdgeInsets.only(right: 16),
+                  child: Center(
+                    child: Text(
+                      l10n.kanaTrainerProgress(
+                        state.correctCount,
+                        state.totalInSession,
+                      ),
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
+                ),
+              ]
+            : null,
+      ),
+      body: switch (state.phase) {
+        KanaTrainerPhase.setup => _buildSetup(context, l10n, notifier),
+        KanaTrainerPhase.session => _buildSession(context, l10n, state, notifier),
+        KanaTrainerPhase.summary => _buildSummary(context, l10n, state, notifier),
+      },
+    );
+  }
+
+  // ── Setup phase ──────────────────────────────────────────────────────────────
+
+  Widget _buildSetup(
+    BuildContext context,
+    AppLocalizations l10n,
+    KanaTrainerNotifier notifier,
+  ) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        _SectionLabel(l10n.kanaTrainerModeLabel),
+        Wrap(
+          spacing: 8,
+          children: [
+            ChoiceChip(
+              label: Text(l10n.kanaTrainerTyping),
+              selected: _mode == 'typing',
+              onSelected: (_) => setState(() => _mode = 'typing'),
+            ),
+            ChoiceChip(
+              label: Text(l10n.kanaTrainerChoice),
+              selected: _mode == 'choice',
+              onSelected: (_) => setState(() => _mode = 'choice'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        _SectionLabel(l10n.kanaTrainerScriptLabel),
+        Wrap(
+          spacing: 8,
+          children: [
+            ChoiceChip(
+              label: Text(l10n.kanaChartHiragana),
+              selected: _script == 'hiragana',
+              onSelected: (_) => setState(() => _script = 'hiragana'),
+            ),
+            ChoiceChip(
+              label: Text(l10n.kanaChartKatakana),
+              selected: _script == 'katakana',
+              onSelected: (_) => setState(() => _script = 'katakana'),
+            ),
+            ChoiceChip(
+              label: Text(l10n.kanaTrainerBoth),
+              selected: _script == 'both',
+              onSelected: (_) => setState(() => _script = 'both'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SwitchListTile(
+          title: Text(l10n.kanaTrainerWeakOnly),
+          subtitle: Text(l10n.kanaTrainerWeakOnlyHint),
+          value: _weakOnly,
+          onChanged: (v) => setState(() => _weakOnly = v),
+          contentPadding: EdgeInsets.zero,
+        ),
+        const SizedBox(height: 24),
+        FilledButton(
+          onPressed: () => notifier.startSession(
+            mode: _mode,
+            script: _script,
+            weakOnly: _weakOnly,
+          ),
+          child: Text(l10n.kanaTrainerStart),
+        ),
+      ],
+    );
+  }
+
+  // ── Session phase ─────────────────────────────────────────────────────────────
+
+  Widget _buildSession(
+    BuildContext context,
+    AppLocalizations l10n,
+    KanaTrainerState state,
+    KanaTrainerNotifier notifier,
+  ) {
+    final KanaEntry card = state.current!;
+    final ThemeData theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        children: [
+          // ── Character card ─────────────────────────────────────────────────
+          Card(
+            child: SizedBox(
+              width: double.infinity,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 32),
+                child: state.mode == 'typing'
+                    ? Text(
+                        card.character,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.displayLarge?.copyWith(
+                          fontSize: 72,
+                        ),
+                      )
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            l10n.kanaTrainerWhichCharacter(card.romaji),
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.titleLarge,
+                          ),
+                          if (card.romajiVariants.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                '(${card.romajiVariants.join(', ')})',
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            ),
+                        ],
+                      ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+
+          // ── Answer area ────────────────────────────────────────────────────
+          if (state.mode == 'typing')
+            _TypingArea(
+              controller: _typingController,
+              enabled: !state.answered,
+              l10n: l10n,
+              onCheck: () => notifier.checkTyping(_typingController.text),
+            )
+          else
+            _ChoiceArea(
+              choices: state.choices,
+              correct: card,
+              answered: state.answered,
+              selectedCharacter: _selectedChoice,
+              onSelect: (entry) {
+                setState(() => _selectedChoice = entry.character);
+                notifier.selectChoice(entry);
+              },
+            ),
+
+          const SizedBox(height: 16),
+
+          // ── Feedback row ──────────────────────────────────────────────────
+          if (state.answered)
+            _FeedbackRow(
+              correct: state.lastCorrect,
+              expectedRomaji: card.romaji,
+              l10n: l10n,
+              theme: theme,
+            ),
+
+          const Spacer(),
+
+          // ── Next button ───────────────────────────────────────────────────
+          if (state.answered)
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () {
+                  _typingController.clear();
+                  setState(() => _selectedChoice = null);
+                  notifier.next();
+                },
+                child: Text(l10n.kanaTrainerNext),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // ── Summary phase ─────────────────────────────────────────────────────────────
+
+  Widget _buildSummary(
+    BuildContext context,
+    AppLocalizations l10n,
+    KanaTrainerState state,
+    KanaTrainerNotifier notifier,
+  ) {
+    final ThemeData theme = Theme.of(context);
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              l10n.kanaTrainerSummaryTitle,
+              style: theme.textTheme.headlineSmall,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              l10n.kanaTrainerScore(
+                state.correctCount,
+                state.totalInSession,
+              ),
+              style: theme.textTheme.titleLarge,
+            ),
+            const SizedBox(height: 32),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () {
+                  setState(() {
+                    _typingController.clear();
+                    _selectedChoice = null;
+                  });
+                  notifier.resetToSetup();
+                },
+                child: Text(l10n.kanaTrainerPracticeAgain),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: () => context.pop(),
+                child: Text(l10n.kanaTrainerDone),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Private helper widgets ─────────────────────────────────────────────────────
+
+/// Bold primary-colour label used above each setup section.
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+        color: Theme.of(context).colorScheme.primary,
+      ),
+    ),
+  );
+}
+
+/// Typing input field plus the Check button.
+///
+/// Disabled while [enabled] is false (after the answer has been evaluated).
+class _TypingArea extends StatelessWidget {
+  const _TypingArea({
+    required this.controller,
+    required this.enabled,
+    required this.l10n,
+    required this.onCheck,
+  });
+
+  final TextEditingController controller;
+  final bool enabled;
+  final AppLocalizations l10n;
+  final VoidCallback onCheck;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      TextField(
+        controller: controller,
+        enabled: enabled,
+        autofocus: true,
+        textInputAction: TextInputAction.done,
+        decoration: InputDecoration(
+          hintText: l10n.kanaTrainerTypingHint,
+          border: const OutlineInputBorder(),
+        ),
+        onSubmitted: enabled ? (_) => onCheck() : null,
+      ),
+      if (enabled) ...[
+        const SizedBox(height: 8),
+        FilledButton(
+          onPressed: onCheck,
+          child: Text(l10n.kanaTrainerCheck),
+        ),
+      ],
+    ],
+  );
+}
+
+/// Four character-choice buttons for choice mode.
+///
+/// After answering, the correct button turns green and the wrong selection
+/// turns red; the other buttons remain neutral.
+class _ChoiceArea extends StatelessWidget {
+  const _ChoiceArea({
+    required this.choices,
+    required this.correct,
+    required this.answered,
+    required this.selectedCharacter,
+    required this.onSelect,
+  });
+
+  final List<KanaEntry> choices;
+  final KanaEntry correct;
+  final bool answered;
+
+  /// The character the user tapped, or null before answering.
+  final String? selectedCharacter;
+
+  final ValueChanged<KanaEntry> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      alignment: WrapAlignment.center,
+      children: choices.map((entry) {
+        Color? bgColor;
+        if (answered) {
+          final bool isCorrect = entry.character == correct.character;
+          final bool wasSelected = entry.character == selectedCharacter;
+          if (isCorrect) {
+            bgColor = theme.colorScheme.secondaryContainer;
+          } else if (wasSelected) {
+            bgColor = theme.colorScheme.errorContainer;
+          }
+        }
+
+        return SizedBox(
+          width: 80,
+          height: 80,
+          child: FilledButton.tonal(
+            onPressed: answered ? null : () => onSelect(entry),
+            style: bgColor != null
+                ? FilledButton.styleFrom(backgroundColor: bgColor)
+                : null,
+            child: Text(
+              entry.character,
+              style: theme.textTheme.headlineMedium,
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+}
+
+/// One-line feedback row shown after the user has answered.
+///
+/// Displays a check or cross icon, a correct/wrong label, and — for wrong
+/// answers — the expected romaji.
+class _FeedbackRow extends StatelessWidget {
+  const _FeedbackRow({
+    required this.correct,
+    required this.expectedRomaji,
+    required this.l10n,
+    required this.theme,
+  });
+
+  final bool correct;
+  final String expectedRomaji;
+  final AppLocalizations l10n;
+  final ThemeData theme;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      Icon(
+        correct ? Icons.check_circle_outline : Icons.cancel_outlined,
+        color:
+            correct ? theme.colorScheme.secondary : theme.colorScheme.error,
+      ),
+      const SizedBox(width: 8),
+      Text(
+        correct
+            ? l10n.kanaTrainerCorrectBanner
+            : l10n.kanaTrainerWrongBanner,
+        style: theme.textTheme.bodyLarge?.copyWith(
+          color: correct
+              ? theme.colorScheme.secondary
+              : theme.colorScheme.error,
+        ),
+      ),
+      if (!correct) ...[
+        const SizedBox(width: 8),
+        Text(
+          l10n.kanaTrainerExpected(expectedRomaji),
+          style: theme.textTheme.bodyMedium,
+        ),
+      ],
+    ],
+  );
+}

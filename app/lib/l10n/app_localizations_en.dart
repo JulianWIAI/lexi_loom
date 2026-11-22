@@ -819,4 +819,79 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get kanaDetailReviewGenerated =>
       'Hint is generated — not yet reviewed';
+
+  @override
+  String get kanaTrainerTitle => 'Kana Trainer';
+
+  @override
+  String get kanaTrainerSubtitle => 'Practice hiragana and katakana';
+
+  @override
+  String get kanaTrainerModeLabel => 'Mode';
+
+  @override
+  String get kanaTrainerTyping => 'Typing';
+
+  @override
+  String get kanaTrainerChoice => 'Choice';
+
+  @override
+  String get kanaTrainerScriptLabel => 'Script';
+
+  @override
+  String get kanaTrainerBoth => 'Both';
+
+  @override
+  String get kanaTrainerWeakOnly => 'Weak characters only';
+
+  @override
+  String get kanaTrainerWeakOnlyHint =>
+      'Focus on characters you get wrong most often';
+
+  @override
+  String get kanaTrainerStart => 'Start';
+
+  @override
+  String get kanaTrainerTypingHint => 'Type romaji…';
+
+  @override
+  String get kanaTrainerCheck => 'Check';
+
+  @override
+  String get kanaTrainerCorrectBanner => 'Correct!';
+
+  @override
+  String get kanaTrainerWrongBanner => 'Wrong';
+
+  @override
+  String kanaTrainerExpected(String romaji) {
+    return 'Correct: $romaji';
+  }
+
+  @override
+  String get kanaTrainerNext => 'Next';
+
+  @override
+  String kanaTrainerProgress(int current, int total) {
+    return '$current / $total';
+  }
+
+  @override
+  String kanaTrainerWhichCharacter(String romaji) {
+    return 'Which character reads as $romaji?';
+  }
+
+  @override
+  String get kanaTrainerSummaryTitle => 'Session complete';
+
+  @override
+  String kanaTrainerScore(int correct, int total) {
+    return '$correct / $total correct';
+  }
+
+  @override
+  String get kanaTrainerPracticeAgain => 'Practice again';
+
+  @override
+  String get kanaTrainerDone => 'Done';
 }

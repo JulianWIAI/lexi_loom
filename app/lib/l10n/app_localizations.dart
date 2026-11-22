@@ -1519,6 +1519,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hint is generated — not yet reviewed'**
   String get kanaDetailReviewGenerated;
+
+  /// AppBar title for the kana trainer screen, also used as a tile label on the Learn screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Kana Trainer'**
+  String get kanaTrainerTitle;
+
+  /// Subtitle for the kana trainer tile on the Learn screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice hiragana and katakana'**
+  String get kanaTrainerSubtitle;
+
+  /// Section label above the mode selector chips on the kana trainer setup view.
+  ///
+  /// In en, this message translates to:
+  /// **'Mode'**
+  String get kanaTrainerModeLabel;
+
+  /// Mode chip label — the user sees a character and types the romaji.
+  ///
+  /// In en, this message translates to:
+  /// **'Typing'**
+  String get kanaTrainerTyping;
+
+  /// Mode chip label — the user sees a romaji and picks the matching character from four options.
+  ///
+  /// In en, this message translates to:
+  /// **'Choice'**
+  String get kanaTrainerChoice;
+
+  /// Section label above the script selector chips on the kana trainer setup view.
+  ///
+  /// In en, this message translates to:
+  /// **'Script'**
+  String get kanaTrainerScriptLabel;
+
+  /// Script chip label meaning both hiragana and katakana are included.
+  ///
+  /// In en, this message translates to:
+  /// **'Both'**
+  String get kanaTrainerBoth;
+
+  /// Toggle label on the kana trainer setup view to restrict practice to high-error-rate characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak characters only'**
+  String get kanaTrainerWeakOnly;
+
+  /// Subtitle for the weak-characters-only toggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus on characters you get wrong most often'**
+  String get kanaTrainerWeakOnlyHint;
+
+  /// Button label that starts the kana trainer session from the setup view.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get kanaTrainerStart;
+
+  /// Placeholder text in the kana trainer typing input field.
+  ///
+  /// In en, this message translates to:
+  /// **'Type romaji…'**
+  String get kanaTrainerTypingHint;
+
+  /// Button label that submits a typed romaji answer for evaluation.
+  ///
+  /// In en, this message translates to:
+  /// **'Check'**
+  String get kanaTrainerCheck;
+
+  /// Feedback label shown after a correct kana trainer answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct!'**
+  String get kanaTrainerCorrectBanner;
+
+  /// Feedback label shown after an incorrect kana trainer answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong'**
+  String get kanaTrainerWrongBanner;
+
+  /// Feedback line showing the expected romaji after a wrong answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct: {romaji}'**
+  String kanaTrainerExpected(String romaji);
+
+  /// Button label that advances to the next card after feedback is shown.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get kanaTrainerNext;
+
+  /// Progress counter shown in the kana trainer AppBar (correct so far / total in session).
+  ///
+  /// In en, this message translates to:
+  /// **'{current} / {total}'**
+  String kanaTrainerProgress(int current, int total);
+
+  /// Prompt shown above the four choice buttons in choice mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Which character reads as {romaji}?'**
+  String kanaTrainerWhichCharacter(String romaji);
+
+  /// Heading on the kana trainer summary screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Session complete'**
+  String get kanaTrainerSummaryTitle;
+
+  /// Score line on the kana trainer summary screen.
+  ///
+  /// In en, this message translates to:
+  /// **'{correct} / {total} correct'**
+  String kanaTrainerScore(int correct, int total);
+
+  /// Button on the kana trainer summary that returns to the setup view.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice again'**
+  String get kanaTrainerPracticeAgain;
+
+  /// Button on the kana trainer summary that pops back to the Learn screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get kanaTrainerDone;
 }
 
 class _AppLocalizationsDelegate
