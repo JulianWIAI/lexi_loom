@@ -5,7 +5,7 @@
 /// (or `lemmaText + lang` for History) as the durable key; `lemmaId` is stored as
 /// a fast-lookup cache but may become stale if a pack is rebuilt.
 ///
-/// Schema version: 6
+/// Schema version: 7
 ///   v1 → v2: Favorites table removed, VocabEntries added.  Existing favorite
 ///   rows are migrated: headword and language are preserved; englishGloss is set
 ///   to '' since favorites carried no sense information.
@@ -21,6 +21,11 @@
 ///   band size is stored in meta.
 ///   v5 → v6: vocab_lists and vocab_list_entries tables added for custom
 ///   vocabulary list feature.  No data migration needed (new empty tables).
+///   v6 → v7: language column added to vocab_lists so each list belongs to one
+///   dictionary language.  Migration inspects linked vocab_entries to infer the
+///   language for existing lists.  Lists spanning multiple languages are split
+///   into one per-language list named `"<name> (<lang>)"`.  Empty lists keep
+///   language = '' (unset).
 ///
 /// The generated companion file `user_database.g.dart` is produced by running:
 ///   flutter pub run build_runner build --delete-conflicting-outputs
@@ -147,14 +152,22 @@ class PathProgressEntries extends Table {
 
 /// User-created vocabulary lists (named collections of vocab entries).
 ///
-/// [color] is an optional hex color string (e.g. '#FF5722') chosen by the
-/// user to tint the list chip in the vocabulary tab.
+/// Each list is bound to one [language] so that only words of the matching
+/// language can be added.  [color] is an optional hex color string (e.g.
+/// '#FF5722') chosen by the user to tint the list chip in the vocabulary tab.
 class VocabLists extends Table {
   /// Auto-generated row ID.
   IntColumn get id => integer().autoIncrement()();
 
   /// User-visible list name, e.g. 'Travel words'.
   TextColumn get name => text()();
+
+  /// BCP-47 language code for entries in this list, e.g. 'de'.
+  ///
+  /// Defaults to '' for lists created before schema v7 or via the unfiltered
+  /// create path.  An empty language bypasses the language-mismatch check in
+  /// [DriftVocabListRepository.addEntryToList].
+  TextColumn get language => text().withDefault(const Constant(''))();
 
   /// When the list was created.
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
@@ -226,7 +239,7 @@ class UserDatabase extends _$UserDatabase {
   UserDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -344,6 +357,82 @@ class UserDatabase extends _$UserDatabase {
           'CREATE INDEX IF NOT EXISTS idx_vle_entry '
           'ON vocab_list_entries(vocab_entry_id)',
         );
+      }
+      if (from < 7) {
+        // v6 → v7: add language column to vocab_lists so each list is bound to
+        // one dictionary language.  The column defaults to '' for existing rows.
+        await customStatement(
+          "ALTER TABLE vocab_lists ADD COLUMN language TEXT NOT NULL DEFAULT ''",
+        );
+
+        // Infer language from each list's linked vocab entries and either set it
+        // directly (single language) or split the list (multiple languages).
+        final listRows = await customSelect(
+          'SELECT id, name FROM vocab_lists',
+        ).get();
+
+        for (final row in listRows) {
+          final int listId = row.read<int>('id');
+          final String listName = row.read<String>('name');
+
+          // Find distinct languages among the linked entries.
+          final langRows = await customSelect(
+            '''
+              SELECT DISTINCT ve.language AS lang
+              FROM vocab_list_entries vle
+              JOIN vocab_entries ve ON ve.id = vle.vocab_entry_id
+              WHERE vle.list_id = ?
+            ''',
+            variables: [Variable<int>(listId)],
+          ).get();
+
+          final langs = langRows.map((r) => r.read<String>('lang')).toList();
+
+          if (langs.isEmpty) {
+            // No entries yet — leave language as '' (default already set).
+          } else if (langs.length == 1) {
+            // Single language — update the row in place.
+            await customStatement(
+              'UPDATE vocab_lists SET language = ? WHERE id = ?',
+              [langs.first, listId],
+            );
+          } else {
+            // Multiple languages — split into one list per language named
+            // `"<original name> (<lang>)"`.
+            for (final lang in langs) {
+              await customStatement(
+                "INSERT INTO vocab_lists (name, language) VALUES (?, ?)",
+                ['$listName ($lang)', lang],
+              );
+              final newIdRow = await customSelect(
+                'SELECT last_insert_rowid() AS nid',
+              ).getSingle();
+              final int newListId = newIdRow.read<int>('nid');
+
+              // Copy only the entries of this language into the split list.
+              await customStatement(
+                '''
+                  INSERT OR IGNORE INTO vocab_list_entries (list_id, vocab_entry_id, added_at)
+                  SELECT ?, vle.vocab_entry_id, vle.added_at
+                  FROM vocab_list_entries vle
+                  JOIN vocab_entries ve ON ve.id = vle.vocab_entry_id
+                  WHERE vle.list_id = ? AND ve.language = ?
+                ''',
+                [newListId, listId, lang],
+              );
+            }
+
+            // Remove the original multi-language list and its memberships.
+            await customStatement(
+              'DELETE FROM vocab_list_entries WHERE list_id = ?',
+              [listId],
+            );
+            await customStatement(
+              'DELETE FROM vocab_lists WHERE id = ?',
+              [listId],
+            );
+          }
+        }
       }
     },
   );

@@ -163,7 +163,7 @@ class AddVocabButton extends ConsumerWidget {
         await showModalBottomSheet<void>(
           context: context,
           isScrollControlled: true,
-          builder: (_) => AddToListSheet(entryIds: [saved.id]),
+          builder: (_) => AddToListSheet(entryIds: [saved.id], language: language),
         );
       }
 

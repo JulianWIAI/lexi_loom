@@ -10,8 +10,6 @@
 /// Architecture position: test layer.
 library;
 
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,34 +24,6 @@ import 'package:lexi_loom/l10n/app_localizations.dart';
 // Stub HistoryRepository
 // ---------------------------------------------------------------------------
 
-/// Stub that emits a reactive stream so tests can observe the empty state
-/// after [clearAll] is called.
-class _ReactiveHistoryRepo implements HistoryRepository {
-  List<HistoryData> _entries;
-  final _controller = StreamController<List<HistoryData>>.broadcast();
-
-  _ReactiveHistoryRepo(List<HistoryData> entries) : _entries = entries {
-    _controller.add(_entries);
-  }
-
-  @override
-  Stream<List<HistoryData>> watchAll() => _controller.stream;
-
-  @override
-  Future<void> clearAll() async {
-    _entries = [];
-    _controller.add(_entries);
-  }
-
-  @override
-  Future<void> deleteEntry(int id) async {
-    _entries = _entries.where((e) => e.id != id).toList();
-    _controller.add(_entries);
-  }
-
-  @override
-  Future<void> record(String lemmaText, String lang, {int? lemmaId}) async {}
-}
 
 class _StubHistoryRepo implements HistoryRepository {
   /// Entries that the stream will emit.

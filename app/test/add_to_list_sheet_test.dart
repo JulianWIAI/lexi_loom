@@ -1,4 +1,4 @@
-/// Widget tests for AddToListSheet.
+﻿/// Widget tests for AddToListSheet.
 ///
 /// Verifies:
 ///   1. The sheet renders the title and "Done" button.
@@ -73,8 +73,8 @@ void main() {
 
     testWidgets('shows a checkbox row for each existing list', (tester) async {
       final repo = FakeVocabListRepository();
-      await repo.createList('Travel');
-      await repo.createList('Finance');
+      await repo.createList('Travel', 'de');
+      await repo.createList('Finance', 'de');
 
       await tester.pumpWidget(_buildApp(listRepo: repo));
       await tester.pumpAndSettle();
@@ -84,7 +84,7 @@ void main() {
 
       expect(find.text('Travel'), findsOneWidget);
       expect(find.text('Finance'), findsOneWidget);
-      // Two CheckboxListTile widgets — one per list.
+      // Two CheckboxListTile widgets â€” one per list.
       expect(find.byType(CheckboxListTile), findsNWidgets(2));
     });
 

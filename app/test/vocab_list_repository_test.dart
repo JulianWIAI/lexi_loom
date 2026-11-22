@@ -1,4 +1,4 @@
-/// Unit tests for [DriftVocabListRepository] and the cascade-delete behaviour
+﻿/// Unit tests for [DriftVocabListRepository] and the cascade-delete behaviour
 /// of [DriftVocabRepository] regarding list membership.
 ///
 /// Each test uses a fresh in-memory [UserDatabase] created via
@@ -66,10 +66,10 @@ void main() {
 
   tearDown(() async => db.close());
 
-  // ── List CRUD ──────────────────────────────────────────────────────────────
+  // â”€â”€ List CRUD â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   test('createList() creates a list that appears in watchLists()', () async {
-    final id = await lists.createList('Travel words');
+    final id = await lists.createList('Travel words', 'de');
     final all = await lists.watchLists().first;
     expect(all, hasLength(1));
     expect(all.first.id, id);
@@ -78,20 +78,20 @@ void main() {
   });
 
   test('createList() with color stores the color', () async {
-    await lists.createList('Animals', color: '#FF5722');
+    await lists.createList('Animals', 'de', color: '#FF5722');
     final all = await lists.watchLists().first;
     expect(all.first.color, '#FF5722');
   });
 
   test('renameList() updates the list name', () async {
-    final id = await lists.createList('Old name');
+    final id = await lists.createList('Old name', 'de');
     await lists.renameList(id, 'New name');
     final all = await lists.watchLists().first;
     expect(all.first.name, 'New name');
   });
 
   test('recolorList() sets and clears the color', () async {
-    final id = await lists.createList('Foods');
+    final id = await lists.createList('Foods', 'de');
     await lists.recolorList(id, '#4CAF50');
     final colored = await lists.watchLists().first;
     expect(colored.first.color, '#4CAF50');
@@ -102,16 +102,16 @@ void main() {
   });
 
   test('deleteList() removes the list from watchLists()', () async {
-    final id = await lists.createList('To delete');
+    final id = await lists.createList('To delete', 'de');
     await lists.deleteList(id);
     final all = await lists.watchLists().first;
     expect(all, isEmpty);
   });
 
-  // ── List membership ────────────────────────────────────────────────────────
+  // â”€â”€ List membership â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-  test('addEntryToList() — entry appears in watchEntriesForList()', () async {
-    final listId = await lists.createList('My list');
+  test('addEntryToList() â€” entry appears in watchEntriesForList()', () async {
+    final listId = await lists.createList('My list', 'de');
     final entryId = await _addEntry(vocab, 'Hand');
 
     await lists.addEntryToList(listId, entryId);
@@ -124,11 +124,11 @@ void main() {
   test(
     'addEntryToList() twice with same pair is a no-op (INSERT OR IGNORE)',
     () async {
-      final listId = await lists.createList('My list');
+      final listId = await lists.createList('My list', 'de');
       final entryId = await _addEntry(vocab, 'Hand');
 
       await lists.addEntryToList(listId, entryId);
-      await lists.addEntryToList(listId, entryId); // duplicate — no exception
+      await lists.addEntryToList(listId, entryId); // duplicate â€” no exception
 
       final entries = await lists.watchEntriesForList(listId).first;
       expect(entries, hasLength(1));
@@ -136,7 +136,7 @@ void main() {
   );
 
   test('removeEntryFromList() removes the membership only', () async {
-    final listId = await lists.createList('My list');
+    final listId = await lists.createList('My list', 'de');
     final entryId = await _addEntry(vocab, 'Hand');
     await lists.addEntryToList(listId, entryId);
 
@@ -150,8 +150,8 @@ void main() {
   });
 
   test('entry can belong to multiple lists simultaneously', () async {
-    final listA = await lists.createList('List A');
-    final listB = await lists.createList('List B');
+    final listA = await lists.createList('List A', 'de');
+    final listB = await lists.createList('List B', 'de');
     final entryId = await _addEntry(vocab, 'Hand');
 
     await lists.addEntryToList(listA, entryId);
@@ -166,13 +166,13 @@ void main() {
     expect(listIds, containsAll([listA, listB]));
   });
 
-  // ── Delete-entry cascade ───────────────────────────────────────────────────
+  // â”€â”€ Delete-entry cascade â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   test(
     'VocabRepository.removeById() removes the entry from all lists',
     () async {
-      final listA = await lists.createList('List A');
-      final listB = await lists.createList('List B');
+      final listA = await lists.createList('List A', 'de');
+      final listB = await lists.createList('List B', 'de');
       final entryId = await _addEntry(vocab, 'Hand');
       await lists.addEntryToList(listA, entryId);
       await lists.addEntryToList(listB, entryId);
@@ -192,7 +192,7 @@ void main() {
   test(
     'VocabRepository.removeByKey() removes the entry from all lists',
     () async {
-      final listId = await lists.createList('My list');
+      final listId = await lists.createList('My list', 'de');
       final entryId = await _addEntry(vocab, 'Hund', gloss: 'dog');
       await lists.addEntryToList(listId, entryId);
 
@@ -203,12 +203,12 @@ void main() {
     },
   );
 
-  // ── Delete-list cascade ────────────────────────────────────────────────────
+  // â”€â”€ Delete-list cascade â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   test(
     'deleteList() removes memberships but NOT the vocab entries themselves',
     () async {
-      final listId = await lists.createList('To delete');
+      final listId = await lists.createList('To delete', 'de');
       final entryId = await _addEntry(vocab, 'Katze');
       await lists.addEntryToList(listId, entryId);
 
@@ -225,8 +225,8 @@ void main() {
   test(
     'deleting one list leaves another list and its entries intact',
     () async {
-      final listA = await lists.createList('Keep me');
-      final listB = await lists.createList('Delete me');
+      final listA = await lists.createList('Keep me', 'de');
+      final listB = await lists.createList('Delete me', 'de');
       final entryId = await _addEntry(vocab, 'Hund');
       await lists.addEntryToList(listA, entryId);
       await lists.addEntryToList(listB, entryId);
@@ -242,12 +242,12 @@ void main() {
     },
   );
 
-  // ── Vocab-tab list filter ──────────────────────────────────────────────────
+  // â”€â”€ Vocab-tab list filter â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   test(
     'watchEntriesForList() returns only entries in that list',
     () async {
-      final listId = await lists.createList('Animals');
+      final listId = await lists.createList('Animals', 'de');
       final handId = await _addEntry(vocab, 'Hand');
       final hundId = await _addEntry(vocab, 'Hund');
       await _addEntry(vocab, 'Katze'); // not added to the list
@@ -262,12 +262,12 @@ void main() {
     },
   );
 
-  // ── Practice queue limited to a list ──────────────────────────────────────
+  // â”€â”€ Practice queue limited to a list â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   test(
     'VocabRepository.findSessionEntries(listId:) returns only list members',
     () async {
-      final listId = await lists.createList('Practice list');
+      final listId = await lists.createList('Practice list', 'de');
       final handId = await _addEntry(vocab, 'Hand');
       await _addEntry(vocab, 'Hund'); // new entry NOT in the list
       await lists.addEntryToList(listId, handId);
@@ -287,7 +287,7 @@ void main() {
   test(
     'VocabRepository.findSessionEntries(listId:) with empty list returns nothing',
     () async {
-      final listId = await lists.createList('Empty list');
+      final listId = await lists.createList('Empty list', 'de');
       await _addEntry(vocab, 'Hand'); // in db but not the list
 
       final now = DateTime.now().millisecondsSinceEpoch;
@@ -301,10 +301,10 @@ void main() {
     },
   );
 
-  // ── exportList ─────────────────────────────────────────────────────────────
+  // â”€â”€ exportList â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   test('exportList() returns name and entries as plain data', () async {
-    final listId = await lists.createList('My export', color: '#FF5722');
+    final listId = await lists.createList('My export', 'de', color: '#FF5722');
     final id1 = await _addEntry(vocab, 'Hand', gloss: 'hand');
     final id2 = await _addEntry(vocab, 'Auge', gloss: 'eye');
     await lists.addEntryToList(listId, id1);

@@ -24,10 +24,11 @@ class DriftVocabListRepository implements VocabListRepository {
   // -------------------------------------------------------------------------
 
   @override
-  Future<int> createList(String name, {String? color}) =>
+  Future<int> createList(String name, String language, {String? color}) =>
       _db.into(_db.vocabLists).insert(
         VocabListsCompanion.insert(
           name: name,
+          language: Value(language),
           color: Value(color),
         ),
       );
@@ -59,14 +60,28 @@ class DriftVocabListRepository implements VocabListRepository {
   // -------------------------------------------------------------------------
 
   @override
-  Future<void> addEntryToList(int listId, int entryId) =>
-      _db.into(_db.vocabListEntries).insert(
-        VocabListEntriesCompanion.insert(
-          listId: listId,
-          vocabEntryId: entryId,
-        ),
-        mode: InsertMode.insertOrIgnore,
-      );
+  Future<void> addEntryToList(int listId, int entryId) async {
+    // Reject entries whose language does not match the list's language.
+    // An empty list language ('') bypasses the check (pre-v7 or unbound lists).
+    final list = await (_db.select(_db.vocabLists)
+          ..where((t) => t.id.equals(listId)))
+        .getSingleOrNull();
+    final entry = await (_db.select(_db.vocabEntries)
+          ..where((t) => t.id.equals(entryId)))
+        .getSingleOrNull();
+    if (list != null && entry != null && list.language.isNotEmpty) {
+      if (entry.language != list.language) {
+        throw ArgumentError(
+          'Cannot add ${entry.language} entry "$entryId" to '
+          '${list.language} list "$listId".',
+        );
+      }
+    }
+    await _db.into(_db.vocabListEntries).insert(
+      VocabListEntriesCompanion.insert(listId: listId, vocabEntryId: entryId),
+      mode: InsertMode.insertOrIgnore,
+    );
+  }
 
   @override
   Future<void> removeEntryFromList(int listId, int entryId) =>
@@ -84,6 +99,13 @@ class DriftVocabListRepository implements VocabListRepository {
   @override
   Stream<List<VocabList>> watchLists() =>
       (_db.select(_db.vocabLists)
+            ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+          .watch();
+
+  @override
+  Stream<List<VocabList>> watchListsForLanguage(String language) =>
+      (_db.select(_db.vocabLists)
+            ..where((t) => t.language.equals(language))
             ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
           .watch();
 

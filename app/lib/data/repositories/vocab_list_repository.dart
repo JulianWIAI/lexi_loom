@@ -71,11 +71,13 @@ class VocabListExport {
 /// Implementations must be injected via Riverpod; widgets must not instantiate
 /// them directly.
 abstract class VocabListRepository {
-  /// Creates a new list with the given [name] and optional hex [color].
+  /// Creates a new list with [name] bound to [language], with optional [color].
   ///
+  /// [language]: BCP-47 code (e.g. 'de'); use '' to create an unbound list
+  /// that skips language-mismatch checks.
   /// [color]: CSS-style hex string, e.g. '#FF5722', or null for the default
   /// tint.  Returns the auto-generated id of the new list.
-  Future<int> createList(String name, {String? color});
+  Future<int> createList(String name, String language, {String? color});
 
   /// Renames list [id] to [name].  No-op if [id] does not exist.
   Future<void> renameList(int id, String name);
@@ -103,6 +105,13 @@ abstract class VocabListRepository {
   ///
   /// Re-emits whenever any list row is created, renamed, recolored or deleted.
   Stream<List<VocabList>> watchLists();
+
+  /// Stream of lists whose [VocabList.language] equals [language], ordered by
+  /// [VocabList.createdAt] ascending.
+  ///
+  /// Used by [AddToListSheet] to show only lists that accept words of the same
+  /// language as the word being added.
+  Stream<List<VocabList>> watchListsForLanguage(String language);
 
   /// Stream of list IDs that currently contain [entryId].
   ///

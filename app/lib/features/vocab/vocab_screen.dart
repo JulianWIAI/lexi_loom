@@ -337,7 +337,7 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
                   ActionChip(
                     avatar: const Icon(Icons.add, size: 16),
                     label: Text(l10n.vocabNewList),
-                    onPressed: () => _createNewList(context),
+                    onPressed: () => _createNewList(context, chipLangs),
                   ),
                 ],
               ),
@@ -473,7 +473,7 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
     await showModalBottomSheet<void>(
       context: ctx,
       isScrollControlled: true,
-      builder: (_) => AddToListSheet(entryIds: ids),
+      builder: (_) => AddToListSheet(entryIds: ids, language: _filterLang),
     );
     if (mounted) setState(() => _selectedIds = {});
   }
@@ -617,12 +617,17 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
 
   /// Opens a dialog to rename [list].
   Future<void> _renameList(BuildContext ctx, VocabList list) async {
-    final String? newName = await showDialog<String>(
+    // Pass initialLanguage so the dialog can echo it back; language is NOT
+    // shown or changed in rename mode (availableLanguages stays empty).
+    final result = await showDialog<({String name, String language})>(
       context: ctx,
-      builder: (_) => NewListDialog(initialName: list.name),
+      builder: (_) => NewListDialog(
+        initialName: list.name,
+        initialLanguage: list.language,
+      ),
     );
-    if (newName == null || !ctx.mounted) return;
-    await ref.read(vocabListRepositoryProvider).renameList(list.id, newName);
+    if (result == null || !ctx.mounted) return;
+    await ref.read(vocabListRepositoryProvider).renameList(list.id, result.name);
   }
 
   /// Confirms and deletes [list].
@@ -657,13 +662,24 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
   }
 
   /// Opens [NewListDialog] and creates a new list.
-  Future<void> _createNewList(BuildContext ctx) async {
-    final String? name = await showDialog<String>(
+  ///
+  /// [availableLangs] is the set of language codes offered in the language
+  /// dropdown (derived from installed packs + saved entry languages).
+  Future<void> _createNewList(
+    BuildContext ctx,
+    Set<String> availableLangs,
+  ) async {
+    final result = await showDialog<({String name, String language})>(
       context: ctx,
-      builder: (_) => const NewListDialog(),
+      builder: (_) => NewListDialog(
+        initialLanguage: _filterLang,
+        availableLanguages: availableLangs.toList()..sort(),
+      ),
     );
-    if (name == null || !ctx.mounted) return;
-    await ref.read(vocabListRepositoryProvider).createList(name);
+    if (result == null || !ctx.mounted) return;
+    await ref
+        .read(vocabListRepositoryProvider)
+        .createList(result.name, result.language);
   }
 }
 

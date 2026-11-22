@@ -69,18 +69,25 @@ class FakeVocabListRepository implements VocabListRepository {
   void addList(VocabList list) => _lists.add(list);
 
   @override
-  Future<int> createList(String name, {String? color}) async {
+  Future<int> createList(String name, String language, {String? color}) async {
     final int id = _lists.isEmpty ? 1 : _lists.last.id + 1;
     _lists.add(
       VocabList(
         id: id,
         name: name,
+        language: language,
         color: color,
         createdAt: DateTime.now(),
       ),
     );
     return id;
   }
+
+  @override
+  Stream<List<VocabList>> watchListsForLanguage(String language) =>
+      Stream.value(
+        _lists.where((l) => l.language == language).toList(),
+      );
 
   @override
   Future<void> renameList(int id, String name) async {}
