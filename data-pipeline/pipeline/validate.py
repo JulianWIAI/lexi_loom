@@ -529,6 +529,64 @@ def _write_category_quality_report(
         output_lines.append("")
         output_lines.extend(size_flags)
 
+    # --- Pre-fetch concept_ids per category from base_conn (once, shared below) -
+    # concept_category lives in base.db; pack DBs only have lemma/lemma_concept.
+    # We fetch concept IDs per category here and load them into a TEMP table on
+    # each pack connection so the join can run efficiently within one connection.
+    cat_concept_ids: dict[str, list[int]] = {}
+    for cat_key, _, cnt in cat_rows:
+        if cnt == 0:
+            cat_concept_ids[cat_key] = []
+            continue
+        ids = [row[0] for row in base_conn.execute(
+            """SELECT cc.concept_id FROM concept_category cc
+               JOIN category cat ON cat.id = cc.category_id
+               WHERE cat.key = ?""",
+            (cat_key,),
+        ).fetchall()]
+        cat_concept_ids[cat_key] = ids
+
+    def _category_members(
+        conn: sqlite3.Connection, cat_key: str, is_core_only: bool = True, limit: int = 40
+    ) -> list[tuple[str, int]]:
+        """Return (text, min_freq_rank) for core lemmas in the given category.
+
+        Uses a TEMP table to pass concept IDs without hitting the SQLite 999-
+        variable IN-clause limit.  TEMP tables are writable even on read-only
+        main connections (they live in a separate temp file).
+
+        Args:
+            conn:         Pack connection.
+            cat_key:      Category key string.
+            is_core_only: When True, restrict to core lemmas only.
+            limit:        Maximum rows to return.
+
+        Returns:
+            List of (lowercase_text, min_freq_rank) sorted by freq_rank ASC.
+        """
+        cids = cat_concept_ids.get(cat_key, [])
+        if not cids:
+            return []
+        # Create/reset temp table for this category's concept IDs.
+        conn.execute(
+            "CREATE TEMP TABLE IF NOT EXISTS _cat_cids (cid INTEGER PRIMARY KEY)"
+        )
+        conn.execute("DELETE FROM _cat_cids")
+        conn.executemany("INSERT OR IGNORE INTO _cat_cids(cid) VALUES (?)",
+                         [(cid,) for cid in cids])
+        core_clause = "AND l.is_core = 1" if is_core_only else ""
+        return conn.execute(
+            f"""SELECT DISTINCT lower(l.text), MIN(l.freq_rank)
+                FROM lemma l
+                JOIN lemma_concept lc ON lc.lemma_id = l.id
+                JOIN _cat_cids t ON t.cid = lc.concept_id
+                WHERE 1=1 {core_clause}
+                GROUP BY lower(l.text)
+                ORDER BY MIN(l.freq_rank) ASC
+                LIMIT ?""",
+            (limit,),
+        ).fetchall()
+
     # --- First 40 core members of key categories (EN + DE) -------------------
 
     for lang in ('en', 'de'):
@@ -539,22 +597,7 @@ def _write_category_quality_report(
         output_lines.append(f"First 40 core members per category ({lang.upper()}):")
         output_lines.append("-" * 55)
         for cat_key, _, cnt in cat_rows:
-            if cnt == 0:
-                continue
-            # Find core lemmas in this language that have at least one concept
-            # linked to this category.
-            members = conn.execute(
-                """SELECT DISTINCT lower(l.text), MIN(l.freq_rank)
-                   FROM lemma l
-                   JOIN lemma_concept lc ON lc.lemma_id = l.id
-                   JOIN concept_category cc ON cc.concept_id = lc.concept_id
-                   JOIN category cat ON cat.id = cc.category_id
-                   WHERE cat.key = ? AND l.is_core = 1
-                   GROUP BY lower(l.text)
-                   ORDER BY MIN(l.freq_rank) ASC
-                   LIMIT 40""",
-                (cat_key,),
-            ).fetchall()
+            members = _category_members(conn, cat_key, is_core_only=True, limit=40)
             if not members:
                 continue
             words_str = ", ".join(w for w, _ in members)
@@ -589,15 +632,33 @@ def _write_category_quality_report(
         for cat_key, hws in sorted(gold_by_cat.items()):
             hits = []
             misses = []
+            cids = cat_concept_ids.get(cat_key, [])
+            if not cids:
+                # Category has no concepts at all — all gold entries miss.
+                misses.extend(hws)
+                total_gold += len(hws)
+                pct = 0.0
+                output_lines.append(
+                    f"  {cat_key:<16}  0/{len(hws):<2}  ({pct:.0f}%)  "
+                    f"miss: {', '.join(misses) if misses else '—'} (empty category)"
+                )
+                continue
+            # Ensure temp table is populated for this category (may already be
+            # set from the members loop above, but re-populate to be safe).
+            en_conn.execute(
+                "CREATE TEMP TABLE IF NOT EXISTS _cat_cids (cid INTEGER PRIMARY KEY)"
+            )
+            en_conn.execute("DELETE FROM _cat_cids")
+            en_conn.executemany("INSERT OR IGNORE INTO _cat_cids(cid) VALUES (?)",
+                                [(cid,) for cid in cids])
             for hw in hws:
                 # Does EN pack have a core lemma for this word linked to the category?
                 row = en_conn.execute(
                     """SELECT COUNT(*) FROM lemma l
                        JOIN lemma_concept lc ON lc.lemma_id = l.id
-                       JOIN concept_category cc ON cc.concept_id = lc.concept_id
-                       JOIN category cat ON cat.id = cc.category_id
-                       WHERE lower(l.text) = ? AND l.is_core = 1 AND cat.key = ?""",
-                    (hw.lower(), cat_key),
+                       JOIN _cat_cids t ON t.cid = lc.concept_id
+                       WHERE lower(l.text) = ? AND l.is_core = 1""",
+                    (hw.lower(),),
                 ).fetchone()[0]
                 if row:
                     hits.append(hw)
