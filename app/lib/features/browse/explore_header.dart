@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/language_theme.dart';
 import '../../core/router.dart';
 import '../../data/models/headword.dart';
 import '../../data/lemma_repository_provider.dart';
@@ -27,6 +28,9 @@ import '../word_detail/word_detail_args.dart';
 import 'explore_providers.dart';
 
 /// Hero header for the Browse screen, showing WOTD, progress, and Surprise me.
+///
+/// The card background shows a subtle language-specific geometric motif drawn
+/// by [LanguageThemeData.createPainter] from [core/language_theme.dart].
 ///
 /// Accepts [dictLang] to fetch language-specific data from the providers.
 class ExploreHeader extends ConsumerStatefulWidget {
@@ -100,9 +104,21 @@ class _ExploreHeaderState extends ConsumerState<ExploreHeader> {
     final wotdAsync = ref.watch(wordOfTheDayProvider(widget.dictLang));
     final statsAsync = ref.watch(exploreStatsProvider(widget.dictLang));
 
+    final langTheme = languageThemeFor(widget.dictLang);
+
     return Card(
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      child: Padding(
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          // ── Language motif background ─────────────────────────────────────
+          Positioned.fill(
+            child: CustomPaint(
+              painter: langTheme.createPainter(langTheme.accentColor),
+            ),
+          ),
+          // ── Card content ─────────────────────────────────────────────────
+          Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -175,6 +191,8 @@ class _ExploreHeaderState extends ConsumerState<ExploreHeader> {
             ),
           ],
         ),
+      ),
+        ],
       ),
     );
   }
