@@ -47,6 +47,7 @@ from pipeline.entry_utils import stable_entry_key
 from pipeline.form_of_detector import is_form_of, is_first_sense_primary
 from pipeline.frequency_loader import load_frequency_file
 from pipeline.normalizer import text_sort, text_unaccented
+from pipeline.romaji_converter import extract_reading, extract_romaji
 from pipeline.tatoeba_index import TatoebaIndex
 
 # Number of distinct headwords marked is_core per language.
@@ -82,6 +83,7 @@ _DUMP_FILE: dict[str, str] = {
     'fr': 'kaikki_en.jsonl.gz',
     'nl': 'kaikki_en.jsonl.gz',
     'it': 'kaikki_en.jsonl.gz',
+    'ja': 'kaikki_en.jsonl.gz',
 }
 
 # Frequency file for each language (hermitdave/FrequencyWords).
@@ -92,6 +94,10 @@ _FREQ_FILE: dict[str, str] = {
     'fr': 'freq_fr.txt',
     'nl': 'freq_nl.txt',
     'it': 'freq_it.txt',
+    # Japanese: OpenSubtitles-based, pre-segmented by MeCab (hermitdave 2016).
+    # Top entries are single-kana particles; usable at the word level after
+    # those are filtered by entry-level POS/content checks.
+    'ja': 'freq_ja.txt',
 }
 
 # Map language code to the article derived from each gender tag.
@@ -106,6 +112,8 @@ _GENDER_TO_ARTICLE: dict[str, dict[str, str]] = {
     # context, not gender alone — not derivable from Wiktextract tags.
     # Store gender only; leave article NULL.  See DECISIONS.md.
     'it': {},
+    # Japanese: no grammatical gender or articles.
+    'ja': {},
 }
 
 # Map long gender tag names to single-letter codes stored in lemma.gender.
@@ -1311,6 +1319,10 @@ def run_build_pack(
         for entry in _stream_jsonl_gz(dump_path):
             if entry.get('lang_code') != lang_code:
                 continue
+            # Skip Japanese transcription stubs in pass 1 too so they never
+            # appear in ef's forms map as candidates.
+            if lang_code == 'ja' and entry.get('pos') == 'romanization':
+                continue
             ef.ingest(entry)
 
         curation_dir = raw_dir.parent / 'curation'
@@ -1347,6 +1359,12 @@ def run_build_pack(
             word = entry.get('word', '').strip()
             pos = entry.get('pos', '').strip()
             if not word or not pos:
+                continue
+
+            # Japanese-only: 'romanization' POS entries are transcription stubs
+            # (e.g. 'neko → ねこ') that have no independent lexical content.
+            # Exclude them before any further processing.
+            if lang_code == 'ja' and pos == 'romanization':
                 continue
 
             # Update cap_noun_tracker for every entry (skipped or not).
@@ -1531,9 +1549,22 @@ def run_build_pack(
             gender_code, article = _extract_gender(entry)
             freq_rank = freq_map.get(word.lower())
 
-            # Compute sort and search keys.
-            t_sort = text_sort(word, lang_code)
-            t_unaccented = text_unaccented(word)
+            # Extract kana reading and romaji for Japanese; both are NULL for
+            # all other languages (Latin-script packs never populate these).
+            if lang_code == 'ja':
+                reading = extract_reading(entry)
+                romaji = extract_romaji(entry, reading)
+                # Gojuon sort: sort key is the hiragana reading (katakana
+                # converted) so entries order by pronunciation, not kanji.
+                t_sort = text_sort(word, lang_code, reading=reading)
+                # FTS search key: hiragana reading for kana-based lookup; fall
+                # back to the word string (kana headwords are their own reading).
+                t_unaccented = reading if reading else word.lower()
+            else:
+                reading = None
+                romaji = None
+                t_sort = text_sort(word, lang_code)
+                t_unaccented = text_unaccented(word)
 
             # Insert the lemma row (is_core set later after all lemmas loaded).
             cur.execute(
@@ -1541,7 +1572,7 @@ def run_build_pack(
                    (text, text_sort, text_unaccented, reading, romaji,
                     ipa, pos, gender, article, freq_rank, is_core)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)""",
-                (word, t_sort, t_unaccented, None, None,
+                (word, t_sort, t_unaccented, reading, romaji,
                  ipa, pos, gender_code, article, freq_rank),
             )
             lemma_id = cur.lastrowid

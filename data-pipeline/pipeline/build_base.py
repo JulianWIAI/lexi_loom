@@ -30,7 +30,7 @@ from pipeline.entry_utils import stable_entry_key
 # Languages we build packs for.  Only translation targets in this set get
 # pending_link rows, so adding a language here and rebuilding base.db is the
 # only change needed before running build-pack for that language.
-_TARGET_LANGS: set[str] = {'en', 'de', 'es', 'fr', 'nl', 'it'}
+_TARGET_LANGS: set[str] = {'en', 'de', 'es', 'fr', 'nl', 'it', 'ja'}
 
 # Language metadata rows inserted into base.db.
 _LANGUAGE_ROWS: list[dict] = [

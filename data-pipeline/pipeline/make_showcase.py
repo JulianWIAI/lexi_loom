@@ -27,8 +27,8 @@ from pathlib import Path
 # Constants
 # ---------------------------------------------------------------------------
 
-# Languages included in the showcase (Japanese excluded — Phase 2).
-_SHOWCASE_LANGS: list[str] = ["en", "de", "es", "fr", "it", "nl"]
+# Languages included in the showcase.
+_SHOWCASE_LANGS: list[str] = ["en", "de", "es", "fr", "it", "nl", "ja"]
 
 # Android device defaults (can be overridden from CLI).
 _DEFAULT_DEVICE_ID: str = "ALDEVB2927000281"
@@ -47,6 +47,7 @@ _SIZE_BUDGET_MB: dict[str, float] = {
     "pack_fr.db":  40.0,
     "pack_it.db":  40.0,
     "pack_nl.db":  40.0,
+    "pack_ja.db":  40.0,
 }
 
 
@@ -312,7 +313,7 @@ Build: {build_id}
 Platform: Windows 11, PowerShell, adb
 Device: Honor TFY-LX1, Android 13, adb id {device_id}
 
-This guide installs all six language packs ({', '.join(_SHOWCASE_LANGS)}) into the
+This guide installs all seven language packs ({', '.join(_SHOWCASE_LANGS)}) into the
 debug sideload folder of a **debug APK** (`flutter run --debug` or `flutter install`).
 Release APKs do not scan the debug folder — sideloading only works for debug builds.
 
@@ -399,12 +400,12 @@ only supported path for this build.
 # List files in the debug folder
 adb -s {device_id} shell run-as {_APP_ID} ls -lh {_ANDROID_DEBUG_DIR}
 
-# Expected output: 7 .db files totalling {total_mb:.0f} MB
-# base_app.db  pack_de.db  pack_en.db  pack_es.db  pack_fr.db  pack_it.db  pack_nl.db
+# Expected output: 8 .db files totalling {total_mb:.0f} MB
+# base_app.db  pack_de.db  pack_en.db  pack_es.db  pack_fr.db  pack_it.db  pack_ja.db  pack_nl.db
 ```
 
 The Settings screen does not show a separate "packs installed" indicator for sideloaded
-packs, but the dictionary-language selector will list all six languages.
+packs, but the dictionary-language selector will list all seven languages.
 
 ---
 
@@ -429,6 +430,16 @@ adb -s {device_id} shell run-as {_APP_ID} rm -rf {_ANDROID_DEBUG_DIR}
 8. [ ] Tap a category → list of words appears (not empty).
 9. [ ] Open Learn tab → learning path with 6 levels shows; tap a lesson → it loads.
 10. [ ] Run a flashcard practice session for 5 cards without crash.
+
+### Japanese smoke tests
+
+11. [ ] Switch dictionary language to Japanese; search 家 (kanji) → 家 appears with reading いえ, romaji "ie".
+12. [ ] Search いえ (hiragana) → same entry appears.
+13. [ ] Search "ie" (romaji) → same entry appears via FTS.
+14. [ ] Search 水 → entry appears with reading みず, romaji "mizu"; English translation shows "water".
+15. [ ] Search 食べる → verb entry appears with reading たべる; translations show "eat" in English, "essen" in German.
+16. [ ] On a Japanese word detail screen, tap the speaker button → TTS speaks Japanese (requires ja-JP voice installed on device).
+17. [ ] Kana chart on the Learn tab is visible and loads without error (independent of the dictionary pack).
 """
     (showcase_dir / "INSTALL_PHONE.md").write_text(text, encoding="utf-8")
     print("  INSTALL_PHONE.md written.")

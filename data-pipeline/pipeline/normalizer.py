@@ -96,17 +96,25 @@ def text_unaccented(text: str) -> str:
     return without_marks.lower()
 
 
-def text_sort(text: str, lang_code: str) -> str:
+def text_sort(text: str, lang_code: str, reading: str | None = None) -> str:
     """Return the collation key used for A-Z ordering in the Browse screen.
 
     For German (lang_code == 'de'), umlauts are expanded before the standard
     diacritic-stripping so that the Browse list follows the DIN 5007 Variant 1
     convention (ä between az and b, ö between oz and p, ü between uz and v).
+
+    For Japanese (lang_code == 'ja'), gojuon order is used: the hiragana
+    reading is the sort key (katakana converted to hiragana so loanwords sort
+    alongside their native equivalents).  Falls back to the display text when
+    no reading is supplied (e.g. for kana-only headwords, the word IS the
+    reading).
+
     For all other languages, delegates directly to text_unaccented().
 
     Args:
         text:       Display form of the lemma, e.g. "Überzeugung".
-        lang_code:  BCP-47 language code, e.g. 'de', 'en', 'es'.
+        lang_code:  BCP-47 language code, e.g. 'de', 'en', 'es', 'ja'.
+        reading:    Kana reading (Japanese only); None for all other languages.
 
     Returns:
         Lowercase string suitable for lexicographic ORDER BY in SQLite.
@@ -118,9 +126,20 @@ def text_sort(text: str, lang_code: str) -> str:
         'ueber'
         >>> text_sort("árbol", "es")
         'arbol'
+        >>> text_sort("食べる", "ja", reading="たべる")
+        'たべる'
+        >>> text_sort("コーヒー", "ja", reading="コーヒー")
+        'こーひー'
     """
     if lang_code == 'de':
         # Expand umlauts character-by-character, then strip remaining diacritics.
         expanded = ''.join(_DE_SORT_EXPAND.get(ch, ch) for ch in text)
         return text_unaccented(expanded)
+    if lang_code == 'ja':
+        # Gojuon sort: use the hiragana reading so entries with the same
+        # pronunciation sort together regardless of kanji vs kana spelling.
+        # Katakana is converted to hiragana so loanwords interleave correctly.
+        from pipeline.romaji_converter import katakana_to_hiragana  # local import avoids circular dep
+        base = reading if reading else text
+        return katakana_to_hiragana(base)
     return text_unaccented(text)
