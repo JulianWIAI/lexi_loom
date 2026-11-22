@@ -624,33 +624,54 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
 
     showModalBottomSheet<void>(
       context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Text(
-                AppLocalizations.of(context)!.browseSelectDictLang,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+      // isScrollControlled lets the sheet grow up to the full screen height so
+      // the ConstrainedBox below can cap it at 75 % and still show all languages
+      // (8+) without overflowing on a 360 × 640 dp phone.
+      isScrollControlled: true,
+      builder: (ctx) {
+        final double maxH = MediaQuery.of(ctx).size.height * 0.75;
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxH),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: Text(
+                    AppLocalizations.of(context)!.browseSelectDictLang,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                const Divider(),
+                // Flexible + ListView so the list scrolls when it exceeds the
+                // remaining height instead of overflowing out of the sheet.
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final lang in langs)
+                        ListTile(
+                          title: Text('${lang.nameEn} (${lang.nameNative})'),
+                          trailing: lang.code == currentLang
+                              ? const Icon(Icons.check)
+                              : null,
+                          onTap: () {
+                            ref
+                                .read(dictLanguageProvider.notifier)
+                                .set(lang.code);
+                            Navigator.of(ctx).pop();
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const Divider(),
-            for (final lang in langs)
-              ListTile(
-                title: Text('${lang.nameEn} (${lang.nameNative})'),
-                trailing: lang.code == currentLang
-                    ? const Icon(Icons.check)
-                    : null,
-                onTap: () {
-                  ref.read(dictLanguageProvider.notifier).set(lang.code);
-                  Navigator.of(ctx).pop();
-                },
-              ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
