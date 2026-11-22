@@ -17,8 +17,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../../data/models/kana_entry.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../ui/theme/app_colors.dart';
+import '../../browse/language_motif_painter.dart';
+import 'kana_card_painter.dart';
 import 'kana_trainer_notifier.dart';
 import 'kana_trainer_state.dart';
+import 'sakura_painter.dart';
 
 /// Full-screen kana practice session driven by [KanaTrainerNotifier].
 class KanaTrainerScreen extends ConsumerStatefulWidget {
@@ -212,36 +216,67 @@ class _KanaTrainerScreenState extends ConsumerState<KanaTrainerScreen> {
         children: [
           // ── Character card ─────────────────────────────────────────────────
           Card(
+            color: lightBackground,
+            clipBehavior: Clip.antiAlias,
             child: SizedBox(
               width: double.infinity,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 32),
-                child: state.mode == 'typing'
-                    ? Text(
-                        card.character,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.displayLarge?.copyWith(
-                          fontSize: 72,
-                        ),
-                      )
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            l10n.kanaTrainerWhichCharacter(card.romaji),
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.titleLarge,
-                          ),
-                          if (card.romajiVariants.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Text(
-                                '(${card.romajiVariants.join(', ')})',
-                                style: theme.textTheme.bodySmall,
-                              ),
-                            ),
-                        ],
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // Warm-paper texture drawn at very low opacity behind the
+                  // character so the card feels like a physical study card.
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: KanaCardPaperPainter(
+                        Theme.of(context).colorScheme.onSurface,
                       ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 32),
+                    child: state.mode == 'typing'
+                        ? Text(
+                            card.character,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.displayLarge?.copyWith(
+                              fontSize: 72,
+                            ),
+                          )
+                        : Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                l10n.kanaTrainerWhichCharacter(card.romaji),
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.titleLarge,
+                              ),
+                              if (card.romajiVariants.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    '(${card.romajiVariants.join(', ')})',
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                ),
+                            ],
+                          ),
+                  ),
+                  // Hanko seal stamp — appears in the top-right corner only
+                  // after the user answers correctly.
+                  if (state.answered && state.lastCorrect)
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: Semantics(
+                        label: 'Correct',
+                        child: const SizedBox(
+                          width: 56,
+                          height: 56,
+                          child: CustomPaint(painter: HankoSealPainter()),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
@@ -308,49 +343,57 @@ class _KanaTrainerScreenState extends ConsumerState<KanaTrainerScreen> {
   ) {
     final ThemeData theme = Theme.of(context);
 
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              l10n.kanaTrainerSummaryTitle,
-              style: theme.textTheme.headlineSmall,
+    // Stack: sakura decoration fills the entire screen behind the centred
+    // summary content so the celebration feel doesn't overflow any container.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const CustomPaint(painter: SakuraPainter()),
+        Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  l10n.kanaTrainerSummaryTitle,
+                  style: theme.textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  l10n.kanaTrainerScore(
+                    state.correctCount,
+                    state.totalInSession,
+                  ),
+                  style: theme.textTheme.titleLarge,
+                ),
+                const SizedBox(height: 32),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () {
+                      setState(() {
+                        _typingController.clear();
+                        _selectedChoice = null;
+                      });
+                      notifier.resetToSetup();
+                    },
+                    child: Text(l10n.kanaTrainerPracticeAgain),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: () => context.pop(),
+                    child: Text(l10n.kanaTrainerDone),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
-            Text(
-              l10n.kanaTrainerScore(
-                state.correctCount,
-                state.totalInSession,
-              ),
-              style: theme.textTheme.titleLarge,
-            ),
-            const SizedBox(height: 32),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () {
-                  setState(() {
-                    _typingController.clear();
-                    _selectedChoice = null;
-                  });
-                  notifier.resetToSetup();
-                },
-                child: Text(l10n.kanaTrainerPracticeAgain),
-              ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton(
-                onPressed: () => context.pop(),
-                child: Text(l10n.kanaTrainerDone),
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -459,17 +502,40 @@ class _ChoiceArea extends StatelessWidget {
           }
         }
 
+        // Each choice tile is a 88×88 dp rounded square with a seigaiha
+        // pattern at very low opacity behind the character, so the Japanese
+        // identity of the screen is reinforced without distracting from the
+        // answer choice.
         return SizedBox(
-          width: 80,
-          height: 80,
-          child: FilledButton.tonal(
-            onPressed: answered ? null : () => onSelect(entry),
-            style: bgColor != null
-                ? FilledButton.styleFrom(backgroundColor: bgColor)
-                : null,
-            child: Text(
-              entry.character,
-              style: theme.textTheme.headlineMedium,
+          width: 88,
+          height: 88,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Material(
+              color: bgColor ?? theme.colorScheme.secondaryContainer,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // Seigaiha wave-scale pattern at alpha 16 — barely visible,
+                  // just enough to give each tile texture.
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: JapaneseMotifPainter(
+                        theme.colorScheme.onSurface.withAlpha(16),
+                      ),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: answered ? null : () => onSelect(entry),
+                    child: Center(
+                      child: Text(
+                        entry.character,
+                        style: theme.textTheme.headlineMedium,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );
