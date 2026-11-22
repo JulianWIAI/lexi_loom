@@ -124,3 +124,5 @@ flutter:
     - assets/db/
     # Placeholder app logo (user will replace; keep behind one constant).
     - assets/logo/
+    # Static kana character data (hiragana + katakana, all types).
+    - assets/kana.json
