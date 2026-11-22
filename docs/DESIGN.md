@@ -57,17 +57,20 @@ Material 3 tinted elevation is used throughout. `ColorScheme.surfaceTint` is set
 
 ## 3. Typography
 
-Three font roles, all OFL-licensed and listed on the About page.
+Three font roles, all OFL-1.1-licensed and listed on the About page.
+No fonts are downloaded at runtime; all are bundled as APK assets.
 
-| Role | Family | Sizes | Use |
-|------|--------|-------|-----|
-| UI | System (Roboto/SF Pro) | 11–22 sp | Labels, body, controls |
-| Display serif | **Fraunces** (OFL-1.1) | 24–57 sp | Headword cards, large kana display, section headings |
-| Kana | **Zen Maru Gothic** kana subset (OFL-1.1) | Any | Hiragana/katakana; kanji fall through to system CJK |
+| Role | Family | Weights | Sizes | Use |
+|------|--------|---------|-------|-----|
+| UI | **Plus Jakarta Sans** (OFL-1.1) | 400, 500, 600, 700 | 11–22 sp | Labels, body, controls — all title/body/label TextTheme roles |
+| Display serif | **Fraunces** (OFL-1.1) | Regular, Bold, Italic | 24–57 sp | Headword cards, large kana display, section headings |
+| Kana | **Zen Maru Gothic** kana subset (OFL-1.1) | Regular | Any | Hiragana/katakana; kanji fall through to system CJK |
 
 **Font bundling**
-- `assets/fonts/Fraunces-Regular.ttf`, `-Bold.ttf`, `-Italic.ttf` (~70 KB each)
+- `assets/fonts/PlusJakartaSans-Regular.ttf` … `-Bold.ttf` (4 × ~126 KB)
+- `assets/fonts/Fraunces-Regular.ttf`, `-Bold.ttf`, `-Italic.ttf` (~70–83 KB each)
 - `assets/fonts/ZenMaruGothic-kana.ttf` — 67 KB kana-only subset produced with `pyftsubset` covering U+3041–U+309F (hiragana), U+30A0–U+30FF (katakana), U+31F0–U+31FF (phonetic extensions), U+0020–U+007E (ASCII fallback)
+- OFL-1.1 license texts: `assets/fonts/licenses/OFL-{PlusJakartaSans,Fraunces,ZenMaruGothic}.txt`
 
 **TextTheme mapping**
 - `displayLarge` → `displaySmall`, `headlineLarge` → `headlineSmall`: Fraunces
@@ -168,8 +171,10 @@ Always wrap haptic calls in `if (!mounted) return` guards in async contexts.
 
 ## 8. Font Attribution (About page)
 
-The About screen must display:
+The About screen must display (see `docs/LICENSES.md` for full detail):
 
-> **Fraunces** (Regular, Bold, Italic) — Undercase Type / Phaedra Charles, Flavia Zimbardi. OFL-1.1. Source: Google Fonts.
+> **Plus Jakarta Sans** (Regular, Medium, SemiBold, Bold) — Tokotype. OFL-1.1. Source: github.com/tokotype/PlusJakartaSans.
 >
-> **Zen Maru Gothic** (kana subset) — Yoshimichi Ohira. OFL-1.1. Source: Google Fonts.
+> **Fraunces** (Regular, Bold, Italic) — Undercase Type / Phaedra Charles, Flavia Zimbardi. OFL-1.1. Source: github.com/undercasetype/Fraunces.
+>
+> **Zen Maru Gothic** (kana subset) — Yoshimichi Ohira. OFL-1.1. Source: github.com/googlefonts/zen-marugothic.

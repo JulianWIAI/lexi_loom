@@ -11,11 +11,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
+import 'ui/theme/font_licenses.dart';
 
 void main() {
   // Required before accessing any Flutter engine feature (e.g. path_provider,
   // shared_preferences) before runApp is called.
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Register OFL-1.1 license texts for the three bundled fonts so they appear
+  // in the About screen and showLicensePage dialog.
+  registerFontLicenses();
 
   // In release builds, replace the default blank-screen ErrorWidget with a
   // recoverable card so a single bad render never leaves the user stranded.

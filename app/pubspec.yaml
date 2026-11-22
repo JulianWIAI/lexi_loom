@@ -126,11 +126,30 @@ flutter:
     - assets/logo/
     # Static kana character data (hiragana + katakana, all types).
     - assets/kana.json
+    # OFL-1.1 license texts for bundled fonts — loaded by font_licenses.dart
+    # and shown in the About screen / showLicensePage dialog.
+    - assets/fonts/licenses/
 
   fonts:
+    # UI sans-serif used for all title, body, and label roles.
+    # Plus Jakarta Sans (OFL-1.1) by Tokotype.
+    # Source: github.com/tokotype/PlusJakartaSans; license: OFL-1.1.
+    # No Reserved Font Name declared.
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/PlusJakartaSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/PlusJakartaSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/PlusJakartaSans-Bold.ttf
+          weight: 700
+
     # Display serif used for headword cards, kana display, and large headers.
-    # Fraunces is a variable optical-size serif (OFL-1.1).
-    # Source: fonts.gstatic.com; license: OFL-1.1 (listed on About page).
+    # Fraunces (OFL-1.1) by Undercase Type / Phaedra Charles, Flavia Zimbardi.
+    # Source: github.com/undercasetype/Fraunces; license: OFL-1.1.
+    # No Reserved Font Name declared.
     - family: Fraunces
       fonts:
         - asset: assets/fonts/Fraunces-Regular.ttf
@@ -139,11 +158,12 @@ flutter:
         - asset: assets/fonts/Fraunces-Italic.ttf
           style: italic
 
-    # Kana-only subset of Zen Maru Gothic (OFL-1.1).
+    # Kana-only subset of Zen Maru Gothic (OFL-1.1) by Yoshimichi Ohira.
+    # Source: github.com/googlefonts/zen-marugothic; license: OFL-1.1.
+    # No Reserved Font Name declared — subset may keep the original name.
     # Covers hiragana U+3041-U+309F, katakana U+30A0-U+30FF,
-    # katakana phonetic extensions U+31F0-U+31FF, and ASCII U+0020-U+007E.
-    # Subset produced with pyftsubset (fonttools); kanji fall through to the
-    # system CJK font.  License: OFL-1.1 (listed on About page).
+    # phonetic extensions U+31F0-U+31FF, and ASCII U+0020-U+007E.
+    # Subset produced with pyftsubset (fonttools); kanji fall through to system CJK.
     - family: ZenMaruGothic
       fonts:
         - asset: assets/fonts/ZenMaruGothic-kana.ttf
