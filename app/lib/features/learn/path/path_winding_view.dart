@@ -117,6 +117,16 @@ class PathWindingView extends StatelessWidget {
         .where((p) => p.item.state == LessonNodeState.completed)
         .length;
 
+    // Build per-segment accent colors.  Segment i runs from lesson node i to
+    // lesson node i+1; we use the destination node's unit accent color so the
+    // thread "arrives" at each node in its own hue.
+    final List<_PositionedLesson> lessonNodes =
+        positioned.whereType<_PositionedLesson>().toList();
+    final List<Color> segmentColors = [
+      for (int i = 0; i < lessonNodes.length - 1; i++)
+        lessonNodes[i + 1].item.accentColor,
+    ];
+
     final ThemeData theme = Theme.of(context);
 
     return SizedBox(
@@ -131,7 +141,7 @@ class PathWindingView extends StatelessWidget {
                 centers: centers,
                 completedCount: completedCount,
                 nodeRadius: _kNodeRadius,
-                completedColor: theme.colorScheme.primary,
+                segmentColors: segmentColors,
                 pendingColor: theme.colorScheme.outlineVariant,
               ),
             ),

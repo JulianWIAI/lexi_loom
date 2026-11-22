@@ -47,6 +47,35 @@ class PathLevelTrophy extends StatelessWidget {
     // Level label text, e.g. "Level 1".
     final String levelLabel = l10n.learnPathLevel(level);
 
+    // A glowing aura behind the lit trophy: a soft radial BoxShadow on a
+    // slightly oversized circle container.  The glow is suppressed for unlit
+    // trophies so only completed levels draw the eye.
+    // Container is sized to exactly hold the 32dp icon.  The BoxShadow's
+    // blurRadius extends the glow visually beyond the container bounds without
+    // affecting layout, so no overflow is introduced.
+    final Widget iconWidget = Container(
+      width: 36,
+      height: 36,
+      alignment: Alignment.center,
+      decoration: lit
+          ? BoxDecoration(
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: _kTrophyGold.withAlpha(90),
+                  blurRadius: 18,
+                  spreadRadius: 2,
+                ),
+              ],
+            )
+          : null,
+      child: Icon(
+        lit ? Icons.emoji_events_rounded : Icons.emoji_events_outlined,
+        size: 32,
+        color: iconColor,
+      ),
+    );
+
     return Semantics(
       // Describe the trophy state so screen readers understand progress.
       label: lit
@@ -56,11 +85,7 @@ class PathLevelTrophy extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              lit ? Icons.emoji_events_rounded : Icons.emoji_events_outlined,
-              size: 32,
-              color: iconColor,
-            ),
+            iconWidget,
             const SizedBox(height: 2),
             Text(
               levelLabel,
