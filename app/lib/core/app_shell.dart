@@ -119,13 +119,20 @@ class AppShell extends ConsumerWidget {
 
     // Build the body: for the Dictionary tab (index 0), prepend a
     // SegmentedButton that sub-navigates between A-Z, Categories and History.
-    final Widget body = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (selectedIndex == 0)
-          _DictionarySegmentedBar(currentLocation: location, l10n: l10n),
-        Expanded(child: child),
-      ],
+    //
+    // SafeArea(bottom: false) consumes the top status-bar inset here so that
+    // the segmented bar is not drawn behind the status bar.  bottom: false
+    // leaves the bottom inset for the NavigationBar / rail to handle itself.
+    final Widget body = SafeArea(
+      bottom: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (selectedIndex == 0)
+            _DictionarySegmentedBar(currentLocation: location, l10n: l10n),
+          Expanded(child: child),
+        ],
+      ),
     );
 
     if (width < _kRailBreakpoint) {
@@ -215,42 +222,48 @@ class _DictionarySegmentedBar extends StatelessWidget {
       // Use surfaceContainerHighest so the bar is visually distinct from the
       // content below without being as heavy as the navigation bar.
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        child: SegmentedButton<_DictSegment>(
-          segments: [
-            ButtonSegment(
-              value: _DictSegment.az,
-              label: Text(l10n.navBrowse),
-              icon: const Icon(Icons.sort_by_alpha_outlined),
+      // Suppress text scaling on this navigation bar so the labels never
+      // wrap at high user font scales (e.g. "Categories" at 1.3×).
+      // Navigation chrome is intentionally exempt from body-text scaling.
+      child: MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: SegmentedButton<_DictSegment>(
+            segments: [
+              ButtonSegment(
+                value: _DictSegment.az,
+                label: Text(l10n.navBrowse),
+                icon: const Icon(Icons.sort_by_alpha_outlined),
+              ),
+              ButtonSegment(
+                value: _DictSegment.categories,
+                label: Text(l10n.navCategories),
+                icon: const Icon(Icons.grid_view_outlined),
+              ),
+              ButtonSegment(
+                value: _DictSegment.history,
+                label: Text(l10n.navHistory),
+                icon: const Icon(Icons.history_outlined),
+              ),
+            ],
+            selected: {selected},
+            onSelectionChanged: (Set<_DictSegment> next) {
+              // navigate to the corresponding route when the selection changes.
+              switch (next.first) {
+                case _DictSegment.categories:
+                  context.goNamed(kRouteCategories);
+                case _DictSegment.history:
+                  context.goNamed(kRouteHistory);
+                case _DictSegment.az:
+                  context.goNamed(kRouteBrowse);
+              }
+            },
+            // showSelectedIcon false keeps each segment compact on narrow phones.
+            showSelectedIcon: false,
+            style: SegmentedButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            ButtonSegment(
-              value: _DictSegment.categories,
-              label: Text(l10n.navCategories),
-              icon: const Icon(Icons.grid_view_outlined),
-            ),
-            ButtonSegment(
-              value: _DictSegment.history,
-              label: Text(l10n.navHistory),
-              icon: const Icon(Icons.history_outlined),
-            ),
-          ],
-          selected: {selected},
-          onSelectionChanged: (Set<_DictSegment> next) {
-            // navigate to the corresponding route when the selection changes.
-            switch (next.first) {
-              case _DictSegment.categories:
-                context.goNamed(kRouteCategories);
-              case _DictSegment.history:
-                context.goNamed(kRouteHistory);
-              case _DictSegment.az:
-                context.goNamed(kRouteBrowse);
-            }
-          },
-          // showSelectedIcon false keeps each segment compact on narrow phones.
-          showSelectedIcon: false,
-          style: SegmentedButton.styleFrom(
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
         ),
       ),
