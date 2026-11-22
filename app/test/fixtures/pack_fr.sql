@@ -75,6 +75,7 @@ CREATE TABLE lemma_relation(
 CREATE INDEX idx_lemma_relation_lemma ON lemma_relation(lemma_id);
 
 CREATE INDEX idx_lemma_sort      ON lemma(is_core, text_sort);
+CREATE INDEX idx_lemma_freq      ON lemma(freq_rank);
 CREATE INDEX idx_lemma_text      ON lemma(text);
 CREATE INDEX idx_lemma_concept_c ON lemma_concept(concept_id);
 CREATE INDEX idx_example_lemma   ON example(lemma_id);

@@ -118,6 +118,8 @@ class SqliteLemmaRepository implements LemmaRepository {
   Future<Map<String, int>> letterCounts({required bool coreOnly}) async {
     // COUNT(DISTINCT lower(text)) counts each unique headword once, matching
     // the deduplication that listHeadwords applies on the Dart side.
+    final Stopwatch? sw = kDebugMode ? (Stopwatch()..start()) : null;
+
     final ResultSet rows = _packDb.select(
       '''
       SELECT substr(text_sort, 1, 1) AS letter,
@@ -137,6 +139,11 @@ class SqliteLemmaRepository implements LemmaRepository {
       if (letter != null && cnt != null) {
         counts[letter] = cnt;
       }
+    }
+
+    if (kDebugMode) {
+      sw!.stop();
+      debugPrint('[LexiLoom] letterCounts: ${sw.elapsedMilliseconds} ms  (${counts.length} letters)');
     }
     return counts;
   }
@@ -270,6 +277,9 @@ class SqliteLemmaRepository implements LemmaRepository {
     // Fetch limit*3 to leave headroom for Dart-side deduplication of multi-POS rows.
     final int batchSize = limit * 3;
 
+    final Stopwatch? sw = kDebugMode ? (Stopwatch()..start()) : null;
+
+    // idx_lemma_freq covers the WHERE freq_rank BETWEEN ? AND ? range scan.
     final ResultSet rows = _packDb.select(
       '''
       SELECT text, text_sort, pos, freq_rank, is_core
@@ -281,7 +291,13 @@ class SqliteLemmaRepository implements LemmaRepository {
       [rankFrom, rankTo, batchSize],
     );
 
-    return _deduplicateHeadwords(rows, limit);
+    final List<Headword> result = _deduplicateHeadwords(rows, limit);
+
+    if (kDebugMode) {
+      sw!.stop();
+      debugPrint('[LexiLoom] headwordsForLevel($level): ${sw.elapsedMilliseconds} ms  (${result.length} headwords)');
+    }
+    return result;
   }
 
   @override

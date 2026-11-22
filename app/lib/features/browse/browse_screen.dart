@@ -336,8 +336,9 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   /// Loads the first page, discarding any previously loaded data.
   ///
   /// Called when the dict language, vocab mode, or the pack manager changes.
-  /// Letter counts are loaded after the first page so the initial render is
-  /// not blocked by the extra query.
+  /// The first page, letter index, and letter counts are fetched concurrently
+  /// so the rail appears as soon as all three complete (typically one frame
+  /// after the list renders its first items).
   Future<void> _resetAndLoad(LemmaRepository repo, bool coreOnly) async {
     if (!mounted) return;
     setState(() {
@@ -348,9 +349,16 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
       _letterCounts = {};
       _activeLetter = null;
     });
-    await _loadNextPage(repo: repo, coreOnly: coreOnly);
-    final Map<String, String> idx = await repo.letterIndex(coreOnly: coreOnly);
-    final Map<String, int> counts = await repo.letterCounts(coreOnly: coreOnly);
+    // Run the three independent queries in parallel: first page, letter index,
+    // and per-letter word counts.  Future.wait preserves order so we can
+    // unpack the results by index.
+    final results = await Future.wait([
+      _loadNextPage(repo: repo, coreOnly: coreOnly),
+      repo.letterIndex(coreOnly: coreOnly),
+      repo.letterCounts(coreOnly: coreOnly),
+    ]);
+    final Map<String, String> idx = results[1] as Map<String, String>;
+    final Map<String, int> counts = results[2] as Map<String, int>;
     if (mounted) {
       setState(() {
         _letterIndex = idx;

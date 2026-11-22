@@ -290,6 +290,14 @@ def create_pack_db(conn: sqlite3.Connection) -> None:
         CREATE INDEX idx_lemma_relation_lemma ON lemma_relation(lemma_id, relation)
     """)
 
+    # Frequency-band shelf queries (Explore screen Level 1–6 chips).
+    # headwordsForLevel queries WHERE freq_rank BETWEEN ? AND ?.  Without this
+    # index SQLite would do a full table scan for each of the 6 chips; with it
+    # each query touches only ~500 rows.
+    cur.execute("""
+        CREATE INDEX idx_lemma_freq ON lemma(freq_rank)
+    """)
+
     conn.commit()
 
 
