@@ -21,7 +21,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from pipeline.category_mapper import get_all_categories, map_topics, map_wikt_categories
+from pipeline.category_mapper import get_all_categories, map_wikt_categories
 from pipeline.wordnet_categories import get_wordnet_category, is_available as wn_is_available
 from pipeline.db_schema import SCHEMA_VERSION, create_base_db
 from pipeline.entry_filter import EntryFilter
@@ -147,7 +147,8 @@ def run_build_base(raw_dir: Path, out_dir: Path) -> None:
           * Create a concept row.
           * Insert a pending_link row for the English headword itself.
           * Insert pending_link rows for each DE/ES translation.
-      - Assign concept_category rows from the sense topics.
+      - Assign concept_category rows using WordNet first (curated + hypernym),
+        then Wiktionary structured categories as fallback.  Topics are not used.
 
     Args:
         raw_dir: Directory containing kaikki_en.jsonl.gz.
@@ -238,7 +239,7 @@ def run_build_base(raw_dir: Path, out_dir: Path) -> None:
             print("  WARNING: NLTK WordNet not available. "
                   "Run: pip install nltk && python -m nltk.downloader wordnet")
         else:
-            print("  WordNet available — will use as supplementary categorizer.")
+            print("  WordNet available — primary categorizer (curated + hypernym rules).")
 
         print(f"Streaming {en_dump} (this may take 20–40 minutes) …")
         concept_count = 0
@@ -319,34 +320,34 @@ def run_build_base(raw_dir: Path, out_dir: Path) -> None:
                 concept_count += 1
 
                 # Assign categories from the sense.
-                # Primary source: senses[].categories — Wiktionary category page
-                # titles.  In the Kaikki/Wiktextract format these are plain strings
-                # like "en:Food and drink" or "en:Fruits".  Older dump versions
-                # used dicts with a "name" key; handle both defensively.
-                # Fallback: senses[].topics (plain string list, noisier).
-                raw_cats = sense.get('categories', [])
-                wikt_cat_names: list[str] = []
-                for c in raw_cats:
-                    if isinstance(c, str):
-                        wikt_cat_names.append(c)
-                    elif isinstance(c, dict):
-                        name = c.get('name', '')
-                        if name:
-                            wikt_cat_names.append(name)
-                cat_keys: list[str] = map_wikt_categories(wikt_cat_names)
+                # Trust order (first match wins, topics intentionally excluded):
+                #   1. WordNet curated lists + hypernym rules — most precise,
+                #      not affected by noisy Wiktionary topic annotations.
+                #   2. Wiktionary sense-level categories (senses[].categories) —
+                #      exact structured category page titles like "en:Food and drink".
+                # Topics (senses[].topics) are deliberately NOT used: they cause
+                # false positives because cooking verbs, anatomy metaphors, etc.
+                # pick up topic tags that pull common words into wrong categories.
+                cat_keys: list[str] = []
+                wn_cat = get_wordnet_category(word.lower(), pos)
+                if wn_cat:
+                    cat_keys = [wn_cat]
+
                 if not cat_keys:
-                    # Fall back to topics when structured categories give nothing.
-                    topics: list[str] = sense.get('topics', [])
-                    cat_keys = map_topics(topics)
-                if not cat_keys:
-                    # Last resort: WordNet lexname lookup for English headwords.
-                    # Covers basic vocabulary (animals, body, food, etc.) whose
-                    # Wiktionary categories are too specific ("en:Dogs", "en:Breads")
-                    # or absent.  Only fires for English entries in build_base.py
-                    # (all entries here are English), so the word is always en.
-                    wn_cat = get_wordnet_category(word.lower(), pos)
-                    if wn_cat:
-                        cat_keys = [wn_cat]
+                    # Wiktionary structured categories as fallback.
+                    # In the Kaikki/Wiktextract format these are plain strings
+                    # like "en:Food and drink" or "en:Fruits".  Older dump versions
+                    # used dicts with a "name" key; handle both defensively.
+                    raw_cats = sense.get('categories', [])
+                    wikt_cat_names: list[str] = []
+                    for c in raw_cats:
+                        if isinstance(c, str):
+                            wikt_cat_names.append(c)
+                        elif isinstance(c, dict):
+                            name = c.get('name', '')
+                            if name:
+                                wikt_cat_names.append(name)
+                    cat_keys = map_wikt_categories(wikt_cat_names)
 
                 for cat_key in cat_keys:
                     cat_id = cat_key_to_id.get(cat_key)

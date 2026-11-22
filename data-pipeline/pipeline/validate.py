@@ -618,7 +618,7 @@ def _write_category_quality_report(
                 gold_entries.append((parts[0], parts[1]))
 
         output_lines.append("")
-        output_lines.append("Gold standard coverage (EN pack, core lemmas):")
+        output_lines.append("Gold standard coverage (EN pack, all lemmas):")
         output_lines.append("-" * 55)
 
         # Group by category for a tidy report.
@@ -654,10 +654,12 @@ def _write_category_quality_report(
             for hw in hws:
                 # Does EN pack have a core lemma for this word linked to the category?
                 row = en_conn.execute(
+                    # Gold words may be infrequent (outside core 3000) but still
+                    # need the right category — check all lemmas, not just core.
                     """SELECT COUNT(*) FROM lemma l
                        JOIN lemma_concept lc ON lc.lemma_id = l.id
                        JOIN _cat_cids t ON t.cid = lc.concept_id
-                       WHERE lower(l.text) = ? AND l.is_core = 1""",
+                       WHERE lower(l.text) = ?""",
                     (hw.lower(),),
                 ).fetchone()[0]
                 if row:
