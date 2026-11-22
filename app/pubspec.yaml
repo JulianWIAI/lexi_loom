@@ -126,3 +126,24 @@ flutter:
     - assets/logo/
     # Static kana character data (hiragana + katakana, all types).
     - assets/kana.json
+
+  fonts:
+    # Display serif used for headword cards, kana display, and large headers.
+    # Fraunces is a variable optical-size serif (OFL-1.1).
+    # Source: fonts.gstatic.com; license: OFL-1.1 (listed on About page).
+    - family: Fraunces
+      fonts:
+        - asset: assets/fonts/Fraunces-Regular.ttf
+        - asset: assets/fonts/Fraunces-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Fraunces-Italic.ttf
+          style: italic
+
+    # Kana-only subset of Zen Maru Gothic (OFL-1.1).
+    # Covers hiragana U+3041-U+309F, katakana U+30A0-U+30FF,
+    # katakana phonetic extensions U+31F0-U+31FF, and ASCII U+0020-U+007E.
+    # Subset produced with pyftsubset (fonttools); kanji fall through to the
+    # system CJK font.  License: OFL-1.1 (listed on About page).
+    - family: ZenMaruGothic
+      fonts:
+        - asset: assets/fonts/ZenMaruGothic-kana.ttf

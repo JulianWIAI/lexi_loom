@@ -70,7 +70,7 @@ void main() {
     });
 
     test('onSurface on surface', () {
-      expectContrast('onSurface / surface', lightOnSurface, lightSurface);
+      expectContrast('onSurface / surface', lightInk, lightSurface);
     });
 
     test('onPrimaryContainer on primaryContainer', () {
@@ -120,7 +120,15 @@ void main() {
     });
 
     test('onSurface on surface', () {
-      expectContrast('dark onSurface / surface', darkOnSurface, darkSurface);
+      expectContrast('dark onSurface / surface', darkInk, darkSurface);
+    });
+
+    test('onSurfaceVariant on surfaceVariant', () {
+      expectContrast(
+        'dark onSurfaceVariant / surfaceVariant',
+        darkOnSurfaceVariant,
+        darkSurfaceVariant,
+      );
     });
 
     test('onPrimaryContainer on primaryContainer', () {

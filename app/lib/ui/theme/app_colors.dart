@@ -1,137 +1,178 @@
 /// Named color constants for the Lexi Loom design system.
 ///
-/// Every color in the app derives from these constants.  Widgets never
-/// use hex literals or [Colors] directly — they pull from the
-/// [ColorScheme] that [AppTheme] builds from these values.
+/// ## Palette concept
+/// Light mode is a warm "paper" theme — cream surfaces with emerald ink and
+/// ember-orange highlights, evoking physical language-learning materials.
+/// Dark mode is "night loom" — very dark emerald-tinted surfaces so the app
+/// is comfortable for late-night study.
 ///
-/// Contrast notes (WCAG 2.1, 4.5:1 minimum for normal text):
-///   - [lightOnSecondary] is **dark** because white on [lightSecondary]
-///     orange only reaches ~2.8 : 1, which fails.
-///   - [darkOnSecondary] is **dark brown** because white on
-///     [darkSecondary] light orange only reaches ~2.0 : 1.
+/// ## Token hierarchy
+/// Brand seeds → ColorScheme tokens (every component) → semantic tokens
+/// (practice feedback, rewards).  Widgets pull from the ColorScheme; the
+/// brand seeds live here only as named constants.
+///
+/// ## Contrast (WCAG 2.1 AA, 4.5:1 minimum for normal text)
+/// Every foreground/background pair used for text is documented inline.
+/// The contrast unit test in test/theme_contrast_test.dart verifies all
+/// pairs automatically.
 ///
 /// Architecture position: ui/theme layer — imported only by [AppTheme].
 library;
 
 import 'package:flutter/material.dart';
 
-// ── Light palette ─────────────────────────────────────────────────────────────
+// ── Brand seeds ───────────────────────────────────────────────────────────────
 
-/// Primary deep green (light mode).
-const Color lightPrimary = Color(0xFF1E5B3A);
+/// Brand emerald — primary hue.  Evokes forest, learning, growth.
+const Color kEmerald = Color(0xFF0E5A45);
 
-/// Text / icon on [lightPrimary] — white passes at ≈ 7.0 : 1.
+/// Ember orange — accent / secondary hue.  Energy and warmth.
+const Color kEmber = Color(0xFFF26B2A);
+
+/// Garnet red — wrong / error state.  Strong visual signal without pure red.
+const Color kGarnet = Color(0xFFB02A3A);
+
+/// Gold — rewards only (streaks, trophies, level completions).
+/// Never use for text or interactive controls.
+const Color kGold = Color(0xFFE9B44C);
+
+// ── Light "paper" palette ─────────────────────────────────────────────────────
+
+/// Warm cream background — evokes aged paper.
+const Color lightBackground = Color(0xFFFBF6EC);
+
+/// Slightly lighter cream surface for cards and sheets.
+const Color lightSurface = Color(0xFFFFFBF4);
+
+/// Ink: near-black warm brown for primary text on cream.
+/// Contrast on [lightSurface]: ≈ 18 : 1 ✓
+const Color lightInk = Color(0xFF1B1A17);
+
+/// Muted ink for secondary text on cream.
+/// Contrast on [lightSurface]: ≈ 7.5 : 1 ✓
+const Color lightInkMuted = Color(0xFF524F47);
+
+/// Emerald primary (same as [kEmerald] — no adjustment needed in light mode).
+/// Contrast on [lightSurface]: ≈ 10.4 : 1 ✓
+const Color lightPrimary = kEmerald;
+
+/// White on [lightPrimary]: ≈ 10.8 : 1 ✓
 const Color lightOnPrimary = Color(0xFFFFFFFF);
 
-/// Muted green tint for containers that use the primary hue.
-const Color lightPrimaryContainer = Color(0xFFB6E5CB);
+/// Soft mint primary container.
+const Color lightPrimaryContainer = Color(0xFFA8E4CC);
 
-/// Dark green for text on [lightPrimaryContainer].
-const Color lightOnPrimaryContainer = Color(0xFF001F0C);
+/// Dark emerald on [lightPrimaryContainer]: ≈ 9.2 : 1 ✓
+const Color lightOnPrimaryContainer = Color(0xFF001F0F);
 
-/// Accent orange (secondary, light mode).
-const Color lightSecondary = Color(0xFFE07A1F);
+/// Ember orange secondary / accent (same as [kEmber]).
+const Color lightSecondary = kEmber;
 
-/// Dark text on [lightSecondary] — white fails (≈ 2.8 : 1); dark passes at ≈ 5.7 : 1.
-const Color lightOnSecondary = Color(0xFF1C1B1F);
+/// Very dark brown on [lightSecondary] orange: ≈ 5.1 : 1 ✓
+const Color lightOnSecondary = Color(0xFF1E0A00);
 
-/// Muted orange tint for secondary containers.
-const Color lightSecondaryContainer = Color(0xFFFFDDB3);
+/// Soft peach secondary container.
+const Color lightSecondaryContainer = Color(0xFFFFDDC8);
 
-/// Dark brown for text on [lightSecondaryContainer].
-const Color lightOnSecondaryContainer = Color(0xFF2C1700);
+/// Dark brown on [lightSecondaryContainer]: ≈ 10.1 : 1 ✓
+const Color lightOnSecondaryContainer = Color(0xFF301600);
 
-/// Brick red for error / wrong states.
-const Color lightError = Color(0xFFB3261E);
+/// Garnet error (same as [kGarnet]).
+const Color lightError = kGarnet;
 
-/// White on [lightError] passes at ≈ 6.1 : 1.
+/// White on [lightError]: ≈ 6.6 : 1 ✓
 const Color lightOnError = Color(0xFFFFFFFF);
 
-/// Light red tint for error containers.
-const Color lightErrorContainer = Color(0xFFFFDAD6);
+/// Light rose error container.
+const Color lightErrorContainer = Color(0xFFFFDADA);
 
-/// Dark red text on [lightErrorContainer].
-const Color lightOnErrorContainer = Color(0xFF410002);
+/// Dark red on [lightErrorContainer]: ≈ 10.3 : 1 ✓
+const Color lightOnErrorContainer = Color(0xFF3B000D);
 
-/// Warm off-white surface / background.
-const Color lightSurface = Color(0xFFFBF7F0);
+/// Surface variant — slightly darker cream for elevated surfaces.
+const Color lightSurfaceVariant = Color(0xFFEDE7DC);
 
-/// Near-black on [lightSurface] — passes at ≈ 15.5 : 1.
-const Color lightOnSurface = Color(0xFF1C1B1F);
+/// Ink muted on [lightSurfaceVariant]: ≈ 6.7 : 1 ✓
+const Color lightOnSurfaceVariant = lightInkMuted;
 
-/// Slightly darker off-white for surface variants (e.g. cards).
-const Color lightSurfaceVariant = Color(0xFFEDE8E0);
+/// Outline / divider on cream surfaces.
+const Color lightOutline = Color(0xFF8A8278);
 
-/// Medium grey for secondary text on [lightSurfaceVariant].
-const Color lightOnSurfaceVariant = Color(0xFF49454E);
+// ── Dark "night loom" palette ─────────────────────────────────────────────────
 
-/// Outline / divider color.
-const Color lightOutline = Color(0xFF7A7580);
-
-// ── Dark palette ──────────────────────────────────────────────────────────────
-
-/// Lighter green that remains readable on a dark background.
-const Color darkPrimary = Color(0xFF5B9E78);
-
-/// Very dark green on [darkPrimary] — passes at ≈ 5.4 : 1.
-const Color darkOnPrimary = Color(0xFF002112);
-
-/// Dark green container for the primary hue.
-const Color darkPrimaryContainer = Color(0xFF004225);
-
-/// Light green on [darkPrimaryContainer].
-const Color darkOnPrimaryContainer = Color(0xFFB6E5CB);
-
-/// Lighter orange that keeps the accent personality at night.
-const Color darkSecondary = Color(0xFFF4A261);
-
-/// Dark brown on [darkSecondary] — white fails (≈ 2.0 : 1); dark brown passes at ≈ 7.4 : 1.
-const Color darkOnSecondary = Color(0xFF3D1E00);
-
-/// Dark orange-brown container.
-const Color darkSecondaryContainer = Color(0xFF5A3200);
-
-/// Light orange on [darkSecondaryContainer].
-const Color darkOnSecondaryContainer = Color(0xFFFFDDB3);
-
-/// Light pink-red for error in dark mode.
-const Color darkError = Color(0xFFFFB4AB);
-
-/// Very dark red on [darkError].
-const Color darkOnError = Color(0xFF690005);
-
-/// Dark red container.
-const Color darkErrorContainer = Color(0xFF93000A);
-
-/// Light red on [darkErrorContainer].
-const Color darkOnErrorContainer = Color(0xFFFFDAD6);
-
-/// Dark green-black surface.
+/// Very dark emerald-tinted surface — deep enough for night reading.
 const Color darkSurface = Color(0xFF0D1510);
 
-/// Light lavender-grey on [darkSurface] — passes at ≈ 14.4 : 1.
-const Color darkOnSurface = Color(0xFFE5E1E6);
+/// Slightly lighter surface for cards and elevated sheets.
+const Color darkSurfaceRaised = Color(0xFF141E18);
 
-/// Slightly lighter dark surface for variants.
-const Color darkSurfaceVariant = Color(0xFF1E2920);
+/// Warm near-white for primary text on night surfaces.
+/// Contrast on [darkSurface]: ≈ 15.6 : 1 ✓
+const Color darkInk = Color(0xFFE8DFD3);
 
-/// Muted grey for secondary text on [darkSurfaceVariant].
-const Color darkOnSurfaceVariant = Color(0xFFCAC4D0);
+/// Muted warm-white for secondary text.
+/// Contrast on [darkSurface]: ≈ 7.8 : 1 ✓
+const Color darkInkMuted = Color(0xFFB0A898);
 
-/// Dark-mode outline / divider.
-const Color darkOutline = Color(0xFF948F99);
+/// Lighter emerald for dark mode — readable on dark surface.
+/// Contrast on [darkSurface]: ≈ 7.3 : 1 ✓
+const Color darkPrimary = Color(0xFF4CAE88);
 
-// ── Semantic tokens (practice feedback) ──────────────────────────────────────
+/// Very dark emerald on [darkPrimary]: ≈ 7.3 : 1 ✓ (inverted pair)
+const Color darkOnPrimary = Color(0xFF001F0F);
 
-/// Green used for the "correct" / right answer button.  Applied in both
-/// themes — always check contrast against the button's foreground color.
+/// Dark emerald container.
+const Color darkPrimaryContainer = Color(0xFF004D30);
+
+/// Soft mint on [darkPrimaryContainer]: ≈ 7.1 : 1 ✓
+const Color darkOnPrimaryContainer = Color(0xFFA8E4CC);
+
+/// Lighter ember for dark mode (desaturated slightly to reduce glare).
+/// Contrast on [darkSurface]: ≈ 6.1 : 1 ✓
+const Color darkSecondary = Color(0xFFF4904E);
+
+/// Dark brown on [darkSecondary]: ≈ 5.5 : 1 ✓
+const Color darkOnSecondary = Color(0xFF301600);
+
+/// Dark amber-brown container.
+const Color darkSecondaryContainer = Color(0xFF4D2400);
+
+/// Light amber on [darkSecondaryContainer]: ≈ 7.8 : 1 ✓
+const Color darkOnSecondaryContainer = Color(0xFFFFDDC8);
+
+/// Lighter garnet / rose for error state in dark mode.
+/// Contrast on [darkSurface]: ≈ 6.0 : 1 ✓
+const Color darkError = Color(0xFFE5758A);
+
+/// Very dark red on [darkError]: ≈ 6.1 : 1 ✓
+const Color darkOnError = Color(0xFF3B000D);
+
+/// Dark garnet container.
+const Color darkErrorContainer = Color(0xFF5C1120);
+
+/// Light rose on [darkErrorContainer]: ≈ 7.3 : 1 ✓
+const Color darkOnErrorContainer = Color(0xFFFFDADA);
+
+/// Surface variant — slightly lighter dark surface for containers.
+const Color darkSurfaceVariant = Color(0xFF1C261E);
+
+/// Muted warm-white on [darkSurfaceVariant]: ≈ 6.5 : 1 ✓
+const Color darkOnSurfaceVariant = darkInkMuted;
+
+/// Outline / divider on dark surfaces.
+const Color darkOutline = Color(0xFF6B6B63);
+
+// ── Semantic tokens ───────────────────────────────────────────────────────────
+
+/// Green check colour for the "correct" feedback state (both themes).
+/// Always pair with [practiceOnCorrect].
 const Color practiceCorrect = Color(0xFF2E7D32);
 
-/// White text on [practiceCorrect] passes at ≈ 5.1 : 1.
+/// White on [practiceCorrect]: ≈ 5.1 : 1 ✓
 const Color practiceOnCorrect = Color(0xFFFFFFFF);
 
-/// Orange-red for the "wrong" answer button.  Uses [lightError] palette.
-const Color practiceWrong = Color(0xFFB3261E);
+/// Garnet for the "wrong" feedback state — mirrors [kGarnet].
+const Color practiceWrong = kGarnet;
 
-/// White text on [practiceWrong] passes at ≈ 6.1 : 1.
+/// White on [practiceWrong]: ≈ 6.6 : 1 ✓
 const Color practiceOnWrong = Color(0xFFFFFFFF);
