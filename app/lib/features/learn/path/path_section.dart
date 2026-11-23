@@ -56,6 +56,31 @@ class _PathSectionState extends ConsumerState<PathSection> {
   /// section header.
   bool _listMode = false;
 
+  /// Which level is currently expanded in winding mode (1-based).
+  ///
+  /// null means nothing is expanded (all level cards collapsed).
+  /// Set on first build to the level of the first incomplete lesson.
+  /// Tapping a level header toggles it; accordion ensures only one is open.
+  int? _expandedLevel;
+
+  /// Set to true once [_expandedLevel] has been initialised from path data.
+  bool _expandedLevelInitialized = false;
+
+  /// Remembers the last expanded level per language across screen rebuilds so
+  /// switching languages and back restores the previous view.
+  static final Map<String, int?> _levelCache = {};
+
+  @override
+  void didUpdateWidget(PathSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Reset expansion state when the language changes so the new language
+    // defaults to its own current level, not the previous language's.
+    if (oldWidget.language != widget.language) {
+      _expandedLevelInitialized = false;
+      _expandedLevel = null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
@@ -153,6 +178,20 @@ class _PathSectionState extends ConsumerState<PathSection> {
     final Set<LessonKey> completed =
         completedAsync.asData?.value ?? const {};
 
+    // Initialise the expanded level once per language after path data arrives.
+    // Uses the cached value for the language, falling back to the level of the
+    // first incomplete lesson (the "current" level on first open).
+    if (!_expandedLevelInitialized) {
+      _expandedLevelInitialized = true;
+      final _FirstIncomplete? first =
+          _findFirstIncomplete(path, completed, widget.language);
+      final int defaultLevel = first?.level ?? path.levels.first.number;
+      _expandedLevel =
+          _levelCache.containsKey(widget.language)
+              ? _levelCache[widget.language]
+              : defaultLevel;
+    }
+
     // Find the first incomplete lesson to route the Continue button to.
     final _FirstIncomplete? next =
         _findFirstIncomplete(path, completed, widget.language);
@@ -231,7 +270,14 @@ class _PathSectionState extends ConsumerState<PathSection> {
             // Disabled when all lessons are done.
             onPressed: next == null
                 ? null
-                : () => pushLesson(
+                : () {
+                    // Expand the level that owns the next lesson so the user
+                    // sees its card open when they return from the lesson.
+                    setState(() {
+                      _expandedLevel = next.level;
+                      _levelCache[widget.language] = next.level;
+                    });
+                    pushLesson(
                       context,
                       LessonArgs(
                         language: next.language,
@@ -241,7 +287,8 @@ class _PathSectionState extends ConsumerState<PathSection> {
                         lessonIndex: next.lessonIndex,
                         words: next.words,
                       ),
-                    ),
+                    );
+                  },
             child: Text(
               next == null ? l10n.learnPathAllDone : l10n.learnPathContinue,
             ),
@@ -260,16 +307,132 @@ class _PathSectionState extends ConsumerState<PathSection> {
             ),
           )
         else
-          // Winding visual: nodes alternating left/right, connected by lines.
+          // Winding visual: one collapsible card per level.
+          // Only the current (or last-viewed) level is expanded; tapping a
+          // header toggles it and collapses any other open level (accordion).
+          for (final PathLevel level in path.levels)
+            _buildLevelWindingCard(
+              context,
+              theme,
+              level,
+              path,
+              completed,
+              pathMode,
+            ),
+      ],
+    );
+  }
+
+  /// Builds one collapsible level card for winding mode.
+  ///
+  /// The header shows a numbered badge, level name and lesson progress.
+  /// Tapping the header expands or collapses the card; expanding one level
+  /// automatically collapses any previously open level (accordion).
+  /// The body, when expanded, is a [PathWindingView] scoped to [level] only.
+  Widget _buildLevelWindingCard(
+    BuildContext context,
+    ThemeData theme,
+    PathLevel level,
+    LearningPath path,
+    Set<LessonKey> completed,
+    String pathMode,
+  ) {
+    final int totalLessons =
+        level.units.fold(0, (s, u) => s + u.lessons.length);
+    final int doneLessons = completed
+        .where(
+          (k) => k.language == widget.language && k.level == level.number,
+        )
+        .length;
+    final bool isExpanded = _expandedLevel == level.number;
+    final bool levelDone = totalLessons > 0 && doneLessons >= totalLessons;
+    final String levelName =
+        kPathLevelNames[level.number] ?? 'Level ${level.number}';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // ── Tappable header row ──────────────────────────────────────────
+        InkWell(
+          onTap: () {
+            final int? next = isExpanded ? null : level.number;
+            setState(() {
+              _expandedLevel = next;
+              _levelCache[widget.language] = next;
+            });
+          },
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+            child: Row(
+              children: [
+                // Circle badge: filled when the level is complete.
+                Container(
+                  width: 28,
+                  height: 28,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: levelDone
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.surfaceContainerHighest,
+                  ),
+                  child: Text(
+                    '${level.number}',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: levelDone
+                          ? theme.colorScheme.onPrimary
+                          : theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        levelName,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        '$doneLessons / $totalLessons lessons',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                // Chevron rotates 180° when expanded.
+                AnimatedRotation(
+                  turns: isExpanded ? 0.5 : 0.0,
+                  duration: const Duration(milliseconds: 200),
+                  child: Icon(
+                    Icons.expand_more,
+                    size: 20,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        // ── Expandable winding content ───────────────────────────────────
+        if (isExpanded)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: PathWindingView(
-              path: path,
+              // Single-level path so only this level's nodes and trophy render.
+              path: LearningPath(language: path.language, levels: [level]),
               completedLessons: completed,
               language: widget.language,
               pathMode: pathMode,
             ),
           ),
+        const Divider(indent: 16, endIndent: 16, height: 1),
       ],
     );
   }
