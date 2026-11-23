@@ -190,6 +190,18 @@ class SettingsService {
   Future<void> setTranslateSlowTts(bool slow) =>
       _prefs.setBool(kPrefTranslateSlowTts, slow);
 
+  // ── Translation model downloads ──────────────────────────────────────────────
+
+  /// Returns whether translation model downloads may use cellular data.
+  ///
+  /// Defaults to false so model downloads require Wi-Fi unless the user opts in.
+  bool getAllowCellularModelDownloads() =>
+      _prefs.getBool(kPrefAllowCellularModelDownloads) ?? false;
+
+  /// Persists the user's cellular-download preference.
+  Future<void> setAllowCellularModelDownloads(bool allow) =>
+      _prefs.setBool(kPrefAllowCellularModelDownloads, allow);
+
   // ── Practice / SRS settings ──────────────────────────────────────────────────
 
   /// Maximum number of cards shown per daily practice session.

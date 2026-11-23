@@ -68,7 +68,15 @@ class _ModelDownloadState {
 const int _kDownloadTimeoutSeconds = 60;
 
 /// BCP-47 codes of the languages whose models this spike screen manages.
-const List<String> _kSpikeLanguages = ['en', 'de', 'fr', 'es', 'nl', 'it'];
+const List<String> _kSpikeLanguages = [
+  'en',
+  'de',
+  'fr',
+  'es',
+  'nl',
+  'it',
+  'ja',
+];
 
 /// Maps BCP-47 code → [TranslateLanguage] enum value for ML Kit calls.
 ///
@@ -81,6 +89,7 @@ const Map<String, TranslateLanguage> _kLangMap = {
   'es': TranslateLanguage.spanish,
   'nl': TranslateLanguage.dutch,
   'it': TranslateLanguage.italian,
+  'ja': TranslateLanguage.japanese,
 };
 
 // ---------------------------------------------------------------------------
@@ -261,9 +270,9 @@ class _TranslationSpikeScreenState
 
     try {
       // downloadModel() returns Future<bool> (true = success / already present).
-      // isWifiRequired is false here because we gate downloads ourselves above.
+      // Forward the same Wi-Fi preference to ML Kit so it enforces the gate too.
       final bool success = await OnDeviceTranslatorModelManager()
-          .downloadModel(bcpCode, isWifiRequired: false)
+          .downloadModel(bcpCode, isWifiRequired: _requireWifi)
           .timeout(
             Duration(seconds: _kDownloadTimeoutSeconds),
             onTimeout: () {

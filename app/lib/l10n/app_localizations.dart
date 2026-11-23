@@ -521,14 +521,20 @@ abstract class AppLocalizations {
   /// Inline error shown when an ML Kit model download fails.
   ///
   /// In en, this message translates to:
-  /// **'Download failed: {error}'**
-  String translateModelDownloadFailed(String error);
+  /// **'Download failed. Check your connection or mobile-data setting, then retry.'**
+  String get translateModelDownloadFailed;
 
-  /// Inline error shown when installed ML Kit model status cannot be checked.
+  /// User-friendly feedback shown when an ML Kit model download times out.
   ///
   /// In en, this message translates to:
-  /// **'Could not check installed models: {error}'**
-  String translateModelCheckFailed(String error);
+  /// **'The download timed out. Check your connection or mobile-data setting, then retry.'**
+  String get translateModelDownloadTimedOut;
+
+  /// Inline feedback shown when installed ML Kit model status cannot be checked.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check installed models. Try again.'**
+  String get translateModelCheckFailed;
 
   /// Inline error shown when a completed model download is not visible as installed.
   ///
@@ -541,6 +547,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Downloading…'**
   String get translateDownloading;
+
+  /// Opt-in toggle for allowing translation models to download over cellular data.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow model downloads over mobile data'**
+  String get translateCellularDownloadTitle;
+
+  /// Explains that translation model downloads use mobile data only when the user opts in.
+  ///
+  /// In en, this message translates to:
+  /// **'Off by default. When enabled, downloads may use mobile data.'**
+  String get translateCellularDownloadHint;
 
   /// Expansion tile header showing number of history entries.
   ///

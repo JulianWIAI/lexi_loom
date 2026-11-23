@@ -372,7 +372,8 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Download'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('offline'), findsOneWidget);
+      expect(find.textContaining('Check your connection'), findsOneWidget);
+      expect(find.textContaining('offline'), findsNothing);
       expect(find.widgetWithText(FilledButton, 'Retry'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
     });
@@ -389,9 +390,40 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Download'));
       await tester.pumpAndSettle();
 
-      expect(svc.ensureModelCalls, containsAll(['en', 'ja']));
+      expect(
+        svc.ensureModelCalls.map((call) => call.language),
+        containsAll(['en', 'ja']),
+      );
+      expect(
+        svc.ensureModelCalls.every((call) => !call.allowCellularDownload),
+        isTrue,
+      );
       expect(find.textContaining('not installed'), findsNothing);
       expect(find.widgetWithText(FilledButton, 'Download'), findsNothing);
+    });
+
+    testWidgets('cellular opt-in is passed to the Japanese model download', (
+      tester,
+    ) async {
+      final FakeTranslationService svc = FakeTranslationService(
+        modelInstalled: false,
+      );
+      await _pumpTranslate(tester, translationService: svc);
+      await _selectJapaneseTarget(tester);
+
+      final Finder cellularSwitch = find.byType(SwitchListTile);
+      expect(tester.widget<SwitchListTile>(cellularSwitch).value, isFalse);
+      await tester.tap(cellularSwitch);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(cellularSwitch).value, isTrue);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Download'));
+      await tester.pumpAndSettle();
+
+      final request = svc.ensureModelCalls.firstWhere(
+        (call) => call.language == 'ja',
+      );
+      expect(request.allowCellularDownload, isTrue);
     });
 
     testWidgets('download timeout clears spinner and exposes retry', (
@@ -408,7 +440,8 @@ void main() {
       await tester.pump(const Duration(minutes: 2));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('TimeoutException'), findsOneWidget);
+      expect(find.textContaining('download timed out'), findsOneWidget);
+      expect(find.textContaining('TimeoutException'), findsNothing);
       expect(find.widgetWithText(FilledButton, 'Retry'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
     });

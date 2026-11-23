@@ -18,6 +18,20 @@ import 'translation_service.dart';
 /// Creates one [OnDeviceTranslator] per [translate] call and closes it
 /// immediately after to avoid holding native resources.
 class MlKitTranslationService implements TranslationService {
+  /// Creates the service with an optional model-download override for tests.
+  ///
+  /// Production callers should omit [downloadModel] to use ML Kit directly.
+  MlKitTranslationService({
+    Future<bool> Function(String modelCode, {required bool isWifiRequired})?
+    downloadModel,
+  }) : _downloadModel = downloadModel ?? _downloadMlKitModel;
+
+  final Future<bool> Function(
+    String modelCode, {
+    required bool isWifiRequired,
+  })
+  _downloadModel;
+
   /// Maps Lexi Loom's BCP-47 codes to [TranslateLanguage] enum values.
   ///
   /// All seven app languages are included. Desktop-only builds never
@@ -72,17 +86,32 @@ class MlKitTranslationService implements TranslationService {
 
   /// Downloads the ML Kit model for [langCode] if not already installed.
   ///
-  /// No-op when the model is already present. The download is performed by
-  /// [OnDeviceTranslatorModelManager] and requires an internet connection once.
+  /// Downloads through [OnDeviceTranslatorModelManager] and requires an
+  /// internet connection once.
+  /// Wi-Fi is required unless [allowCellularDownload] is true.
   /// Throws [UnsupportedError] when [langCode] is not in [_langMap].
   @override
-  Future<void> ensureModel(String langCode) async {
+  Future<void> ensureModel(
+    String langCode, {
+    bool allowCellularDownload = false,
+  }) async {
     final TranslateLanguage? lang = _langMap[langCode];
     if (lang == null) {
       throw UnsupportedError('Language not supported: $langCode');
     }
-    await OnDeviceTranslatorModelManager().downloadModel(lang.bcpCode);
+    await _downloadModel(
+      lang.bcpCode,
+      isWifiRequired: !allowCellularDownload,
+    );
   }
+
+  static Future<bool> _downloadMlKitModel(
+    String modelCode, {
+    required bool isWifiRequired,
+  }) => OnDeviceTranslatorModelManager().downloadModel(
+    modelCode,
+    isWifiRequired: isWifiRequired,
+  );
 
   /// Returns true when the ML Kit model for [langCode] is already downloaded.
   ///

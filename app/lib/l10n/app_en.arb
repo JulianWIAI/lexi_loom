@@ -344,16 +344,19 @@
   "translateRetryDownload": "Retry",
   "@translateRetryDownload": {"description": "Button label to retry a failed ML Kit model download."},
 
-  "translateModelDownloadFailed": "Download failed: {error}",
+  "translateModelDownloadFailed": "Download failed. Check your connection or mobile-data setting, then retry.",
   "@translateModelDownloadFailed": {
-    "description": "Inline error shown when an ML Kit model download fails.",
-    "placeholders": {"error": {"type": "String"}}
+    "description": "Inline error shown when an ML Kit model download fails."
   },
 
-  "translateModelCheckFailed": "Could not check installed models: {error}",
+  "translateModelDownloadTimedOut": "The download timed out. Check your connection or mobile-data setting, then retry.",
+  "@translateModelDownloadTimedOut": {
+    "description": "User-friendly feedback shown when an ML Kit model download times out."
+  },
+
+  "translateModelCheckFailed": "Could not check installed models. Try again.",
   "@translateModelCheckFailed": {
-    "description": "Inline error shown when installed ML Kit model status cannot be checked.",
-    "placeholders": {"error": {"type": "String"}}
+    "description": "Inline feedback shown when installed ML Kit model status cannot be checked."
   },
 
   "translateModelDownloadUnverified": "Download finished, but the model is still unavailable. Check your connection and retry.",
@@ -363,6 +366,16 @@
 
   "translateDownloading": "Downloading…",
   "@translateDownloading": {"description": "In-progress state text for model download."},
+
+  "translateCellularDownloadTitle": "Allow model downloads over mobile data",
+  "@translateCellularDownloadTitle": {
+    "description": "Opt-in toggle for allowing translation models to download over cellular data."
+  },
+
+  "translateCellularDownloadHint": "Off by default. When enabled, downloads may use mobile data.",
+  "@translateCellularDownloadHint": {
+    "description": "Explains that translation model downloads use mobile data only when the user opts in."
+  },
 
   "translateHistory": "History ({count})",
   "@translateHistory": {

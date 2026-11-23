@@ -236,14 +236,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get translateRetryDownload => 'Retry';
 
   @override
-  String translateModelDownloadFailed(String error) {
-    return 'Download failed: $error';
-  }
+  String get translateModelDownloadFailed =>
+      'Download failed. Check your connection or mobile-data setting, then retry.';
 
   @override
-  String translateModelCheckFailed(String error) {
-    return 'Could not check installed models: $error';
-  }
+  String get translateModelDownloadTimedOut =>
+      'The download timed out. Check your connection or mobile-data setting, then retry.';
+
+  @override
+  String get translateModelCheckFailed =>
+      'Could not check installed models. Try again.';
 
   @override
   String get translateModelDownloadUnverified =>
@@ -251,6 +253,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get translateDownloading => 'Downloading…';
+
+  @override
+  String get translateCellularDownloadTitle =>
+      'Allow model downloads over mobile data';
+
+  @override
+  String get translateCellularDownloadHint =>
+      'Off by default. When enabled, downloads may use mobile data.';
 
   @override
   String translateHistory(int count) {

@@ -50,7 +50,8 @@ class FakeTranslationService implements TranslationService {
   Completer<void>? downloadCompleter;
 
   /// Language codes requested by model-download calls.
-  final List<String> ensureModelCalls = [];
+  final List<({String language, bool allowCellularDownload})> ensureModelCalls =
+      [];
 
   @override
   List<String> get supportedLanguages => [
@@ -77,8 +78,14 @@ class FakeTranslationService implements TranslationService {
 
   /// Simulates model download success, failure, or a stalled download.
   @override
-  Future<void> ensureModel(String langCode) async {
-    ensureModelCalls.add(langCode);
+  Future<void> ensureModel(
+    String langCode, {
+    bool allowCellularDownload = false,
+  }) async {
+    ensureModelCalls.add((
+      language: langCode,
+      allowCellularDownload: allowCellularDownload,
+    ));
     if (downloadError != null) throw downloadError!;
     await downloadCompleter?.future;
     modelInstalled = true;

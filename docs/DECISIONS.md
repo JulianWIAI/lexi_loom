@@ -246,3 +246,11 @@ here with its date, rationale, and alternatives considered.
 **Rationale:** Long definitions and answer feedback can exceed a phone's available height. A scrollable question area prevents overflow while the fixed action remains reachable after either answer.
 
 **Alternatives considered:** Put Next at the end of the scrollable content — rejected because it can remain below the viewport after answering.
+
+## 2026-11-23 — Cellular translation-model downloads
+
+**Decision:** Require Wi-Fi for ML Kit model downloads by default. Persist a Translate-screen opt-in that allows cellular downloads and pass the inverse preference as `isWifiRequired` for every managed language.
+
+**Rationale:** Translation models can be large, so users should explicitly choose whether they may consume mobile data. Download errors and timeouts show actionable retry guidance without exposing raw platform exception text.
+
+**Alternatives considered:** Always allow cellular downloads — rejected because it can consume data unexpectedly. Block cellular use without an opt-in — rejected because the user needs a clear way to choose.

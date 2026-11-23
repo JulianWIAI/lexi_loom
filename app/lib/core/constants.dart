@@ -154,6 +154,10 @@ const String kPrefTranslateSlowTts = 'translate_slow_tts';
 /// TTS rate used when the slow-speed toggle is active on the Translate screen.
 const double kTranslateSlowTtsRate = 0.5;
 
+/// SharedPreferences key for allowing translation model downloads on cellular.
+const String kPrefAllowCellularModelDownloads =
+    'allow_cellular_model_downloads';
+
 // ── Practice / SRS ────────────────────────────────────────────────────────────
 
 /// Leitner-box review intervals in days.  Index 0 = box 1, index 4 = box 5.

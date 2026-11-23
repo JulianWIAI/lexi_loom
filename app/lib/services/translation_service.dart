@@ -26,7 +26,10 @@ abstract class TranslationService {
   /// A no-op when the model is already installed. The caller should check
   /// [isModelInstalled] first if it needs to show download progress UI.
   /// Throws an [UnsupportedError] if [langCode] is not in [supportedLanguages].
-  Future<void> ensureModel(String langCode);
+  Future<void> ensureModel(
+    String langCode, {
+    bool allowCellularDownload = false,
+  });
 
   /// Returns true when the model for [langCode] is already installed locally.
   ///

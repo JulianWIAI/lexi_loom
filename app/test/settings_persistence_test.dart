@@ -47,6 +47,11 @@ void main() {
       final svc = await SettingsService.create();
       expect(svc.getThemeMode(), 'system');
     });
+
+    test('cellular model downloads are disabled by default', () async {
+      final svc = await SettingsService.create();
+      expect(svc.getAllowCellularModelDownloads(), isFalse);
+    });
   });
 
   group('SettingsService round-trips', () {
@@ -90,6 +95,12 @@ void main() {
       final svc = await SettingsService.create();
       await svc.setThemeMode('dark');
       expect(svc.getThemeMode(), 'dark');
+    });
+
+    test('cellular model download preference persists', () async {
+      final svc = await SettingsService.create();
+      await svc.setAllowCellularModelDownloads(true);
+      expect(svc.getAllowCellularModelDownloads(), isTrue);
     });
 
     test('second create() reads persisted values', () async {

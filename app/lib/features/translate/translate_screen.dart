@@ -30,6 +30,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 import '../../core/constants.dart';
 import '../../core/kana_to_romaji.dart';
 import '../../core/romaji_to_kana.dart';
+import '../../data/allow_cellular_model_downloads_provider.dart';
 import '../../data/lemma_repository_provider.dart';
 import '../../data/models/translation_entry.dart';
 import '../../data/settings_providers.dart';
@@ -106,11 +107,14 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
   /// Languages missing an installed model for the current source/target pair.
   Set<String>? _missingModelLanguages;
 
-  /// Error from checking the installed model state, shown in the model banner.
-  String? _modelCheckError;
+  /// Whether an installed-model check failed for the current language pair.
+  bool _modelCheckFailed = false;
 
-  /// Error from the last model download, shown with a retry action.
-  String? _modelDownloadError;
+  /// Whether the last model download failed and needs a retry.
+  bool _modelDownloadFailed = false;
+
+  /// Whether the last model download exceeded its timeout.
+  bool _modelDownloadTimedOut = false;
 
   /// True when download finished but a follow-up check still finds a model missing.
   bool _modelDownloadUnverified = false;
@@ -199,7 +203,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
     final String target = toLang ?? _toLang;
     final Set<String> languages = {source, target};
     final Set<String> missing = {};
-    String? checkError;
+    bool checkFailed = false;
 
     for (final String language in languages) {
       try {
@@ -209,16 +213,18 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
         if (!installed) missing.add(language);
       } catch (error) {
         missing.add(language);
-        checkError ??= error.toString();
+        checkFailed = true;
+        debugPrint('Could not check translation model for $language: $error');
       }
     }
 
     if (!mounted || source != _fromLang || target != _toLang) return;
     setState(() {
       _missingModelLanguages = missing;
-      _modelCheckError = checkError;
+      _modelCheckFailed = checkFailed;
       if (missing.isEmpty) {
-        _modelDownloadError = null;
+        _modelDownloadFailed = false;
+        _modelDownloadTimedOut = false;
         _modelDownloadUnverified = false;
       }
     });
@@ -261,8 +267,9 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
       _fromLang = _toLang;
       _toLang = tmp;
       _missingModelLanguages = null;
-      _modelCheckError = null;
-      _modelDownloadError = null;
+      _modelCheckFailed = false;
+      _modelDownloadFailed = false;
+      _modelDownloadTimedOut = false;
       _modelDownloadUnverified = false;
       _sourceVoiceAvailable = null;
       _targetVoiceAvailable = null;
@@ -346,16 +353,29 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
 
     setState(() {
       _downloadingLanguages = Set<String>.of(missing);
-      _modelDownloadError = null;
+      _modelDownloadFailed = false;
+      _modelDownloadTimedOut = false;
       _modelDownloadUnverified = false;
     });
     try {
+      final bool allowCellularDownload = await ref.read(
+        allowCellularModelDownloadsProvider.future,
+      );
       for (final String language in missing) {
-        await svc.ensureModel(language).timeout(_modelDownloadTimeout);
+        await svc
+            .ensureModel(
+              language,
+              allowCellularDownload: allowCellularDownload,
+            )
+            .timeout(_modelDownloadTimeout);
       }
     } catch (error) {
+      debugPrint('Translation model download failed: $error');
       if (mounted && source == _fromLang && target == _toLang) {
-        setState(() => _modelDownloadError = error.toString());
+        setState(() {
+          _modelDownloadFailed = true;
+          _modelDownloadTimedOut = error is TimeoutException;
+        });
       }
     } finally {
       if (mounted) setState(() => _downloadingLanguages = {});
@@ -365,9 +385,9 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
     if (!mounted ||
         source != _fromLang ||
         target != _toLang ||
-        _modelCheckError != null ||
+        _modelCheckFailed ||
         _missingModelLanguages?.isEmpty != false ||
-        _modelDownloadError != null) {
+        _modelDownloadFailed) {
       return;
     }
     setState(() => _modelDownloadUnverified = true);
@@ -559,6 +579,8 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
   Widget _buildContent(AppLocalizations l10n) {
     final bool slowTts =
         ref.watch(translateSlowTtsProvider).asData?.value ?? false;
+    final bool allowCellularDownloads =
+        ref.watch(allowCellularModelDownloadsProvider).asData?.value ?? false;
     final bool voskReadyForFrom =
         ref.watch(speechModelManagerProvider)[_fromLang]?.isReady ?? false;
     final bool allowOnline =
@@ -581,6 +603,8 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
         const SizedBox(height: 8),
         if (_missingModelLanguages?.isNotEmpty ?? false)
           _buildModelBanner(l10n),
+        if (_missingModelLanguages?.isNotEmpty ?? false)
+          _buildCellularDownloadsTile(l10n, allowCellularDownloads),
         const SizedBox(height: 8),
         _buildTranslateButton(l10n),
         if (_output != null) ...[
@@ -605,8 +629,9 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
               setState(() {
                 _fromLang = code;
                 _missingModelLanguages = null;
-                _modelCheckError = null;
-                _modelDownloadError = null;
+                _modelCheckFailed = false;
+                _modelDownloadFailed = false;
+                _modelDownloadTimedOut = false;
                 _modelDownloadUnverified = false;
                 _sourceVoiceAvailable = null;
                 _output = null;
@@ -633,8 +658,9 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
               setState(() {
                 _toLang = code;
                 _missingModelLanguages = null;
-                _modelCheckError = null;
-                _modelDownloadError = null;
+                _modelCheckFailed = false;
+                _modelDownloadFailed = false;
+                _modelDownloadTimedOut = false;
                 _modelDownloadUnverified = false;
                 _targetVoiceAvailable = null;
                 _output = null;
@@ -788,18 +814,18 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(l10n.translateModelNotInstalled(missingLanguages)),
-                  if (_modelCheckError != null)
+                  if (_modelCheckFailed)
                     Text(
-                      l10n.translateModelCheckFailed(_modelCheckError!),
+                      l10n.translateModelCheckFailed,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
-                  if (_modelDownloadError != null || _modelDownloadUnverified)
+                  if (_modelDownloadFailed || _modelDownloadUnverified)
                     Text(
                       _modelDownloadUnverified
                           ? l10n.translateModelDownloadUnverified
-                          : l10n.translateModelDownloadFailed(
-                              _modelDownloadError!,
-                            ),
+                          : _modelDownloadTimedOut
+                          ? l10n.translateModelDownloadTimedOut
+                          : l10n.translateModelDownloadFailed,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                 ],
@@ -817,7 +843,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
                         ? _downloadModel
                         : null,
                     child: Text(
-                      _modelDownloadError == null && !_modelDownloadUnverified
+                      !_modelDownloadFailed && !_modelDownloadUnverified
                           ? l10n.translateDownload
                           : l10n.translateRetryDownload,
                     ),
@@ -825,6 +851,25 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  /// Shows the persisted opt-in for downloads over mobile data.
+  Widget _buildCellularDownloadsTile(
+    AppLocalizations l10n,
+    bool allowCellularDownloads,
+  ) {
+    return SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      secondary: const Icon(Icons.data_usage_outlined),
+      title: Text(l10n.translateCellularDownloadTitle),
+      subtitle: Text(l10n.translateCellularDownloadHint),
+      value: allowCellularDownloads,
+      onChanged: _downloadingLanguages.isNotEmpty
+          ? null
+          : (bool allow) => ref
+                .read(allowCellularModelDownloadsProvider.notifier)
+                .set(allow),
     );
   }
 
