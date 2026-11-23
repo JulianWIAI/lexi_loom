@@ -7,6 +7,8 @@
 /// Architecture position: test layer — imported only from app/test/.
 library;
 
+import 'dart:async';
+
 import 'package:lexi_loom/services/translation_service.dart';
 
 /// Fake [TranslationService] for unit tests.
@@ -23,6 +25,8 @@ class FakeTranslationService implements TranslationService {
     this.modelInstalled = true,
     this.failWith,
     this.translationResult,
+    this.downloadError,
+    this.downloadCompleter,
   });
 
   /// Returned by [isModelInstalled] for any language code.
@@ -38,6 +42,15 @@ class FakeTranslationService implements TranslationService {
   String? lastText;
   String? lastFrom;
   String? lastTo;
+
+  /// Failure raised by [ensureModel], when configured.
+  Object? downloadError;
+
+  /// Optional gate used to simulate a model download that never completes.
+  Completer<void>? downloadCompleter;
+
+  /// Language codes requested by model-download calls.
+  final List<String> ensureModelCalls = [];
 
   @override
   List<String> get supportedLanguages => [
@@ -62,9 +75,14 @@ class FakeTranslationService implements TranslationService {
     return translationResult ?? 'translated:$text';
   }
 
-  /// No-op in the fake — model management is not relevant for unit tests.
+  /// Simulates model download success, failure, or a stalled download.
   @override
-  Future<void> ensureModel(String langCode) async {}
+  Future<void> ensureModel(String langCode) async {
+    ensureModelCalls.add(langCode);
+    if (downloadError != null) throw downloadError!;
+    await downloadCompleter?.future;
+    modelInstalled = true;
+  }
 
   /// Returns [modelInstalled] for every language code.
   @override

@@ -334,12 +334,32 @@
 
   "translateModelNotInstalled": "Model for {lang} is not installed",
   "@translateModelNotInstalled": {
-    "description": "Banner text shown when the ML Kit model for the target language is missing.",
+    "description": "Banner text shown when ML Kit models for the selected source or target languages are missing.",
     "placeholders": {"lang": {"type": "String"}}
   },
 
   "translateDownload": "Download",
   "@translateDownload": {"description": "Button label to download a missing ML Kit model."},
+
+  "translateRetryDownload": "Retry",
+  "@translateRetryDownload": {"description": "Button label to retry a failed ML Kit model download."},
+
+  "translateModelDownloadFailed": "Download failed: {error}",
+  "@translateModelDownloadFailed": {
+    "description": "Inline error shown when an ML Kit model download fails.",
+    "placeholders": {"error": {"type": "String"}}
+  },
+
+  "translateModelCheckFailed": "Could not check installed models: {error}",
+  "@translateModelCheckFailed": {
+    "description": "Inline error shown when installed ML Kit model status cannot be checked.",
+    "placeholders": {"error": {"type": "String"}}
+  },
+
+  "translateModelDownloadUnverified": "Download finished, but the model is still unavailable. Check your connection and retry.",
+  "@translateModelDownloadUnverified": {
+    "description": "Inline error shown when a completed model download is not visible as installed."
+  },
 
   "translateDownloading": "Downloading…",
   "@translateDownloading": {"description": "In-progress state text for model download."},

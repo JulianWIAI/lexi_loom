@@ -233,6 +233,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get translateDownload => 'Download';
 
   @override
+  String get translateRetryDownload => 'Retry';
+
+  @override
+  String translateModelDownloadFailed(String error) {
+    return 'Download failed: $error';
+  }
+
+  @override
+  String translateModelCheckFailed(String error) {
+    return 'Could not check installed models: $error';
+  }
+
+  @override
+  String get translateModelDownloadUnverified =>
+      'Download finished, but the model is still unavailable. Check your connection and retry.';
+
+  @override
   String get translateDownloading => 'Downloading…';
 
   @override

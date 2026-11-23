@@ -15,6 +15,8 @@
 /// Architecture position: test layer — not part of the production build.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -316,5 +318,107 @@ void main() {
       expect(find.text('猫'), findsOneWidget);
       expect(find.text('ねこ'), findsOneWidget);
     });
+
+    testWidgets('kana plus romaji display omits kanji', (tester) async {
+      final FakeTranslationService svc = FakeTranslationService(
+        translationResult: '猫',
+      );
+      await _pumpTranslate(
+        tester,
+        translationService: svc,
+        japaneseDisplayMode: kJapaneseDisplayKanaRomaji,
+      );
+      await _selectJapaneseTarget(tester);
+      await tester.enterText(find.byType(TextField), 'cat');
+      await tester.tap(find.widgetWithText(FilledButton, 'Translate'));
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+
+      expect(find.text('ねこ'), findsOneWidget);
+      expect(find.text('neko'), findsOneWidget);
+      expect(find.text('猫'), findsNothing);
+    });
+
+    testWidgets('romaji-only display hides kanji and kana', (tester) async {
+      final FakeTranslationService svc = FakeTranslationService(
+        translationResult: '猫',
+      );
+      await _pumpTranslate(
+        tester,
+        translationService: svc,
+        japaneseDisplayMode: kJapaneseDisplayRomaji,
+      );
+      await _selectJapaneseTarget(tester);
+      await tester.enterText(find.byType(TextField), 'cat');
+      await tester.tap(find.widgetWithText(FilledButton, 'Translate'));
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+
+      expect(find.text('neko'), findsOneWidget);
+      expect(find.text('猫'), findsNothing);
+      expect(find.text('ねこ'), findsNothing);
+    });
   });
+
+  group('Japanese model download state', () {
+    testWidgets('download failure clears spinner and exposes retry', (
+      tester,
+    ) async {
+      final FakeTranslationService svc = FakeTranslationService(
+        modelInstalled: false,
+        downloadError: StateError('offline'),
+      );
+      await _pumpTranslate(tester, translationService: svc);
+      await _selectJapaneseTarget(tester);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Download'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('offline'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Retry'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+    });
+
+    testWidgets('successful download refreshes installed-model state', (
+      tester,
+    ) async {
+      final FakeTranslationService svc = FakeTranslationService(
+        modelInstalled: false,
+      );
+      await _pumpTranslate(tester, translationService: svc);
+      await _selectJapaneseTarget(tester);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Download'));
+      await tester.pumpAndSettle();
+
+      expect(svc.ensureModelCalls, containsAll(['en', 'ja']));
+      expect(find.textContaining('not installed'), findsNothing);
+      expect(find.widgetWithText(FilledButton, 'Download'), findsNothing);
+    });
+
+    testWidgets('download timeout clears spinner and exposes retry', (
+      tester,
+    ) async {
+      final FakeTranslationService svc = FakeTranslationService(
+        modelInstalled: false,
+        downloadCompleter: Completer<void>(),
+      );
+      await _pumpTranslate(tester, translationService: svc);
+      await _selectJapaneseTarget(tester);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Download'));
+      await tester.pump(const Duration(minutes: 2));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('TimeoutException'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Retry'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+    });
+  });
+}
+
+Future<void> _selectJapaneseTarget(WidgetTester tester) async {
+  final Finder dropdowns = find.byType(DropdownButton<String>);
+  await tester.tap(dropdowns.last);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('日本語'));
+  await tester.pumpAndSettle();
 }

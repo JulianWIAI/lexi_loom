@@ -78,6 +78,9 @@ class TranslateScreen extends ConsumerStatefulWidget {
 }
 
 class _TranslateScreenState extends ConsumerState<TranslateScreen> {
+  static const Duration _modelCheckTimeout = Duration(seconds: 20);
+  static const Duration _modelDownloadTimeout = Duration(minutes: 2);
+
   // ── Language state ─────────────────────────────────────────────────────────
 
   /// Currently selected source language BCP-47 code.
@@ -100,12 +103,20 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
   /// True while a translation or model-download call is in progress.
   bool _busy = false;
 
-  /// Cached result of the model-installed check for [_toLang].
-  /// Null means the check has not completed yet.
-  bool? _modelInstalled;
+  /// Languages missing an installed model for the current source/target pair.
+  Set<String>? _missingModelLanguages;
 
-  /// True while the model download is in progress.
-  bool _downloading = false;
+  /// Error from checking the installed model state, shown in the model banner.
+  String? _modelCheckError;
+
+  /// Error from the last model download, shown with a retry action.
+  String? _modelDownloadError;
+
+  /// True when download finished but a follow-up check still finds a model missing.
+  bool _modelDownloadUnverified = false;
+
+  /// Languages currently being downloaded; only one pair can download at once.
+  Set<String> _downloadingLanguages = {};
 
   // ── TTS voice availability ─────────────────────────────────────────────────
 
@@ -158,7 +169,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
     // ref.read() is valid in initState but forbidden in dispose().
     _tts = ref.read(ttsProvider);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _checkModel();
+      _checkModels();
       _checkVoices();
       _initPlatformStt();
     });
@@ -177,12 +188,40 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 
-  /// Checks whether the model for the current [_toLang] is installed.
-  Future<void> _checkModel() async {
+  /// Checks the installed-model status for both languages in the current pair.
+  ///
+  /// [fromLang] and [toLang] let a finishing download refresh its captured
+  /// pair without overwriting status for a newer selection.
+  Future<void> _checkModels({String? fromLang, String? toLang}) async {
     final svc = ref.read(translationServiceProvider);
     if (svc == null) return;
-    final bool installed = await svc.isModelInstalled(_toLang);
-    if (mounted) setState(() => _modelInstalled = installed);
+    final String source = fromLang ?? _fromLang;
+    final String target = toLang ?? _toLang;
+    final Set<String> languages = {source, target};
+    final Set<String> missing = {};
+    String? checkError;
+
+    for (final String language in languages) {
+      try {
+        final bool installed = await svc
+            .isModelInstalled(language)
+            .timeout(_modelCheckTimeout);
+        if (!installed) missing.add(language);
+      } catch (error) {
+        missing.add(language);
+        checkError ??= error.toString();
+      }
+    }
+
+    if (!mounted || source != _fromLang || target != _toLang) return;
+    setState(() {
+      _missingModelLanguages = missing;
+      _modelCheckError = checkError;
+      if (missing.isEmpty) {
+        _modelDownloadError = null;
+        _modelDownloadUnverified = false;
+      }
+    });
   }
 
   /// Checks TTS voice availability for both [_fromLang] and [_toLang].
@@ -221,13 +260,16 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
       final String tmp = _fromLang;
       _fromLang = _toLang;
       _toLang = tmp;
-      _modelInstalled = null;
+      _missingModelLanguages = null;
+      _modelCheckError = null;
+      _modelDownloadError = null;
+      _modelDownloadUnverified = false;
       _sourceVoiceAvailable = null;
       _targetVoiceAvailable = null;
       _output = null;
       _outputReading = null;
     });
-    _checkModel();
+    _checkModels();
     _checkVoices();
   }
 
@@ -292,25 +334,43 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
     }
   }
 
-  /// Downloads the model for [_toLang] and re-checks availability.
+  /// Downloads missing models for the selected pair and refreshes their state.
   Future<void> _downloadModel() async {
     final svc = ref.read(translationServiceProvider);
-    if (svc == null) return;
-    setState(() => _downloading = true);
+    if (svc == null || _downloadingLanguages.isNotEmpty) return;
+    final String source = _fromLang;
+    final String target = _toLang;
+    final Set<String> missing =
+        _missingModelLanguages ?? <String>{source, target};
+    if (missing.isEmpty) return;
+
+    setState(() {
+      _downloadingLanguages = Set<String>.of(missing);
+      _modelDownloadError = null;
+      _modelDownloadUnverified = false;
+    });
     try {
-      await svc.ensureModel(_toLang);
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Download failed: $e'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      for (final String language in missing) {
+        await svc.ensureModel(language).timeout(_modelDownloadTimeout);
+      }
+    } catch (error) {
+      if (mounted && source == _fromLang && target == _toLang) {
+        setState(() => _modelDownloadError = error.toString());
+      }
     } finally {
-      if (mounted) setState(() => _downloading = false);
+      if (mounted) setState(() => _downloadingLanguages = {});
     }
-    await _checkModel();
+
+    await _checkModels(fromLang: source, toLang: target);
+    if (!mounted ||
+        source != _fromLang ||
+        target != _toLang ||
+        _modelCheckError != null ||
+        _missingModelLanguages?.isEmpty != false ||
+        _modelDownloadError != null) {
+      return;
+    }
+    setState(() => _modelDownloadUnverified = true);
   }
 
   // ── TTS helpers ────────────────────────────────────────────────────────────
@@ -519,7 +579,8 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
         _buildSourceInput(l10n, micEnabled),
         _buildSourceTtsRow(l10n, slowTts),
         const SizedBox(height: 8),
-        if (_modelInstalled == false) _buildModelBanner(l10n),
+        if (_missingModelLanguages?.isNotEmpty ?? false)
+          _buildModelBanner(l10n),
         const SizedBox(height: 8),
         _buildTranslateButton(l10n),
         if (_output != null) ...[
@@ -543,10 +604,15 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
             if (code != null) {
               setState(() {
                 _fromLang = code;
+                _missingModelLanguages = null;
+                _modelCheckError = null;
+                _modelDownloadError = null;
+                _modelDownloadUnverified = false;
                 _sourceVoiceAvailable = null;
                 _output = null;
                 _outputReading = null;
               });
+              _checkModels();
               _checkVoices();
             }
           }),
@@ -566,12 +632,15 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
             if (code != null) {
               setState(() {
                 _toLang = code;
-                _modelInstalled = null;
+                _missingModelLanguages = null;
+                _modelCheckError = null;
+                _modelDownloadError = null;
+                _modelDownloadUnverified = false;
                 _targetVoiceAvailable = null;
                 _output = null;
                 _outputReading = null;
               });
-              _checkModel();
+              _checkModels();
               _checkVoices();
             }
           }),
@@ -700,8 +769,13 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
     );
   }
 
-  /// Warning card shown when the target-language model is not installed.
+  /// Warning card shown when a source or target language model is missing.
   Widget _buildModelBanner(AppLocalizations l10n) {
+    final String missingLanguages = (_missingModelLanguages ?? const <String>{})
+        .join(', ');
+    final bool downloadingCurrentPair = _downloadingLanguages.any(
+      (String language) => _missingModelLanguages?.contains(language) ?? false,
+    );
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -709,17 +783,44 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
           children: [
             const Icon(Icons.warning_amber_outlined),
             const SizedBox(width: 8),
-            Expanded(child: Text(l10n.translateModelNotInstalled(_toLang))),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l10n.translateModelNotInstalled(missingLanguages)),
+                  if (_modelCheckError != null)
+                    Text(
+                      l10n.translateModelCheckFailed(_modelCheckError!),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  if (_modelDownloadError != null || _modelDownloadUnverified)
+                    Text(
+                      _modelDownloadUnverified
+                          ? l10n.translateModelDownloadUnverified
+                          : l10n.translateModelDownloadFailed(
+                              _modelDownloadError!,
+                            ),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                ],
+              ),
+            ),
             const SizedBox(width: 8),
-            _downloading
+            downloadingCurrentPair
                 ? const SizedBox(
                     width: 24,
                     height: 24,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : FilledButton.tonal(
-                    onPressed: _downloadModel,
-                    child: Text(l10n.translateDownload),
+                    onPressed: _downloadingLanguages.isEmpty
+                        ? _downloadModel
+                        : null,
+                    child: Text(
+                      _modelDownloadError == null && !_modelDownloadUnverified
+                          ? l10n.translateDownload
+                          : l10n.translateRetryDownload,
+                    ),
                   ),
           ],
         ),

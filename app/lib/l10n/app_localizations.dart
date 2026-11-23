@@ -500,7 +500,7 @@ abstract class AppLocalizations {
   /// **'Copy'**
   String get translateCopy;
 
-  /// Banner text shown when the ML Kit model for the target language is missing.
+  /// Banner text shown when ML Kit models for the selected source or target languages are missing.
   ///
   /// In en, this message translates to:
   /// **'Model for {lang} is not installed'**
@@ -511,6 +511,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Download'**
   String get translateDownload;
+
+  /// Button label to retry a failed ML Kit model download.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get translateRetryDownload;
+
+  /// Inline error shown when an ML Kit model download fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed: {error}'**
+  String translateModelDownloadFailed(String error);
+
+  /// Inline error shown when installed ML Kit model status cannot be checked.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check installed models: {error}'**
+  String translateModelCheckFailed(String error);
+
+  /// Inline error shown when a completed model download is not visible as installed.
+  ///
+  /// In en, this message translates to:
+  /// **'Download finished, but the model is still unavailable. Check your connection and retry.'**
+  String get translateModelDownloadUnverified;
 
   /// In-progress state text for model download.
   ///

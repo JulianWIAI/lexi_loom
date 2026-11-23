@@ -171,6 +171,16 @@ here with its date, rationale, and alternatives considered.
 
 **Follow-up:** Japanese pack coverage determines whether machine-translated Japanese headwords can show a reading; sentence results without a pack reading remain in the returned script.
 
+## 2026-11-23 — Translate model readiness and retries
+
+**Decision:** Check installed ML Kit models for both the selected source and target languages. Download each missing model with a two-minute timeout, refresh status after the attempt, and keep failures visible with a retry action.
+
+**Rationale:** On-device translation requires language models for the selected pair. Checking only the target could let Japanese-source translations reach ML Kit without its model. A bounded download prevents an indefinite spinner, while status refresh handles downloads that finish but are not immediately reflected by the manager.
+
+**Alternatives considered:** Downloading only the target model — rejected because the source model may also be missing. Retrying silently — rejected because the user needs to know when translation remains unavailable.
+
+**Follow-up:** Verify model readiness and offline behavior on Android with actual ML Kit downloads; widget tests use a fake service.
+
 ## 2026-11-23 — Repeating practice rounds
 
 **Decision:** Practice route scopes its notifier per navigation push. The summary screen's Done action resets the completed deck to card 1 with fresh answer flags and zeroed counts; it retains each entry's latest saved SRS state. The AppBar back button remains the exit path.
