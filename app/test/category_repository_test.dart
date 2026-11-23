@@ -7,7 +7,10 @@
 /// Architecture position: test layer — not part of the production build.
 library;
 
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 import 'package:lexi_loom/data/repositories/sqlite_category_repository.dart';
@@ -78,6 +81,50 @@ void main() {
   // ── listHeadwordsForCategory ────────────────────────────────────────────────
 
   group('listHeadwordsForCategory', () {
+    test(
+      'file-backed category lookup runs without sending FFI handles',
+      () async {
+        final Directory tempDir = await Directory.systemTemp.createTemp(
+          'category-repository-',
+        );
+        addTearDown(() => tempDir.delete(recursive: true));
+
+        final String basePath = p.join(tempDir.path, 'base.db');
+        final String packPath = p.join(tempDir.path, 'pack_en.db');
+        for (final (String name, String path) in [
+          ('base', basePath),
+          ('pack_en', packPath),
+        ]) {
+          final Database fileDb = sqlite3.open(path);
+          try {
+            fileDb.execute(
+              File(p.join('test', 'fixtures', '$name.sql')).readAsStringSync(),
+            );
+          } finally {
+            fileDb.close();
+          }
+        }
+
+        final body = (await makeRepo().listCategories(
+          uiLang: 'en',
+        )).firstWhere((category) => category.key == 'body');
+        final SqliteCategoryRepository fileBackedRepo =
+            SqliteCategoryRepository(
+              baseDb: baseDb,
+              packDb: packEn,
+              baseDbPath: basePath,
+              packDbPath: packPath,
+            );
+
+        final headwords = await fileBackedRepo.listHeadwordsForCategory(
+          categoryId: body.id,
+          coreOnly: false,
+        );
+
+        expect(headwords.map((headword) => headword.text), contains('hand'));
+      },
+    );
+
     test(
       'returns headwords linked to body category (coreOnly=false)',
       () async {

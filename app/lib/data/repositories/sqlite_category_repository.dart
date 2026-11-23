@@ -74,15 +74,19 @@ class SqliteCategoryRepository implements CategoryRepository {
 
     List<Headword> result;
 
-    if (_baseDbPath != null && _packDbPath != null) {
+    final String? basePath = _baseDbPath;
+    final String? packPath = _packDbPath;
+
+    if (basePath != null && packPath != null) {
       // Production path: dispatch to a background isolate so SQLite reads do
-      // not block the UI thread.  All captured values are Strings or ints.
+      // not block the UI thread. Only local primitive values cross isolates;
+      // reading repository fields inside the closure would capture its FFI DBs.
       result = await Isolate.run(
         () => _listHeadwordsIsolated(
           categoryId: categoryId,
           coreOnly: coreOnly,
-          basePath: _baseDbPath,
-          packPath: _packDbPath,
+          basePath: basePath,
+          packPath: packPath,
         ),
         debugName: 'listHeadwords:$categoryId',
       );

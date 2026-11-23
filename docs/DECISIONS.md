@@ -230,3 +230,11 @@ here with its date, rationale, and alternatives considered.
 **Alternatives considered:** Picking an arbitrary linked sense — rejected in favor of `sense_rank`. Showing romaji regardless of preference — rejected because the setting must govern all Japanese displays.
 
 **Follow-up:** Examples and notes are not present in PathWord and remain out of scope until the path data model includes sourced fields for them.
+
+## 2026-11-23 — Category lookup isolate arguments
+
+**Decision:** Copy database paths into local string variables before calling `Isolate.run`; the closure receives only those paths and scalar query parameters, never repository state or open SQLite handles.
+
+**Rationale:** An instance-field read inside the closure implicitly captured `SqliteCategoryRepository`, whose FFI database handles cannot cross isolate boundaries.
+
+**Alternatives considered:** Run the production category query synchronously — rejected because the indexed file-backed query is intentionally offloaded to avoid blocking the UI.
