@@ -1043,6 +1043,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Install a language pack to unlock the learning path.';
 
   @override
+  String get learnTranslationLists => 'Translation Lists';
+
+  @override
   String get learnGuidedLists => 'Guided Lists';
 
   @override

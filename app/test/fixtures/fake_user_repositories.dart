@@ -79,6 +79,16 @@ dynamic vocabListRepositoryTestOverride(FakeVocabListRepository repo) =>
 /// Exposed publicly so callers can pre-populate it if needed (see [addList]).
 class FakeVocabListRepository implements VocabListRepository {
   final List<VocabList> _lists = [];
+  final List<
+    ({
+      String sourceLanguage,
+      String targetLanguage,
+      String entryLanguage,
+      String headwordText,
+      String englishGloss,
+    })
+  >
+  translationSaves = [];
 
   /// Inserts a list directly for testing purposes; bypasses [createList].
   void addList(VocabList list) => _lists.add(list);
@@ -91,6 +101,7 @@ class FakeVocabListRepository implements VocabListRepository {
         id: id,
         name: name,
         language: language,
+        sourceLanguage: null,
         color: color,
         source: 'user',
         createdAt: DateTime.now(),
@@ -100,8 +111,67 @@ class FakeVocabListRepository implements VocabListRepository {
   }
 
   @override
+  Future<({int listId, int entryId, bool entryCreated, bool membershipCreated})>
+  saveTranslation({
+    required String listName,
+    required String sourceLanguage,
+    required String targetLanguage,
+    required String entryLanguage,
+    required String headwordText,
+    required String englishGloss,
+  }) async {
+    final List<VocabList> matchingLists = _lists
+        .where(
+          (list) =>
+              list.sourceLanguage == sourceLanguage &&
+              list.language == targetLanguage,
+        )
+        .toList();
+    final VocabList? existing = matchingLists.isEmpty
+        ? null
+        : matchingLists.first;
+    final int listId;
+    if (existing == null) {
+      listId = _lists.isEmpty ? 1 : _lists.last.id + 1;
+      _lists.add(
+        VocabList(
+          id: listId,
+          name: listName,
+          language: targetLanguage,
+          sourceLanguage: sourceLanguage,
+          color: null,
+          source: 'translation',
+          createdAt: DateTime.now(),
+        ),
+      );
+    } else {
+      listId = existing.id;
+    }
+
+    translationSaves.add((
+      sourceLanguage: sourceLanguage,
+      targetLanguage: targetLanguage,
+      entryLanguage: entryLanguage,
+      headwordText: headwordText,
+      englishGloss: englishGloss,
+    ));
+    return (
+      listId: listId,
+      entryId: translationSaves.length,
+      entryCreated: true,
+      membershipCreated: true,
+    );
+  }
+
+  @override
   Stream<List<VocabList>> watchListsForLanguage(String language) =>
-      Stream.value(_lists.where((l) => l.language == language).toList());
+      Stream.value(
+        _lists
+            .where(
+              (l) => l.language == language || l.sourceLanguage == language,
+            )
+            .toList(),
+      );
 
   @override
   Future<void> renameList(int id, String name) async {}

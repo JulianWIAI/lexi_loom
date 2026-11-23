@@ -1910,6 +1910,12 @@ abstract class AppLocalizations {
   /// **'Install a language pack to unlock the learning path.'**
   String get learnPathNotInstalled;
 
+  /// Section header on the Learn tab for Translator-created lists grouped by source language.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation Lists'**
+  String get learnTranslationLists;
+
   /// Section header on the Learn tab for lists created by the learning path (source ≠ 'user').
   ///
   /// In en, this message translates to:

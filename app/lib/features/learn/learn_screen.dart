@@ -8,7 +8,8 @@
 ///      scoped to the current dictionary language.  Each card shows word count
 ///      and learned count.  Tapping opens [PracticeStartSheet].
 ///   4. **Guided Lists** (conditional) — lists created by the learning path
-///      (source ≠ 'user') scoped to the current dictionary language.
+///      (source = 'path' or 'category') for the current dictionary language.
+///   5. **Translation Lists** — target-language lists grouped by source language.
 ///   5. **Practice** — opens the practice-start sheet.
 ///   6. **Japanese** (conditional) — kana chart and trainer.
 ///
@@ -25,6 +26,7 @@ import '../../data/settings_providers.dart';
 import '../../data/user_database.dart';
 import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
+import '../../services/translator_language.dart';
 import '../practice/practice_session_args.dart';
 import '../practice/practice_start_sheet.dart';
 import 'learn_japanese_card.dart';
@@ -88,8 +90,8 @@ class LearnScreen extends ConsumerWidget {
     final String? dictLang = ref.watch(dictLanguageProvider).asData?.value;
     final bool showPath = dictLang != null && dictLang != 'en';
 
-    // Split all vocab lists into user-created and guided (path/category),
-    // both scoped to the current dictionary language.
+    // Keep ordinary and guided lists scoped to the dictionary language.
+    // Translator pair lists are grouped separately by their source language.
     final List<VocabList> allLists =
         ref.watch(_learnListsProvider).asData?.value ?? [];
     final List<VocabList> userLists = allLists
@@ -103,11 +105,34 @@ class LearnScreen extends ConsumerWidget {
         .where(
           (l) =>
               l.source != 'user' &&
+              l.sourceLanguage == null &&
               (dictLang == null ||
                   l.language == dictLang ||
                   l.language.isEmpty),
         )
         .toList();
+    final List<VocabList> translationLists = allLists
+        .where((list) => list.sourceLanguage != null)
+        .toList();
+    final Map<String, List<VocabList>> translationListsBySource = {};
+    for (final VocabList list in translationLists) {
+      translationListsBySource
+          .putIfAbsent(list.sourceLanguage!, () => [])
+          .add(list);
+    }
+    final List<String> translationSourceLanguages =
+        translationListsBySource.keys.toList()..sort(
+          (left, right) =>
+              _translatorLanguageName(left)
+                  .compareTo(_translatorLanguageName(right)),
+        );
+    for (final List<VocabList> sourceLists in translationListsBySource.values) {
+      sourceLists.sort(
+        (left, right) =>
+            _translatorLanguageName(left.language)
+                .compareTo(_translatorLanguageName(right.language)),
+      );
+    }
 
     // Show the Japanese section when the pack is installed OR the toggle is on.
     final bool showJapanese =
@@ -139,11 +164,8 @@ class LearnScreen extends ConsumerWidget {
             for (final VocabList list in userLists)
               _ListCard(
                 list: list,
-                onTap: () => _openPracticeSheetForList(
-                  context,
-                  vocabTotal,
-                  list,
-                ),
+                onTap: () =>
+                    _openPracticeSheetForList(context, vocabTotal, list),
               ),
           ],
 
@@ -167,12 +189,34 @@ class LearnScreen extends ConsumerWidget {
             for (final VocabList list in guidedLists)
               _ListCard(
                 list: list,
-                onTap: () => _openPracticeSheetForList(
-                  context,
-                  vocabTotal,
-                  list,
-                ),
+                onTap: () =>
+                    _openPracticeSheetForList(context, vocabTotal, list),
               ),
+
+          // ── Translation lists ────────────────────────────────────────────
+          if (translationLists.isNotEmpty) ...[
+            const Divider(indent: 16, endIndent: 16),
+            _SectionHeader(label: l10n.learnTranslationLists, theme: theme),
+            for (final String sourceLanguage in translationSourceLanguages)
+              ExpansionTile(
+                key: ValueKey<String>('translation-source-$sourceLanguage'),
+                initiallyExpanded: translationSourceLanguages.length == 1,
+                leading: Icon(
+                  Icons.translate_outlined,
+                  color: theme.colorScheme.primary,
+                ),
+                title: Text(_translatorLanguageName(sourceLanguage)),
+                children: [
+                  for (final VocabList list
+                      in translationListsBySource[sourceLanguage]!)
+                    _ListCard(
+                      list: list,
+                      onTap: () =>
+                          _openPracticeSheetForList(context, vocabTotal, list),
+                    ),
+                ],
+              ),
+          ],
 
           const Divider(indent: 16, endIndent: 16),
 
@@ -202,10 +246,10 @@ class LearnScreen extends ConsumerWidget {
   Future<void> _openPracticeSheet(BuildContext context, int vocabTotal) async {
     final PracticeSessionArgs? args =
         await showModalBottomSheet<PracticeSessionArgs>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => PracticeStartSheet(vocabTotal: vocabTotal),
-    );
+          context: context,
+          isScrollControlled: true,
+          builder: (_) => PracticeStartSheet(vocabTotal: vocabTotal),
+        );
     if (args != null && context.mounted) {
       context.pushNamed(kRoutePractice, extra: args);
     }
@@ -219,18 +263,26 @@ class LearnScreen extends ConsumerWidget {
   ) async {
     final PracticeSessionArgs? args =
         await showModalBottomSheet<PracticeSessionArgs>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => PracticeStartSheet(
-        vocabTotal: vocabTotal,
-        preselectedListId: list.id,
-        preselectedListName: list.name,
-      ),
-    );
+          context: context,
+          isScrollControlled: true,
+          builder: (_) => PracticeStartSheet(
+            vocabTotal: vocabTotal,
+            preselectedListId: list.id,
+            preselectedListName: list.name,
+          ),
+        );
     if (args != null && context.mounted) {
       context.pushNamed(kRoutePractice, extra: args);
     }
   }
+}
+
+/// Returns the display name for a translator-supported language code.
+String _translatorLanguageName(String code) {
+  for (final TranslatorLanguage language in TranslatorLanguage.catalog) {
+    if (language.code == code) return language.name;
+  }
+  return code;
 }
 
 // ── Private helper widgets ────────────────────────────────────────────────────
@@ -271,15 +323,11 @@ class _ListCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
-    final int wordCount = ref
-            .watch(_listEntryCountProvider((listId: list.id)))
-            .asData
-            ?.value ??
+    final int wordCount =
+        ref.watch(_listEntryCountProvider((listId: list.id))).asData?.value ??
         0;
-    final int learnedCount = ref
-            .watch(_listLearnedCountProvider((listId: list.id)))
-            .asData
-            ?.value ??
+    final int learnedCount =
+        ref.watch(_listLearnedCountProvider((listId: list.id))).asData?.value ??
         0;
 
     return Card(

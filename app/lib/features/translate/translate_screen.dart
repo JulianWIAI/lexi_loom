@@ -1235,7 +1235,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
     );
   }
 
-  /// Saves a translation with its translated headword and source-side meaning.
+  /// Saves a translation in the list for its resolved source/target pair.
   ///
   /// The main action targets the selected target language. The overflow menu
   /// can instead save the source-side word, which is useful when translating
@@ -1246,15 +1246,29 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
     required String destination,
   }) async {
     final bool saveToTarget = destination == 'target';
-    final String language = saveToTarget ? _toLang : _fromLang;
+    final String entryLanguage = saveToTarget ? _toLang : _fromLang;
     final String headword = saveToTarget
         ? translatedText
         : (_fromLang == 'ja' ? romajiToKana(sourceText) : sourceText);
     final String gloss = saveToTarget ? sourceText : translatedText;
+    late final ({
+      int listId,
+      int entryId,
+      bool entryCreated,
+      bool membershipCreated,
+    })
+    saved;
     try {
-      await ref
-          .read(vocabRepositoryProvider)
-          .add(language: language, headwordText: headword, englishGloss: gloss);
+      saved = await ref
+          .read(vocabListRepositoryProvider)
+          .saveTranslation(
+            listName: '→ ${_languageName(_toLang)}',
+            sourceLanguage: _fromLang,
+            targetLanguage: _toLang,
+            entryLanguage: entryLanguage,
+            headwordText: headword,
+            englishGloss: gloss,
+          );
     } catch (error, stackTrace) {
       debugPrint('Could not save translation to vocabulary: $error');
       debugPrintStack(stackTrace: stackTrace);
@@ -1276,14 +1290,40 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
         content: Text(l10n.vocabAdded),
         duration: const Duration(seconds: 4),
         behavior: SnackBarBehavior.floating,
-        action: SnackBarAction(
-          label: l10n.vocabUndo,
-          onPressed: () => ref
-              .read(vocabRepositoryProvider)
-              .removeByKey(language, headword, gloss),
-        ),
+        action: saved.membershipCreated
+            ? SnackBarAction(
+                label: l10n.vocabUndo,
+                onPressed: () => unawaited(_undoTranslationSave(saved)),
+              )
+            : null,
       ),
     );
+  }
+
+  /// Reverses only the membership created by a Translator save.
+  Future<void> _undoTranslationSave(
+    ({int listId, int entryId, bool entryCreated, bool membershipCreated})
+    saved,
+  ) async {
+    try {
+      if (saved.entryCreated) {
+        await ref.read(vocabRepositoryProvider).removeById(saved.entryId);
+      } else {
+        await ref
+            .read(vocabListRepositoryProvider)
+            .removeEntryFromList(saved.listId, saved.entryId);
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Could not undo translation vocabulary save: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.errorGeneric),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   /// History expansion tile showing the last [_kHistoryDisplayCount] entries.

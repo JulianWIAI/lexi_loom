@@ -298,3 +298,10 @@ here with its date, rationale, and alternatives considered.
 **Rationale:** On compact screens the title, name field, and Save action can exceed the remaining height. A constrained scroll viewport lets the focused field and submit action remain reachable without overflow.
 
 **Alternatives considered:** Keep only bottom inset padding - rejected because it adds scroll space but does not reduce the viewport occluded by the keyboard. Shrink the Save control - rejected because it would reduce accessibility touch size.
+
+## 2026-11-23 — Group Translator vocabulary by language pair
+
+**Decision:** Translator saves use a dedicated list per source/known language and target language. `vocab_lists.language` remains the target/headword language, while schema v9 adds nullable `source_language`. Learn groups these lists by source language and shows each target list beneath it. Source-side saves from the Translator remain in the same pair list.
+**Rationale:** A language-only list key mixes translations with different directions, while storing both pair codes makes them independently visible and practiceable. Existing lists retain a null source language and keep their current behavior.
+**Alternatives considered:** Encode the pair in the list name only — rejected because names are user-editable and cannot reliably drive grouping or membership validation. Add pair metadata to every vocab entry — rejected because one saved entry can belong to multiple source-language lists.
+**Follow-up:** Translation lists should remain separately selectable in practice; entry-level source/target presentation can be refined if pair-specific practice labels are added later.

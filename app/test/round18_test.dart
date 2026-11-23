@@ -28,26 +28,30 @@ PathWord _word(String text, {int rank = 1}) => PathWord(
 void main() {
   group('PathLesson.descriptionFor', () {
     test('lists all words when count ≤ 3', () {
-      final desc = PathLesson.descriptionFor(
-        'Family',
-        [_word('Vater'), _word('Mutter')],
-      );
+      final desc = PathLesson.descriptionFor('Family', [
+        _word('Vater'),
+        _word('Mutter'),
+      ]);
       expect(desc, 'Family: Vater, Mutter');
     });
 
     test('lists first 3 and "N more" for larger lessons', () {
-      final desc = PathLesson.descriptionFor(
-        'Body',
-        [_word('Hand'), _word('Fuß'), _word('Kopf'), _word('Arm'), _word('Bein')],
-      );
+      final desc = PathLesson.descriptionFor('Body', [
+        _word('Hand'),
+        _word('Fuß'),
+        _word('Kopf'),
+        _word('Arm'),
+        _word('Bein'),
+      ]);
       expect(desc, 'Body: Hand, Fuß, Kopf and 2 more');
     });
 
     test('no "and N more" when exactly 3 words', () {
-      final desc = PathLesson.descriptionFor(
-        'Colors',
-        [_word('rot'), _word('blau'), _word('grün')],
-      );
+      final desc = PathLesson.descriptionFor('Colors', [
+        _word('rot'),
+        _word('blau'),
+        _word('grün'),
+      ]);
       expect(desc, 'Colors: rot, blau, grün');
     });
   });
@@ -64,9 +68,7 @@ void main() {
         name: 'Test List',
         language: 'de',
         source: 'path',
-        words: [
-          (headwordText: 'Hand', englishGloss: 'hand', freqRank: 10),
-        ],
+        words: [(headwordText: 'Hand', englishGloss: 'hand', freqRank: 10)],
       );
       expect(result.alreadyExisted, isFalse);
       expect(result.listId, greaterThan(0));
@@ -117,6 +119,7 @@ void main() {
           id: 1,
           name: 'German List',
           language: 'de',
+          sourceLanguage: null,
           color: null,
           source: 'user',
           createdAt: DateTime.now(),
@@ -127,6 +130,7 @@ void main() {
           id: 2,
           name: 'French List',
           language: 'fr',
+          sourceLanguage: null,
           color: null,
           source: 'user',
           createdAt: DateTime.now(),
@@ -163,6 +167,7 @@ void main() {
         id: 1,
         name: 'My Words',
         language: 'de',
+        sourceLanguage: null,
         color: null,
         source: 'user',
         createdAt: DateTime.now(),
@@ -175,6 +180,7 @@ void main() {
         id: 2,
         name: 'Level 1 · Body',
         language: 'de',
+        sourceLanguage: null,
         color: null,
         source: 'path',
         createdAt: DateTime.now(),
@@ -188,6 +194,7 @@ void main() {
           id: 1,
           name: 'User List',
           language: 'de',
+          sourceLanguage: null,
           color: null,
           source: 'user',
           createdAt: DateTime.now(),
@@ -196,6 +203,7 @@ void main() {
           id: 2,
           name: 'Path List',
           language: 'de',
+          sourceLanguage: null,
           color: null,
           source: 'path',
           createdAt: DateTime.now(),
@@ -203,7 +211,9 @@ void main() {
       ];
 
       final userLists = lists.where((l) => l.source == 'user').toList();
-      final guidedLists = lists.where((l) => l.source != 'user').toList();
+      final guidedLists = lists
+          .where((l) => l.source != 'user' && l.sourceLanguage == null)
+          .toList();
 
       expect(userLists.length, 1);
       expect(userLists.first.name, 'User List');

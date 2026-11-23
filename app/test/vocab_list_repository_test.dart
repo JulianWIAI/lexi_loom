@@ -1,4 +1,4 @@
-﻿/// Unit tests for [DriftVocabListRepository] and the cascade-delete behaviour
+/// Unit tests for [DriftVocabListRepository] and the cascade-delete behaviour
 /// of [DriftVocabRepository] regarding list membership.
 ///
 /// Each test uses a fresh in-memory [UserDatabase] created via
@@ -159,6 +159,68 @@ void main() {
     expect(listIds, containsAll([listA, listB]));
   });
 
+  test('translation pairs stay separate and source-side saves join their pair list', () async {
+    final spanish = await lists.saveTranslation(
+      listName: '→ Español',
+      sourceLanguage: 'de',
+      targetLanguage: 'es',
+      entryLanguage: 'es',
+      headwordText: 'hola',
+      englishGloss: 'hallo',
+    );
+    final english = await lists.saveTranslation(
+      listName: '→ English',
+      sourceLanguage: 'de',
+      targetLanguage: 'en',
+      entryLanguage: 'en',
+      headwordText: 'hello',
+      englishGloss: 'hallo',
+    );
+    final sourceSide = await lists.saveTranslation(
+      listName: '→ Español',
+      sourceLanguage: 'de',
+      targetLanguage: 'es',
+      entryLanguage: 'de',
+      headwordText: 'hallo',
+      englishGloss: 'hola',
+    );
+
+    expect(sourceSide.listId, spanish.listId);
+    expect(english.listId, isNot(spanish.listId));
+
+    final allLists = await lists.watchLists().first;
+    expect(
+      allLists.map((list) => (list.sourceLanguage, list.language)).toSet(),
+      {('de', 'es'), ('de', 'en')},
+    );
+    expect(
+      (await lists.watchListsForLanguage('de').first).map((list) => list.id),
+      contains(spanish.listId),
+    );
+    expect(
+      (await lists.watchListsForLanguage('es').first).map((list) => list.id),
+      contains(spanish.listId),
+    );
+
+    final spanishEntries = await vocab.findSessionEntries(
+      listId: spanish.listId,
+      cap: 10,
+      dueBefore: DateTime.now().millisecondsSinceEpoch,
+    );
+    final englishEntries = await vocab.findSessionEntries(
+      listId: english.listId,
+      cap: 10,
+      dueBefore: DateTime.now().millisecondsSinceEpoch,
+    );
+    expect(spanishEntries.map((entry) => entry.headwordText).toSet(), {
+      'hola',
+      'hallo',
+    });
+    expect(englishEntries.map((entry) => entry.headwordText).toSet(), {
+      'hello',
+    });
+  });
+
   // â”€â”€ Delete-entry cascade â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   test(
@@ -274,22 +336,19 @@ void main() {
     },
   );
 
-  test(
-    'VocabRepository.findSessionEntries(listId:) with empty list returns nothing',
-    () async {
-      final listId = await lists.createList('Empty list', 'de');
-      await _addEntry(vocab, 'Hand'); // in db but not the list
+  test('VocabRepository.findSessionEntries(listId:) with empty list returns nothing', () async {
+    final listId = await lists.createList('Empty list', 'de');
+    await _addEntry(vocab, 'Hand'); // in db but not the list
 
-      final now = DateTime.now().millisecondsSinceEpoch;
-      final session = await vocab.findSessionEntries(
-        listId: listId,
-        cap: 10,
-        dueBefore: now,
-      );
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final session = await vocab.findSessionEntries(
+      listId: listId,
+      cap: 10,
+      dueBefore: now,
+    );
 
-      expect(session, isEmpty);
-    },
-  );
+    expect(session, isEmpty);
+  });
 
   // â”€â”€ exportList â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 

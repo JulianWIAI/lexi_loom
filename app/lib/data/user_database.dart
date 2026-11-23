@@ -5,7 +5,7 @@
 /// (or `lemmaText + lang` for History) as the durable key; `lemmaId` is stored as
 /// a fast-lookup cache but may become stale if a pack is rebuilt.
 ///
-/// Schema version: 8
+/// Schema version: 9
 ///   v1 → v2: Favorites table removed, VocabEntries added.  Existing favorite
 ///   rows are migrated: headword and language are preserved; englishGloss is set
 ///   to '' since favorites carried no sense information.
@@ -30,6 +30,9 @@
 ///   lessons can share one "learned word" source with the vocabulary list.
 ///   vocab_lists gains a source column ('user' | 'path' | 'category') so the
 ///   Learn tab can group guided (path/category) lists separately from user lists.
+///   v8 → v9: vocab_lists gains nullable source_language metadata and the
+///   'translation' source value. Translator lists are unique per source/target
+///   pair; legacy lists stay ungrouped because their source_language is NULL.
 ///
 /// The generated companion file `user_database.g.dart` is produced by running:
 ///   flutter pub run build_runner build --delete-conflicting-outputs
@@ -169,9 +172,9 @@ class PathProgressEntries extends Table {
 
 /// User-created vocabulary lists (named collections of vocab entries).
 ///
-/// Each list is bound to one [language] so that only words of the matching
-/// language can be added.  [color] is an optional hex color string (e.g.
-/// '#FF5722') chosen by the user to tint the list chip in the vocabulary tab.
+/// Each list is bound to one target [language]. Translator lists also record
+/// [sourceLanguage], allowing the Learn tab to group target lists by the
+/// language the user started from. [color] is an optional hex color string.
 class VocabLists extends Table {
   /// Auto-generated row ID.
   IntColumn get id => integer().autoIncrement()();
@@ -179,12 +182,15 @@ class VocabLists extends Table {
   /// User-visible list name, e.g. 'Travel words'.
   TextColumn get name => text()();
 
-  /// BCP-47 language code for entries in this list, e.g. 'de'.
+  /// Target/headword BCP-47 language code, e.g. 'es' for a de → es list.
   ///
   /// Defaults to '' for lists created before schema v7 or via the unfiltered
   /// create path.  An empty language bypasses the language-mismatch check in
   /// [DriftVocabListRepository.addEntryToList].
   TextColumn get language => text().withDefault(const Constant(''))();
+
+  /// Source/known language for a Translator-created pair list; null otherwise.
+  TextColumn get sourceLanguage => text().nullable()();
 
   /// When the list was created.
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
@@ -192,12 +198,11 @@ class VocabLists extends Table {
   /// Optional hex color string for the list chip (e.g. '#FF5722').  Null = default.
   TextColumn get color => text().nullable()();
 
-  /// Where this list came from: 'user' (manually created), 'path' (auto-saved
-  /// from a path lesson or unit), or 'category' (auto-saved from a category).
+  /// Where this list came from: 'user', 'path', 'category', or 'translation'.
   ///
-  /// Added in schema v8.  Defaults to 'user' so pre-v8 rows and manual lists
-  /// behave unchanged.  The Learn tab separates "My Lists" (user) from
-  /// "Guided Lists" (path/category) using this column.
+  /// Added in schema v8; 'translation' is used from schema v9. Defaults to
+  /// 'user' so older rows and manual lists behave unchanged. The Learn tab
+  /// separates user, guided, and translation lists using this and [sourceLanguage].
   TextColumn get source => text().withDefault(const Constant('user'))();
 }
 
@@ -254,7 +259,13 @@ class History extends Table {
 /// Open with the default constructor in production; use [UserDatabase.forTesting]
 /// to inject a custom executor (in-memory SQLite) in unit tests.
 @DriftDatabase(
-  tables: [VocabEntries, History, PathProgressEntries, VocabLists, VocabListEntries],
+  tables: [
+    VocabEntries,
+    History,
+    PathProgressEntries,
+    VocabLists,
+    VocabListEntries,
+  ],
 )
 class UserDatabase extends _$UserDatabase {
   /// Opens the user database from the app documents directory.
@@ -264,7 +275,7 @@ class UserDatabase extends _$UserDatabase {
   UserDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -274,6 +285,12 @@ class UserDatabase extends _$UserDatabase {
       // Create a partial index on due_at for efficient SRS queue queries.
       await customStatement(
         'CREATE INDEX IF NOT EXISTS idx_vocab_due_at ON vocab_entries(due_at)',
+      );
+      // Pair lists must be unique; legacy lists with a NULL source stay unrestricted.
+      await customStatement(
+        'CREATE UNIQUE INDEX IF NOT EXISTS idx_vocab_translation_pair '
+        'ON vocab_lists(source_language, language) '
+        'WHERE source_language IS NOT NULL',
       );
     },
     onUpgrade: (Migrator m, int from, int to) async {
@@ -392,9 +409,8 @@ class UserDatabase extends _$UserDatabase {
 
         // Infer language from each list's linked vocab entries and either set it
         // directly (single language) or split the list (multiple languages).
-        final listRows = await customSelect(
-          'SELECT id, name FROM vocab_lists',
-        ).get();
+        final listRows = await customSelect('SELECT id, name FROM vocab_lists')
+            .get();
 
         for (final row in listRows) {
           final int listId = row.read<int>('id');
@@ -452,10 +468,9 @@ class UserDatabase extends _$UserDatabase {
               'DELETE FROM vocab_list_entries WHERE list_id = ?',
               [listId],
             );
-            await customStatement(
-              'DELETE FROM vocab_lists WHERE id = ?',
-              [listId],
-            );
+            await customStatement('DELETE FROM vocab_lists WHERE id = ?', [
+              listId,
+            ]);
           }
         }
       }
@@ -477,6 +492,18 @@ class UserDatabase extends _$UserDatabase {
         await customStatement(
           'CREATE INDEX IF NOT EXISTS idx_vocab_learned '
           'ON vocab_entries(language, learned_at, freq_rank)',
+        );
+      }
+      if (from < 9) {
+        // v8 → v9: distinguish Translator pair lists from legacy/manual lists.
+        await customStatement(
+          'ALTER TABLE vocab_lists ADD COLUMN source_language TEXT',
+        );
+        // The partial index permits multiple legacy rows with NULL source_language.
+        await customStatement(
+          'CREATE UNIQUE INDEX IF NOT EXISTS idx_vocab_translation_pair '
+          'ON vocab_lists(source_language, language) '
+          'WHERE source_language IS NOT NULL',
         );
       }
     },

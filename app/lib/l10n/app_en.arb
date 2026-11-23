@@ -1237,6 +1237,8 @@
   "learnPathNotInstalled": "Install a language pack to unlock the learning path.",
   "@learnPathNotInstalled": {"description": "Placeholder text shown in the path section when no pack is installed for the selected language."},
 
+  "learnTranslationLists": "Translation Lists",
+  "@learnTranslationLists": {"description": "Section header on the Learn tab for Translator-created lists grouped by source language."},
   "learnGuidedLists": "Guided Lists",
   "@learnGuidedLists": {"description": "Section header on the Learn tab for lists created by the learning path (source ≠ 'user')."},
   "learnGuidedListsEmpty": "Save a unit or category from the path to see it here.",

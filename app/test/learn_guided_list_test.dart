@@ -36,6 +36,7 @@ void main() {
           id: 1,
           name: 'Basics',
           language: 'en',
+          sourceLanguage: null,
           color: null,
           source: 'path',
           createdAt: DateTime(2026, 1, 1),
@@ -48,7 +49,9 @@ void main() {
           packManagerProvider.overrideWith(
             () => StubPackManagerNotifier(packManager),
           ),
-          ...fakeUserRepoOverrides(),
+          vocabRepositoryTestOverride(
+            onAdd: (language, headwordText, englishGloss) async {},
+          ),
           vocabListRepositoryTestOverride(listRepository),
         ],
         child: const MaterialApp(
@@ -63,5 +66,84 @@ void main() {
     expect(find.text('Guided Lists'), findsOneWidget);
     expect(find.text('Basics'), findsOneWidget);
     expect(find.text('My Lists'), findsNothing);
+  });
+
+  testWidgets('translation lists group by source and preselect separately', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({kPrefDictLanguage: 'en'});
+    final Database baseDb = DbBuilder.buildFromFixture('base');
+    addTearDown(baseDb.close);
+    final PackManager packManager = PackManager.forTest(
+      baseDb: baseDb,
+      packDbs: const {},
+      availableLanguages: const [],
+    );
+    final FakeVocabListRepository listRepository = FakeVocabListRepository()
+      ..addList(
+        VocabList(
+          id: 1,
+          name: '→ Español',
+          language: 'es',
+          sourceLanguage: 'de',
+          color: null,
+          source: 'translation',
+          createdAt: DateTime(2026, 1, 1),
+        ),
+      )
+      ..addList(
+        VocabList(
+          id: 2,
+          name: '→ English',
+          language: 'en',
+          sourceLanguage: 'de',
+          color: null,
+          source: 'translation',
+          createdAt: DateTime(2026, 1, 2),
+        ),
+      );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          packManagerProvider.overrideWith(
+            () => StubPackManagerNotifier(packManager),
+          ),
+          vocabRepositoryTestOverride(
+            onAdd: (language, headwordText, englishGloss) async {},
+          ),
+          vocabListRepositoryTestOverride(listRepository),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: LearnScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+
+    expect(find.text('Translation Lists'), findsOneWidget);
+    expect(find.text('Deutsch'), findsOneWidget);
+    expect(find.text('→ Español'), findsOneWidget);
+    expect(find.text('→ English'), findsOneWidget);
+
+    await tester.tap(find.text('→ Español'));
+    await tester.pumpAndSettle();
+    final Finder spanishChip = find.ancestor(
+      of: find.text('→ Español').last,
+      matching: find.byType(ChoiceChip),
+    );
+    expect(tester.widget<ChoiceChip>(spanishChip).selected, isTrue);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('→ English'));
+    await tester.pumpAndSettle();
+    final Finder englishChip = find.ancestor(
+      of: find.text('→ English').last,
+      matching: find.byType(ChoiceChip),
+    );
+    expect(tester.widget<ChoiceChip>(englishChip).selected, isTrue);
   });
 }

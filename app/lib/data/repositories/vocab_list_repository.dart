@@ -1,8 +1,8 @@
 /// Abstract interface for custom vocabulary list operations.
 ///
 /// A vocab list is a named, optionally color-coded collection of [VocabEntry]
-/// rows.  Entries may belong to any number of lists; deleting a list never
-/// deletes the underlying entries.
+/// rows. Translator pair lists retain both source and target languages so the
+/// Learn screen can group them by source. Deleting a list never deletes entries.
 ///
 /// Architecture position: data/repositories layer.
 library;
@@ -79,6 +79,22 @@ abstract class VocabListRepository {
   /// tint.  Returns the auto-generated id of the new list.
   Future<int> createList(String name, String language, {String? color});
 
+  /// Saves a translation entry in its source-to-target list.
+  ///
+  /// Creates or reuses the list identified by [sourceLanguage] and
+  /// [targetLanguage]. [entryLanguage] must be one side of that pair, allowing
+  /// the Translator's source-side save option to stay in the same list.
+  /// Returns IDs and creation flags used to undo only the new save.
+  Future<({int listId, int entryId, bool entryCreated, bool membershipCreated})>
+  saveTranslation({
+    required String listName,
+    required String sourceLanguage,
+    required String targetLanguage,
+    required String entryLanguage,
+    required String headwordText,
+    required String englishGloss,
+  });
+
   /// Renames list [id] to [name].  No-op if [id] does not exist.
   Future<void> renameList(int id, String name);
 
@@ -106,8 +122,7 @@ abstract class VocabListRepository {
   /// Re-emits whenever any list row is created, renamed, recolored or deleted.
   Stream<List<VocabList>> watchLists();
 
-  /// Stream of lists whose [VocabList.language] equals [language], ordered by
-  /// [VocabList.createdAt] ascending.
+  /// Stream of lists whose target or source language equals [language].
   ///
   /// Used by [AddToListSheet] to show only lists that accept words of the same
   /// language as the word being added.
@@ -133,7 +148,7 @@ abstract class VocabListRepository {
   /// Creates a vocab list named [name] for [language] containing [words].
   ///
   /// [source] is 'user', 'path' or 'category' — used to group lists in the
-  /// Learn tab.  If a list with the same [name] and [language] already exists,
+  /// Learn tab. If a list with the same [name] and [language] already exists,
   /// reuses its id, updates its source and adds any missing words;
   /// [alreadyExisted] will be true in that case. Each word is inserted into
   /// vocab_entries when absent before being added to the list, preserving
@@ -143,6 +158,6 @@ abstract class VocabListRepository {
     required String language,
     required String source,
     required List<({String headwordText, String englishGloss, int? freqRank})>
-        words,
+    words,
   });
 }
