@@ -30,6 +30,7 @@ import '../../services/translator_language.dart';
 import '../practice/practice_session_args.dart';
 import '../practice/practice_start_sheet.dart';
 import 'learn_japanese_card.dart';
+import 'custom_vocab_card_sheet.dart';
 import 'path/path_section.dart';
 
 /// Total number of saved vocab entries (all languages, no filter).
@@ -89,6 +90,13 @@ class LearnScreen extends ConsumerWidget {
     // The learning path is only available for non-English dictionary languages.
     final String? dictLang = ref.watch(dictLanguageProvider).asData?.value;
     final bool showPath = dictLang != null && dictLang != 'en';
+    final List<String> preferredTargets =
+        ref.watch(targetLanguagesProvider).asData?.value ?? const [];
+    final String defaultCardSource = dictLang ?? 'en';
+    final String defaultCardTarget = _preferredTargetLanguage(
+      defaultCardSource,
+      preferredTargets,
+    );
 
     // Keep ordinary and guided lists scoped to the dictionary language.
     // Translator pair lists are grouped separately by their source language.
@@ -156,6 +164,21 @@ class LearnScreen extends ConsumerWidget {
             subtitle: 'Browse and manage your saved words',
             onTap: () => context.pushNamed(kRouteVocab),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: FilledButton.tonalIcon(
+                onPressed: () => _openCustomVocabCard(
+                  context,
+                  defaultCardSource,
+                  defaultCardTarget,
+                ),
+                icon: const Icon(Icons.add),
+                label: Text(l10n.learnNewCard),
+              ),
+            ),
+          ),
 
           // ── My Lists ──────────────────────────────────────────────────────
           if (userLists.isNotEmpty) ...[
@@ -213,6 +236,11 @@ class LearnScreen extends ConsumerWidget {
                       list: list,
                       onTap: () =>
                           _openPracticeSheetForList(context, vocabTotal, list),
+                      onAddCard: () => _openCustomVocabCard(
+                        context,
+                        list.sourceLanguage!,
+                        list.language,
+                      ),
                     ),
                 ],
               ),
@@ -275,6 +303,35 @@ class LearnScreen extends ConsumerWidget {
       context.pushNamed(kRoutePractice, extra: args);
     }
   }
+
+  /// Opens a keyboard-safe custom-card form and reports a successful save.
+  Future<void> _openCustomVocabCard(
+    BuildContext context,
+    String sourceLanguage,
+    String targetLanguage,
+  ) async {
+    final bool? saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (BuildContext sheetContext) => AnimatedPadding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+        ),
+        duration: const Duration(milliseconds: 150),
+        curve: Curves.easeOut,
+        child: CustomVocabCardSheet(
+          initialSourceLanguage: sourceLanguage,
+          initialTargetLanguage: targetLanguage,
+        ),
+      ),
+    );
+    if (saved == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context)!.customCardSaved)),
+      );
+    }
+  }
 }
 
 /// Returns the display name for a translator-supported language code.
@@ -283,6 +340,19 @@ String _translatorLanguageName(String code) {
     if (language.code == code) return language.name;
   }
   return code;
+}
+
+/// Chooses a configured target that differs from [source], or a catalog fallback.
+String _preferredTargetLanguage(String source, List<String> preferred) {
+  for (final String code in preferred) {
+    if (code != source &&
+        TranslatorLanguage.catalog.any((language) => language.code == code)) {
+      return code;
+    }
+  }
+  return TranslatorLanguage.catalog
+      .firstWhere((language) => language.code != source)
+      .code;
 }
 
 // ── Private helper widgets ────────────────────────────────────────────────────
@@ -314,10 +384,11 @@ class _SectionHeader extends StatelessWidget {
 /// Shows the list name, word count, and how many words have been learned.
 /// Tapping opens the practice start sheet with this list pre-selected.
 class _ListCard extends ConsumerWidget {
-  const _ListCard({required this.list, required this.onTap});
+  const _ListCard({required this.list, required this.onTap, this.onAddCard});
 
   final VocabList list;
   final VoidCallback onTap;
+  final VoidCallback? onAddCard;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -344,7 +415,19 @@ class _ListCard extends ConsumerWidget {
               ? l10n.learnListProgress(learnedCount, wordCount)
               : l10n.learnListWords(wordCount),
         ),
-        trailing: const Icon(Icons.chevron_right),
+        trailing: onAddCard == null
+            ? const Icon(Icons.chevron_right)
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: AppLocalizations.of(context)!.learnAddCustomCard,
+                    onPressed: onAddCard,
+                    icon: const Icon(Icons.add_card_outlined),
+                  ),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
         onTap: onTap,
       ),
     );

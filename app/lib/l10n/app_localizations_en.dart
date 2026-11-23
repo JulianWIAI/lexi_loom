@@ -1053,6 +1053,63 @@ class AppLocalizationsEn extends AppLocalizations {
       'Save a unit or category from the path to see it here.';
 
   @override
+  String get learnNewCard => 'New card';
+
+  @override
+  String get learnAddCustomCard => 'Add custom card';
+
+  @override
+  String get customCardTitle => 'Create custom card';
+
+  @override
+  String customCardTargetListName(String language) {
+    return '→ $language';
+  }
+
+  @override
+  String get customCardSourceLanguage => 'Known / source language';
+
+  @override
+  String get customCardTargetLanguage => 'Target language';
+
+  @override
+  String get customCardRequiredHint => 'Fields marked * are required.';
+
+  @override
+  String get customCardSourceWord => 'Word in known language';
+
+  @override
+  String get customCardTargetWord => 'Word in target language';
+
+  @override
+  String get customCardCategory => 'Category (optional)';
+
+  @override
+  String get customCardDefinition => 'Definition (optional)';
+
+  @override
+  String get customCardWordType => 'Word type (optional)';
+
+  @override
+  String get customCardExampleSentence => 'Example sentence (optional)';
+
+  @override
+  String get customCardSave => 'Save card';
+
+  @override
+  String get customCardRequired => 'This field is required.';
+
+  @override
+  String get customCardLanguagesMustDiffer => 'Choose two different languages.';
+
+  @override
+  String get customCardSaved => 'Custom card saved';
+
+  @override
+  String get customCardSaveError =>
+      'Couldn\'t save the card. Please try again.';
+
+  @override
   String learnListProgress(int learned, int total) {
     return '$learned / $total learned';
   }

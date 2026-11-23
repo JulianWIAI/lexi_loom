@@ -89,6 +89,19 @@ class FakeVocabListRepository implements VocabListRepository {
     })
   >
   translationSaves = [];
+  final List<
+    ({
+      String sourceLanguage,
+      String targetLanguage,
+      String sourceWord,
+      String targetWord,
+      String? categoryName,
+      String? definition,
+      String? wordType,
+      String? exampleSentence,
+    })
+  >
+  customCardSaves = [];
 
   /// Inserts a list directly for testing purposes; bypasses [createList].
   void addList(VocabList list) => _lists.add(list);
@@ -160,6 +173,39 @@ class FakeVocabListRepository implements VocabListRepository {
       entryId: translationSaves.length,
       entryCreated: true,
       membershipCreated: true,
+    );
+  }
+
+  @override
+  Future<({int listId, int entryId, bool entryCreated, bool membershipCreated})>
+  saveCustomCard({
+    required String listName,
+    required String sourceLanguage,
+    required String targetLanguage,
+    required String sourceWord,
+    required String targetWord,
+    String? categoryName,
+    String? definition,
+    String? wordType,
+    String? exampleSentence,
+  }) async {
+    customCardSaves.add((
+      sourceLanguage: sourceLanguage,
+      targetLanguage: targetLanguage,
+      sourceWord: sourceWord,
+      targetWord: targetWord,
+      categoryName: categoryName,
+      definition: definition,
+      wordType: wordType,
+      exampleSentence: exampleSentence,
+    ));
+    return saveTranslation(
+      listName: listName,
+      sourceLanguage: sourceLanguage,
+      targetLanguage: targetLanguage,
+      entryLanguage: targetLanguage,
+      headwordText: targetWord,
+      englishGloss: sourceWord,
     );
   }
 

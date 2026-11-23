@@ -124,9 +124,43 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 5));
 
     expect(find.text('Translation Lists'), findsOneWidget);
+    expect(find.text('New card'), findsOneWidget);
     expect(find.text('Deutsch'), findsOneWidget);
     expect(find.text('→ Español'), findsOneWidget);
     expect(find.text('→ English'), findsOneWidget);
+
+    final Finder addCardButton = find.byIcon(Icons.add_card_outlined).last;
+    await tester.ensureVisible(addCardButton);
+    await tester.tap(addCardButton);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<DropdownButtonFormField<String>>(
+            find.descendant(
+              of: find.byKey(
+                const ValueKey<String>('custom-card-source-language'),
+              ),
+              matching: find.byType(DropdownButtonFormField<String>),
+            ),
+          )
+          .initialValue,
+      'de',
+    );
+    expect(
+      tester
+          .widget<DropdownButtonFormField<String>>(
+            find.descendant(
+              of: find.byKey(
+                const ValueKey<String>('custom-card-target-language'),
+              ),
+              matching: find.byType(DropdownButtonFormField<String>),
+            ),
+          )
+          .initialValue,
+      'es',
+    );
+    Navigator.of(tester.element(find.text('Create custom card'))).pop();
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('→ Español'));
     await tester.pumpAndSettle();

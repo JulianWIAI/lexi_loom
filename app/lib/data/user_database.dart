@@ -5,7 +5,7 @@
 /// (or `lemmaText + lang` for History) as the durable key; `lemmaId` is stored as
 /// a fast-lookup cache but may become stale if a pack is rebuilt.
 ///
-/// Schema version: 9
+/// Schema version: 10
 ///   v1 → v2: Favorites table removed, VocabEntries added.  Existing favorite
 ///   rows are migrated: headword and language are preserved; englishGloss is set
 ///   to '' since favorites carried no sense information.
@@ -33,6 +33,8 @@
 ///   v8 → v9: vocab_lists gains nullable source_language metadata and the
 ///   'translation' source value. Translator lists are unique per source/target
 ///   pair; legacy lists stay ungrouped because their source_language is NULL.
+///   v9 → v10: vocab_entries gains nullable word_type and example_sentence
+///   fields for user-created vocabulary cards.
 ///
 /// The generated companion file `user_database.g.dart` is produced by running:
 ///   flutter pub run build_runner build --delete-conflicting-outputs
@@ -83,6 +85,9 @@ class VocabEntries extends Table {
   /// Human-readable sense label; reserved for future UI use.
   TextColumn get senseLabel => text().nullable()();
 
+  /// Optional part of speech or word type entered on a custom card.
+  TextColumn get wordType => text().nullable()();
+
   /// Long-form sense definition, e.g. "body part at the end of the arm".
   ///
   /// Stores the definition text separately from [englishGloss] so the headword
@@ -93,6 +98,9 @@ class VocabEntries extends Table {
 
   /// Category display name, e.g. 'Finance'.  Null = uncategorised.
   TextColumn get categoryName => text().nullable()();
+
+  /// Optional example sentence supplied with a custom card.
+  TextColumn get exampleSentence => text().nullable()();
 
   /// When this entry was added to the vocabulary list.
   DateTimeColumn get addedAt => dateTime().withDefault(currentDateAndTime)();
@@ -275,7 +283,7 @@ class UserDatabase extends _$UserDatabase {
   UserDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -504,6 +512,15 @@ class UserDatabase extends _$UserDatabase {
           'CREATE UNIQUE INDEX IF NOT EXISTS idx_vocab_translation_pair '
           'ON vocab_lists(source_language, language) '
           'WHERE source_language IS NOT NULL',
+        );
+      }
+      if (from < 10) {
+        // v9 → v10: preserve custom-card word type and example sentence fields.
+        await customStatement(
+          'ALTER TABLE vocab_entries ADD COLUMN word_type TEXT',
+        );
+        await customStatement(
+          'ALTER TABLE vocab_entries ADD COLUMN example_sentence TEXT',
         );
       }
     },

@@ -235,3 +235,11 @@ WHERE lemma_id = ? AND relation = 'syn'
 - The app must support the **current** version and may optionally support one
   previous version for in-place upgrades.
 - The pipeline never writes packs of mixed versions in a single export run.
+
+## User database version 10
+
+The user database is separate from the dictionary-pack schema above.
+
+**v9 → v10:** `vocab_entries` gains nullable `word_type` and
+`example_sentence` columns for custom vocabulary cards. Existing entries are
+preserved and receive `NULL` for both fields.

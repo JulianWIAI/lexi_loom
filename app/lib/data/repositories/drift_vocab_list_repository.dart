@@ -43,6 +43,52 @@ class DriftVocabListRepository implements VocabListRepository {
     required String entryLanguage,
     required String headwordText,
     required String englishGloss,
+  }) => _savePairEntry(
+    listName: listName,
+    sourceLanguage: sourceLanguage,
+    targetLanguage: targetLanguage,
+    entryLanguage: entryLanguage,
+    headwordText: headwordText,
+    englishGloss: englishGloss,
+  );
+
+  @override
+  Future<({int listId, int entryId, bool entryCreated, bool membershipCreated})>
+  saveCustomCard({
+    required String listName,
+    required String sourceLanguage,
+    required String targetLanguage,
+    required String sourceWord,
+    required String targetWord,
+    String? categoryName,
+    String? definition,
+    String? wordType,
+    String? exampleSentence,
+  }) => _savePairEntry(
+    listName: listName,
+    sourceLanguage: sourceLanguage,
+    targetLanguage: targetLanguage,
+    entryLanguage: targetLanguage,
+    headwordText: targetWord,
+    englishGloss: sourceWord,
+    categoryName: categoryName,
+    definition: definition,
+    wordType: wordType,
+    exampleSentence: exampleSentence,
+  );
+
+  Future<({int listId, int entryId, bool entryCreated, bool membershipCreated})>
+  _savePairEntry({
+    required String listName,
+    required String sourceLanguage,
+    required String targetLanguage,
+    required String entryLanguage,
+    required String headwordText,
+    required String englishGloss,
+    String? categoryName,
+    String? definition,
+    String? wordType,
+    String? exampleSentence,
   }) async {
     if (sourceLanguage == targetLanguage) {
       throw ArgumentError.value(
@@ -97,8 +143,25 @@ class DriftVocabListRepository implements VocabListRepository {
                 language: entryLanguage,
                 headwordText: headwordText,
                 englishGloss: Value(englishGloss),
+                categoryName: Value(categoryName),
+                senseDefinition: Value(definition),
+                wordType: Value(wordType),
+                exampleSentence: Value(exampleSentence),
               ),
             );
+      } else {
+        await (_db.update(
+          _db.vocabEntries,
+        )..where((row) => row.id.equals(existingEntry.id))).write(
+          VocabEntriesCompanion(
+            categoryName: Value(categoryName ?? existingEntry.categoryName),
+            senseDefinition: Value(definition ?? existingEntry.senseDefinition),
+            wordType: Value(wordType ?? existingEntry.wordType),
+            exampleSentence: Value(
+              exampleSentence ?? existingEntry.exampleSentence,
+            ),
+          ),
+        );
       }
 
       final VocabEntry entry =
@@ -278,6 +341,8 @@ class DriftVocabListRepository implements VocabListRepository {
         englishGloss: e.englishGloss,
         senseDefinition: e.senseDefinition,
         categoryName: e.categoryName,
+        wordType: e.wordType,
+        exampleSentence: e.exampleSentence,
         addedAt: e.addedAt,
       );
     }).toList();

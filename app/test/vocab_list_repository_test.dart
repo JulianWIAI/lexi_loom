@@ -221,6 +221,56 @@ void main() {
     });
   });
 
+  test(
+    'custom cards persist optional details in their target pair list',
+    () async {
+      final saved = await lists.saveCustomCard(
+        listName: '→ Español',
+        sourceLanguage: 'de',
+        targetLanguage: 'es',
+        sourceWord: 'die Katze',
+        targetWord: 'gato',
+        categoryName: 'Animals',
+        definition: 'A small domesticated feline.',
+        wordType: 'Noun',
+        exampleSentence: 'El gato duerme.',
+      );
+
+      final DriftVocabListRepository reloadedLists = DriftVocabListRepository(
+        db,
+      );
+      final VocabList pairList = (await reloadedLists.watchLists().first)
+          .singleWhere(
+            (list) =>
+                list.sourceLanguage == 'de' &&
+                list.language == 'es' &&
+                list.name == '→ Español',
+          );
+      final VocabEntry entry =
+          (await reloadedLists.watchEntriesForList(pairList.id).first).single;
+
+      expect(pairList.id, saved.listId);
+      expect(entry.id, saved.entryId);
+      expect(entry.language, 'es');
+      expect(entry.headwordText, 'gato');
+      expect(entry.englishGloss, 'die Katze');
+      expect(entry.categoryName, 'Animals');
+      expect(entry.senseDefinition, 'A small domesticated feline.');
+      expect(entry.wordType, 'Noun');
+      expect(entry.exampleSentence, 'El gato duerme.');
+
+      final session = await vocab.findSessionEntries(
+        listId: pairList.id,
+        cap: 10,
+        dueBefore: DateTime.now().millisecondsSinceEpoch,
+      );
+      expect(session.map((word) => word.headwordText), ['gato']);
+      final exported = await reloadedLists.exportList(pairList.id);
+      expect(exported.entries.single.wordType, 'Noun');
+      expect(exported.entries.single.exampleSentence, 'El gato duerme.');
+    },
+  );
+
   // â”€â”€ Delete-entry cascade â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   test(

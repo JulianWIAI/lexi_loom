@@ -305,3 +305,10 @@ here with its date, rationale, and alternatives considered.
 **Rationale:** A language-only list key mixes translations with different directions, while storing both pair codes makes them independently visible and practiceable. Existing lists retain a null source language and keep their current behavior.
 **Alternatives considered:** Encode the pair in the list name only — rejected because names are user-editable and cannot reliably drive grouping or membership validation. Add pair metadata to every vocab entry — rejected because one saved entry can belong to multiple source-language lists.
 **Follow-up:** Translation lists should remain separately selectable in practice; entry-level source/target presentation can be refined if pair-specific practice labels are added later.
+
+## 2026-11-24 — Custom vocabulary cards in language-pair lists
+
+**Decision:** Bump the user database to schema v10 with nullable `word_type` and `example_sentence` columns. Custom cards store the target word as the headword, the known/source word as its gloss, and reuse the existing category and definition columns. Saving creates or reuses the corresponding source-to-target list and preserves existing review state.
+**Rationale:** The existing pair-list schema already supports independent practice by source and target language. Keeping the target word as the headword makes custom entries available to existing vocabulary and practice flows; dedicated nullable columns retain the two optional fields without encoding them into notes.
+**Alternatives considered:** Put word type and example sentence into the free-form note — rejected because they would not remain separately queryable or displayable. Create a separate custom-card table — rejected because it would duplicate vocabulary and spaced-repetition membership behavior.
+**Follow-up:** Existing v9 databases receive the two nullable columns during the v9-to-v10 migration.

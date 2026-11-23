@@ -1928,6 +1928,114 @@ abstract class AppLocalizations {
   /// **'Save a unit or category from the path to see it here.'**
   String get learnGuidedListsEmpty;
 
+  /// Action in Learn to create a custom vocabulary card.
+  ///
+  /// In en, this message translates to:
+  /// **'New card'**
+  String get learnNewCard;
+
+  /// Tooltip for adding a custom card directly to a source-to-target vocabulary list.
+  ///
+  /// In en, this message translates to:
+  /// **'Add custom card'**
+  String get learnAddCustomCard;
+
+  /// Title of the custom vocabulary card sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Create custom card'**
+  String get customCardTitle;
+
+  /// Name of the target-language child list for a custom card.
+  ///
+  /// In en, this message translates to:
+  /// **'→ {language}'**
+  String customCardTargetListName(String language);
+
+  /// Language selector label for the known/source side of a custom card.
+  ///
+  /// In en, this message translates to:
+  /// **'Known / source language'**
+  String get customCardSourceLanguage;
+
+  /// Language selector label for the target side of a custom card.
+  ///
+  /// In en, this message translates to:
+  /// **'Target language'**
+  String get customCardTargetLanguage;
+
+  /// Hint explaining the required-field marker on the custom card form.
+  ///
+  /// In en, this message translates to:
+  /// **'Fields marked * are required.'**
+  String get customCardRequiredHint;
+
+  /// Required source-side word field on a custom card.
+  ///
+  /// In en, this message translates to:
+  /// **'Word in known language'**
+  String get customCardSourceWord;
+
+  /// Required target-side word field on a custom card.
+  ///
+  /// In en, this message translates to:
+  /// **'Word in target language'**
+  String get customCardTargetWord;
+
+  /// Optional category field on a custom card.
+  ///
+  /// In en, this message translates to:
+  /// **'Category (optional)'**
+  String get customCardCategory;
+
+  /// Optional definition field on a custom card.
+  ///
+  /// In en, this message translates to:
+  /// **'Definition (optional)'**
+  String get customCardDefinition;
+
+  /// Optional part-of-speech field on a custom card.
+  ///
+  /// In en, this message translates to:
+  /// **'Word type (optional)'**
+  String get customCardWordType;
+
+  /// Optional example sentence field on a custom card.
+  ///
+  /// In en, this message translates to:
+  /// **'Example sentence (optional)'**
+  String get customCardExampleSentence;
+
+  /// Submit action for the custom vocabulary card form.
+  ///
+  /// In en, this message translates to:
+  /// **'Save card'**
+  String get customCardSave;
+
+  /// Validation message for required custom card fields.
+  ///
+  /// In en, this message translates to:
+  /// **'This field is required.'**
+  String get customCardRequired;
+
+  /// Validation message when source and target languages match.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose two different languages.'**
+  String get customCardLanguagesMustDiffer;
+
+  /// Snackbar after successfully saving a custom vocabulary card.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom card saved'**
+  String get customCardSaved;
+
+  /// User-friendly error shown when saving a custom vocabulary card fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the card. Please try again.'**
+  String get customCardSaveError;
+
   /// Progress subtitle on a vocab-list card showing how many words have been learned.
   ///
   /// In en, this message translates to:

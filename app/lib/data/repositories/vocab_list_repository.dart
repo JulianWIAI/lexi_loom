@@ -26,6 +26,8 @@ class VocabListExportEntry {
     required this.addedAt,
     this.senseDefinition,
     this.categoryName,
+    this.wordType,
+    this.exampleSentence,
   });
 
   /// BCP-47 language code, e.g. 'de'.
@@ -42,6 +44,12 @@ class VocabListExportEntry {
 
   /// Category display name; null if uncategorised.
   final String? categoryName;
+
+  /// Optional part of speech or word type entered on a custom card.
+  final String? wordType;
+
+  /// Optional example sentence supplied with a custom card.
+  final String? exampleSentence;
 
   /// When this entry was added to the vocabulary (from [VocabEntry.addedAt]).
   final DateTime addedAt;
@@ -93,6 +101,24 @@ abstract class VocabListRepository {
     required String entryLanguage,
     required String headwordText,
     required String englishGloss,
+  });
+
+  /// Saves a user-created card into its source-to-target language list.
+  ///
+  /// The target word becomes the vocabulary headword and the known-language
+  /// word becomes its gloss. Optional learning metadata is stored with the
+  /// entry. Existing matching entries keep their review state.
+  Future<({int listId, int entryId, bool entryCreated, bool membershipCreated})>
+  saveCustomCard({
+    required String listName,
+    required String sourceLanguage,
+    required String targetLanguage,
+    required String sourceWord,
+    required String targetWord,
+    String? categoryName,
+    String? definition,
+    String? wordType,
+    String? exampleSentence,
   });
 
   /// Renames list [id] to [name].  No-op if [id] does not exist.
