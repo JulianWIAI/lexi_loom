@@ -2,9 +2,8 @@
 ///
 /// Displays per-session counts (correct, almost, wrong, mastered), an optional
 /// "practicing from list" subtitle when a list filter was active, and a "Done"
-/// button that pops back to the Vocab tab.  Presented inline inside
-/// [PracticeScreen]'s Scaffold so the AppBar and progress bar disappear and
-/// only the summary body is shown.
+/// button that starts another round from the same deck. Presented inline
+/// inside [PracticeScreen]'s Scaffold after all items are answered.
 ///
 /// Architecture position: features/practice layer.
 library;
@@ -32,7 +31,7 @@ class SessionSummaryScreen extends ConsumerWidget {
   /// The completed session state used to display counts.
   final PracticeSessionState state;
 
-  /// Called when the user taps "Done".
+  /// Called when the user taps "Done" to reset the completed deck.
   final VoidCallback onDone;
 
   @override
@@ -42,8 +41,7 @@ class SessionSummaryScreen extends ConsumerWidget {
     final int total = state.items.length;
 
     // Show "List: {name}" subtitle when practicing from a specific list.
-    final String? listName =
-        ref.watch(practiceSessionArgsProvider).listName;
+    final String? listName = ref.watch(practiceSessionArgsProvider).listName;
 
     return Center(
       child: Padding(

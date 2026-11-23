@@ -3,9 +3,8 @@
 /// Verifies that:
 ///   1. The practice route is pushed (the vocab screen remains on the stack),
 ///      so the AppBar back button is present.
-///   2. After completing a session the "Done" button on the summary screen
-///      pops back to the previous screen.
-///   3. The AppBar BackButton also pops back.
+///   2. The summary screen's "Done" button starts a fresh round.
+///   3. The AppBar BackButton pops back to the previous screen.
 ///
 /// Root cause: the vocab FAB previously used `context.goNamed()` which
 /// *replaces* the router stack, leaving nothing below the practice screen for
@@ -201,6 +200,7 @@ Widget _buildApp() {
             practiceSessionArgsProvider.overrideWithValue(
               const PracticeSessionArgs(),
             ),
+            practiceSessionProvider.overrideWith(_CompletedSessionNotifier.new),
           ],
           child: const PracticeScreen(),
         ),
@@ -230,9 +230,7 @@ Widget _buildApp() {
 
 void main() {
   group('Practice navigation — push/pop contract', () {
-    testWidgets('Done button on summary screen pops back to previous screen', (
-      tester,
-    ) async {
+    testWidgets('Done starts a fresh round from card one', (tester) async {
       await tester.pumpWidget(_buildApp());
       await tester.pumpAndSettle();
 
@@ -247,12 +245,19 @@ void main() {
       expect(find.text('Session Complete'), findsOneWidget);
       expect(find.text('Done'), findsOneWidget);
 
-      // Tap "Done" — should pop back to home.
+      // Tap "Done" — the completed deck should reset without leaving Practice.
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Start'), findsOneWidget);
       expect(find.text('Session Complete'), findsNothing);
+      expect(find.text('1 / 1'), findsOneWidget);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(PracticeScreen)),
+      );
+      final restarted = container.read(practiceSessionProvider).asData!.value;
+      expect(restarted.currentIndex, 0);
+      expect(restarted.correctCount, 0);
+      expect(restarted.wrongCount, 0);
     });
 
     testWidgets(

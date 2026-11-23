@@ -52,11 +52,14 @@ class SessionItem {
   bool get isAnswered => answer != SessionAnswer.unanswered;
 
   /// Returns a copy with [answer] and optionally [becameMastered] updated.
-  SessionItem withAnswer(SessionAnswer a, {bool mastered = false}) =>
-      SessionItem(
-        entry: entry,
-        answer: a,
-        becameMastered: mastered,
-        choiceOptions: choiceOptions,
-      );
+  SessionItem withAnswer(
+    SessionAnswer a, {
+    bool mastered = false,
+    VocabEntry? entry,
+  }) => SessionItem(
+    entry: entry ?? this.entry,
+    answer: a,
+    becameMastered: mastered,
+    choiceOptions: choiceOptions,
+  );
 }

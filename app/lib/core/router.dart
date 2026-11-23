@@ -266,7 +266,10 @@ final GoRouter appRouter = GoRouter(
         final args =
             state.extra as PracticeSessionArgs? ?? const PracticeSessionArgs();
         return ProviderScope(
-          overrides: [practiceSessionArgsProvider.overrideWithValue(args)],
+          overrides: [
+            practiceSessionArgsProvider.overrideWithValue(args),
+            practiceSessionProvider.overrideWith(PracticeSessionNotifier.new),
+          ],
           child: const PracticeScreen(),
         );
       },

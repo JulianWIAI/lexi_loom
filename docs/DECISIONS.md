@@ -170,3 +170,13 @@ here with its date, rationale, and alternatives considered.
 **Alternatives considered:** Sending romaji directly to ML Kit — rejected because the input is not reliably recognized as Japanese. Guessing a reading from the kanji — rejected because kanji readings are ambiguous.
 
 **Follow-up:** Japanese pack coverage determines whether machine-translated Japanese headwords can show a reading; sentence results without a pack reading remain in the returned script.
+
+## 2026-11-23 — Repeating practice rounds
+
+**Decision:** Practice route scopes its notifier per navigation push. The summary screen's Done action resets the completed deck to card 1 with fresh answer flags and zeroed counts; it retains each entry's latest saved SRS state. The AppBar back button remains the exit path.
+
+**Rationale:** A completed notifier must not leak into a later route instance, and learners need an immediate repeat path even when SRS has scheduled those cards for a future review. Reading the latest persisted entry before each SRS update prevents repeated rounds from calculating against stale review state.
+
+**Alternatives considered:** Rebuild only from the due queue — rejected because immediately reviewed cards are intentionally not due yet. Popping on Done — rejected because it cannot start another round without an extra navigation step.
+
+**Follow-up:** Reopening Practice creates a fresh route-scoped session and follows the normal due/new selection rules; Done on the completed screen repeats the exact deck immediately.

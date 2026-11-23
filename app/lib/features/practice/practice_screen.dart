@@ -5,9 +5,9 @@
 /// [PracticeSessionState.effectiveMode].  When [PracticeSessionState.isComplete]
 /// is true the body switches to [SessionSummaryScreen].
 ///
-/// **Routing**: the [PracticeScreen] must be wrapped in a [ProviderScope] that
-/// overrides [practiceSessionArgsProvider] with the session's filter args —
-/// this is done by the route builder in [router.dart].
+/// **Routing**: the [PracticeScreen] is wrapped in a [ProviderScope] that
+/// overrides its filter args and session notifier in [router.dart], giving
+/// each route push an independent session.
 ///
 /// Architecture position: features/practice layer.
 library;
@@ -53,7 +53,10 @@ class PracticeScreen extends ConsumerWidget {
             return _EmptySessionView();
           }
           return state.isComplete
-              ? SessionSummaryScreen(state: state, onDone: () => context.pop())
+              ? SessionSummaryScreen(
+                  state: state,
+                  onDone: ref.read(practiceSessionProvider.notifier).restart,
+                )
               : _SessionBody(state: state);
         },
       ),
@@ -71,14 +74,28 @@ class _ProgressBar extends StatelessWidget implements PreferredSizeWidget {
   final PracticeSessionState state;
 
   @override
-  Size get preferredSize => const Size.fromHeight(4);
+  Size get preferredSize => const Size.fromHeight(24);
 
   @override
   Widget build(BuildContext context) {
     final double progress = state.items.isEmpty
         ? 0
         : state.currentIndex / state.items.length;
-    return LinearProgressIndicator(value: progress, minHeight: 4);
+    final int displayedIndex = state.items.isEmpty
+        ? 0
+        : (state.currentIndex + 1).clamp(1, state.items.length);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          Text('$displayedIndex / ${state.items.length}'),
+          const SizedBox(width: 12),
+          Expanded(
+            child: LinearProgressIndicator(value: progress, minHeight: 4),
+          ),
+        ],
+      ),
+    );
   }
 }
 

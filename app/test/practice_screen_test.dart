@@ -23,6 +23,7 @@ import 'package:lexi_loom/data/settings_providers.dart';
 import 'package:lexi_loom/data/user_database.dart';
 import 'package:lexi_loom/data/user_database_provider.dart';
 import 'package:lexi_loom/features/practice/practice_screen.dart';
+import 'package:lexi_loom/features/practice/practice_session_notifier.dart';
 import 'package:lexi_loom/l10n/app_localizations.dart';
 import 'package:lexi_loom/services/settings_service.dart';
 import 'package:lexi_loom/services/srs_service.dart';
@@ -282,7 +283,9 @@ void main() {
         //   4. answerFlashcard → updateSrs runs in the same microtask batch
         //   5. pumpAndSettle → drains any state-rebuild frames
         await tester.tap(find.text('Got it'));
-        await tester.pump(const Duration(milliseconds: 400)); // cover 300ms slide
+        await tester.pump(
+          const Duration(milliseconds: 400),
+        ); // cover 300ms slide
         await tester.pumpAndSettle(); // settle state-rebuild frames
 
         // updateSrs must have been called exactly once with the entry's id.
@@ -302,7 +305,9 @@ void main() {
         await tester.tap(find.widgetWithText(FilledButton, 'Tap to reveal'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Got it'));
-        await tester.pump(const Duration(milliseconds: 400)); // cover 300ms slide
+        await tester.pump(
+          const Duration(milliseconds: 400),
+        ); // cover 300ms slide
         await tester.pumpAndSettle(); // settle remaining frames
 
         // The screen must still be alive (no uncaught exception / error state).
@@ -311,5 +316,37 @@ void main() {
         expect(repo.updatedIds, [99]);
       },
     );
+
+    testWidgets('Done resets a completed round to the first unanswered card', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        sessionEntries: [_entry(77, headword: 'Hand', gloss: 'hand')],
+      );
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Tap to reveal'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Got it'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Session Complete'), findsOneWidget);
+      expect(find.text('Correct: 1'), findsOneWidget);
+
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Session Complete'), findsNothing);
+      expect(find.text('1 / 1'), findsOneWidget);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(PracticeScreen)),
+      );
+      final restarted = container.read(practiceSessionProvider).asData!.value;
+      expect(restarted.currentIndex, 0);
+      expect(restarted.correctCount, 0);
+      expect(restarted.wrongCount, 0);
+      expect(restarted.currentItem!.isAnswered, isFalse);
+    });
   });
 }

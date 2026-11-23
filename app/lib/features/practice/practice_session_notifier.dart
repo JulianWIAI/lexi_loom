@@ -185,10 +185,8 @@ class PracticeSessionNotifier extends AsyncNotifier<PracticeSessionState> {
       // in kanji, kana or romaji.  Accept all three representations so the user
       // is not penalised for a valid kana/romaji answer to a kanji headword.
       final String? reading = await ref.read(
-        headwordReadingProvider((
-          text: entry.headwordText,
-          langCode: 'ja',
-        )).future,
+        headwordReadingProvider((text: entry.headwordText, langCode: 'ja'))
+            .future,
       );
       final List<String> accepted = [entry.headwordText];
       if (reading != null) {
@@ -231,10 +229,8 @@ class PracticeSessionNotifier extends AsyncNotifier<PracticeSessionState> {
       // Dictation for Japanese: user heard kanji TTS and must write it back.
       // Accept kanji, kana, or romaji — the user may not be able to input kanji.
       final String? reading = await ref.read(
-        headwordReadingProvider((
-          text: entry.headwordText,
-          langCode: 'ja',
-        )).future,
+        headwordReadingProvider((text: entry.headwordText, langCode: 'ja'))
+            .future,
       );
       final List<String> accepted = [entry.headwordText];
       if (reading != null) {
@@ -269,6 +265,27 @@ class PracticeSessionNotifier extends AsyncNotifier<PracticeSessionState> {
     );
   }
 
+  /// Starts another round using the completed deck and resets session scores.
+  ///
+  /// Each entry keeps its latest persisted SRS state, while answer flags and
+  /// the cursor are cleared for a fresh practice round.
+  void restart() {
+    final PracticeSessionState? s = state.asData?.value;
+    if (s == null || !s.isComplete || s.items.isEmpty) return;
+
+    final List<SessionItem> resetItems = [
+      for (final SessionItem item in s.items)
+        SessionItem(entry: item.entry, choiceOptions: item.choiceOptions),
+    ];
+    state = AsyncData(
+      s.copyWith(
+        items: List.unmodifiable(resetItems),
+        currentIndex: 0,
+        flipped: false,
+      ),
+    );
+  }
+
   // ── Private helpers ─────────────────────────────────────────────────────────
 
   /// Applies an SRS update and updates the items list.
@@ -288,15 +305,27 @@ class PracticeSessionNotifier extends AsyncNotifier<PracticeSessionState> {
     final settingsSvc = await ref.read(settingsServiceProvider.future);
     final SrsService srs = _buildSrsService(settingsSvc);
     final VocabRepository repo = ref.read(vocabRepositoryProvider);
+    final List<VocabEntry> savedEntries = await repo.findByWord(
+      item.entry.language,
+      item.entry.headwordText,
+    );
+    final VocabEntry currentEntry = savedEntries.firstWhere(
+      (VocabEntry entry) => entry.id == item.entry.id,
+      orElse: () => item.entry,
+    );
 
     final SrsUpdate update = srsCorrect
-        ? srs.applyCorrect(item.entry)
-        : srs.applyWrong(item.entry);
-    await repo.updateSrs(item.entry.id, update);
+        ? srs.applyCorrect(currentEntry)
+        : srs.applyWrong(currentEntry);
+    await repo.updateSrs(currentEntry.id, update);
 
     final bool mastered = update.masteredAtMs != null;
     final updatedItems = List<SessionItem>.from(s.items);
-    updatedItems[s.currentIndex] = item.withAnswer(answer, mastered: mastered);
+    updatedItems[s.currentIndex] = item.withAnswer(
+      answer,
+      mastered: mastered,
+      entry: currentEntry,
+    );
 
     state = AsyncData(
       s.copyWith(
