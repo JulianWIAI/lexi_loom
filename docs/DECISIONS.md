@@ -290,3 +290,11 @@ here with its date, rationale, and alternatives considered.
 **Rationale:** The translated word is the default front of a useful vocabulary card, and the source text supplies its reverse side without requiring an extra lookup or guessed meaning.
 
 **Alternatives considered:** Save only non-English source words - rejected because it cannot add the just-translated target word. Store formatted Japanese display text - rejected because settings-dependent presentation should not become persistent vocabulary data.
+
+## 2026-11-23 - Keyboard-safe path list naming
+
+**Decision:** The path list-name sheet requests focus after mounting, constrains its scroll viewport to the screen area above the keyboard, and scrolls the Save action into view when keyboard insets change.
+
+**Rationale:** On compact screens the title, name field, and Save action can exceed the remaining height. A constrained scroll viewport lets the focused field and submit action remain reachable without overflow.
+
+**Alternatives considered:** Keep only bottom inset padding - rejected because it adds scroll space but does not reduce the viewport occluded by the keyboard. Shrink the Save control - rejected because it would reduce accessibility touch size.

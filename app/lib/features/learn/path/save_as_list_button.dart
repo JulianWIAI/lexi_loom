@@ -46,8 +46,17 @@ abstract final class SaveAsListButton {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) =>
-          _SaveAsListSheet(defaultName: defaultName, wordCount: words.length),
+      builder: (BuildContext sheetContext) => AnimatedPadding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+        ),
+        duration: const Duration(milliseconds: 150),
+        curve: Curves.easeOut,
+        child: _SaveAsListSheet(
+          defaultName: defaultName,
+          wordCount: words.length,
+        ),
+      ),
     );
     if (confirmedName == null || !context.mounted) return;
 
@@ -113,12 +122,17 @@ class _SaveAsListSheetState extends State<_SaveAsListSheet> {
   late final TextEditingController _controller;
   final FocusNode _nameFocusNode = FocusNode();
   final GlobalKey _nameFieldKey = GlobalKey();
+  final GlobalKey _saveActionKey = GlobalKey();
+  double _lastKeyboardInset = 0;
 
   @override
   void initState() {
     super.initState();
     _controller = TextEditingController(text: widget.defaultName);
     _nameFocusNode.addListener(_ensureNameFieldVisible);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _nameFocusNode.requestFocus();
+    });
   }
 
   @override
@@ -131,58 +145,81 @@ class _SaveAsListSheetState extends State<_SaveAsListSheet> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final double keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    if (keyboardInset == _lastKeyboardInset) return;
+    _lastKeyboardInset = keyboardInset;
+    if (keyboardInset > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _ensureSaveActionVisible();
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final MediaQueryData media = MediaQuery.of(context);
-    return SingleChildScrollView(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: EdgeInsets.fromLTRB(
-        24,
-        24,
-        24,
-        media.viewInsets.bottom + media.viewPadding.bottom + 24,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Save as study list', style: theme.textTheme.titleLarge),
-          const SizedBox(height: 4),
-          Text(
-            '${widget.wordCount} ${widget.wordCount == 1 ? 'word' : 'words'} will be added',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            key: _nameFieldKey,
-            controller: _controller,
-            focusNode: _nameFocusNode,
-            scrollPadding: EdgeInsets.only(
-              bottom: media.viewInsets.bottom + 24,
-            ),
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'List name',
-              border: OutlineInputBorder(),
-            ),
-            textInputAction: TextInputAction.done,
-            onSubmitted: (v) => _confirm(),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel'),
+    final double availableHeight =
+        (media.size.height - media.viewInsets.bottom - media.viewPadding.top)
+            .clamp(0.0, media.size.height)
+            .toDouble();
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: availableHeight),
+      child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: EdgeInsets.fromLTRB(
+          24,
+          24,
+          24,
+          media.viewInsets.bottom + media.viewPadding.bottom + 24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Save as study list', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 4),
+            Text(
+              '${widget.wordCount} ${widget.wordCount == 1 ? 'word' : 'words'} will be added',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
-              const SizedBox(width: 8),
-              FilledButton(onPressed: _confirm, child: const Text('Save')),
-            ],
-          ),
-        ],
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              key: _nameFieldKey,
+              controller: _controller,
+              focusNode: _nameFocusNode,
+              scrollPadding: EdgeInsets.only(
+                bottom: media.viewInsets.bottom + 24,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'List name',
+                border: OutlineInputBorder(),
+              ),
+              textInputAction: TextInputAction.done,
+              onSubmitted: (v) => _confirm(),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancel'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  key: _saveActionKey,
+                  onPressed: _confirm,
+                  child: const Text('Save'),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -200,6 +237,18 @@ class _SaveAsListSheetState extends State<_SaveAsListSheet> {
         ),
       );
     });
+  }
+
+  void _ensureSaveActionVisible() {
+    final BuildContext? actionContext = _saveActionKey.currentContext;
+    if (!mounted || actionContext == null) return;
+    unawaited(
+      Scrollable.ensureVisible(
+        actionContext,
+        alignment: 1,
+        duration: const Duration(milliseconds: 150),
+      ),
+    );
   }
 
   void _confirm() {
