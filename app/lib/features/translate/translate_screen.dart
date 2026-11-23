@@ -28,6 +28,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../core/constants.dart';
+import '../../core/kana_to_romaji.dart';
+import '../../core/romaji_to_kana.dart';
+import '../../data/lemma_repository_provider.dart';
 import '../../data/models/translation_entry.dart';
 import '../../data/settings_providers.dart';
 import '../../data/user_database_provider.dart';
@@ -40,12 +43,11 @@ import '../../services/translation_service_provider.dart';
 import '../../services/vosk_plugin_adapter.dart';
 import '../../services/vosk_speech_controller.dart';
 import '../../services/vosk_speech_controller_provider.dart';
+import '../word_detail/language_card.dart';
 import 'translation_history_notifier.dart';
 
 /// Language codes and their display names shown in the pickers.
 ///
-/// Only the six Latin-script languages are shown here; Japanese is added in
-/// Phase 2 when the Japanese pack ships.
 const List<_LangOption> _kLanguages = [
   _LangOption('en', 'English'),
   _LangOption('de', 'Deutsch'),
@@ -53,6 +55,7 @@ const List<_LangOption> _kLanguages = [
   _LangOption('es', 'Español'),
   _LangOption('nl', 'Nederlands'),
   _LangOption('it', 'Italiano'),
+  _LangOption('ja', '日本語'),
 ];
 
 /// Number of history entries shown in the expansion tile.
@@ -90,6 +93,9 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
 
   /// The last translation output, or null if none yet.
   String? _output;
+
+  /// Kana reading for an exact Japanese output lemma, when present in the pack.
+  String? _outputReading;
 
   /// True while a translation or model-download call is in progress.
   bool _busy = false;
@@ -219,6 +225,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
       _sourceVoiceAvailable = null;
       _targetVoiceAvailable = null;
       _output = null;
+      _outputReading = null;
     });
     _checkModel();
     _checkVoices();
@@ -234,11 +241,33 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
     setState(() {
       _busy = true;
       _output = null;
+      _outputReading = null;
     });
     try {
-      final String result = await svc.translate(text, _fromLang, _toLang);
+      // ML Kit accepts Japanese kana and kanji, but not reliably romanized
+      // Japanese, so convert ASCII input before sending it to the engine.
+      final String translatedInput = _fromLang == 'ja'
+          ? romajiToKana(text)
+          : text;
+      final String result = await svc.translate(
+        translatedInput,
+        _fromLang,
+        _toLang,
+      );
+      String? reading;
+      if (_toLang == 'ja') {
+        reading = await ref.read(
+          headwordReadingProvider((text: result, langCode: 'ja')).future,
+        );
+        // Kana-only results already contain their own reading; do not infer a
+        // reading for kanji unless the Japanese pack provides one.
+        if (reading == null && !containsKanji(result)) reading = result;
+      }
       if (!mounted) return;
-      setState(() => _output = result);
+      setState(() {
+        _output = result;
+        _outputReading = reading;
+      });
       ref
           .read(translationHistoryProvider.notifier)
           .add(
@@ -516,6 +545,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
                 _fromLang = code;
                 _sourceVoiceAvailable = null;
                 _output = null;
+                _outputReading = null;
               });
               _checkVoices();
             }
@@ -539,6 +569,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
                 _modelInstalled = null;
                 _targetVoiceAvailable = null;
                 _output = null;
+                _outputReading = null;
               });
               _checkModel();
               _checkVoices();
@@ -622,10 +653,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
                       style: const TextStyle(fontSize: 9),
                     ),
                     child: IconButton(
-                      icon: Icon(
-                        Icons.mic_none,
-                        color: colors.primary,
-                      ),
+                      icon: Icon(Icons.mic_none, color: colors.primary),
                       tooltip: 'Stop listening',
                       onPressed: _stopListening,
                     ),
@@ -721,6 +749,29 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
     final String output = _output!;
     final bool voiceOk = _targetVoiceAvailable ?? false;
     final String noVoiceMsg = l10n.translateNoVoice(_toLang.toUpperCase());
+    final String displayMode =
+        ref.watch(japaneseDisplayProvider).asData?.value ??
+        kJapaneseDisplayKanaRomaji;
+    final String displayedOutput = _toLang == 'ja'
+        ? japaneseDisplayText(
+            text: output,
+            reading: _outputReading,
+            romaji: _outputReading == null
+                ? null
+                : kanaToRomaji(_outputReading!),
+            displayMode: displayMode,
+          )
+        : output;
+    final String? readingSubtitle = _toLang == 'ja'
+        ? japaneseDisplaySubtitle(
+            text: output,
+            reading: _outputReading,
+            romaji: _outputReading == null
+                ? null
+                : kanaToRomaji(_outputReading!),
+            displayMode: displayMode,
+          )
+        : null;
 
     // Show "Add to vocabulary" only when the source language is non-English and
     // the input looks like a single headword (at most one internal space).
@@ -738,7 +789,21 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
           color: Theme.of(context).colorScheme.surfaceContainerHighest,
           child: Padding(
             padding: const EdgeInsets.all(12),
-            child: SelectableText(output),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SelectableText(displayedOutput),
+                if (readingSubtitle != null && readingSubtitle.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    readingSubtitle,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 4),
@@ -764,7 +829,9 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
               message: voiceOk ? l10n.translateSpeakTarget : noVoiceMsg,
               child: IconButton(
                 icon: const Icon(Icons.volume_up_outlined),
-                onPressed: voiceOk ? () => _speak(output, _toLang) : null,
+                onPressed: voiceOk
+                    ? () => _speak(_outputReading ?? output, _toLang)
+                    : null,
               ),
             ),
             // Slow toggle also shown here so it is reachable near the output.

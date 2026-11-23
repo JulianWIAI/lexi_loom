@@ -160,3 +160,13 @@ here with its date, rationale, and alternatives considered.
 **Item 6 — Translate:** Source input field is now wrapped in `Card(color: surfaceContainerHighest)` with a borderless `TextField` inside, matching the language-picker and output cards. Golden files for `LearnScreen` and `PathWindingView` regenerated to match the new visuals.
 
 **Test totals:** 778 pass, 2 pre-existing failures in `translate_tts_test.dart` (unrelated to this round).
+
+## 2026-11-23 — Japanese input and output in Translate
+
+**Decision:** Add Japanese to both Translate selectors. When Japanese is the source, convert ASCII romaji to hiragana before on-device translation; preserve kana and kanji input unchanged. When Japanese is the target, use the configured Japanese display mode and show a kana reading only when it is available from the Japanese pack (or the result is already kana).
+
+**Rationale:** ML Kit does not reliably interpret romanized Japanese, while the app already supports Japanese display preferences and reading lookups. A small pure-Dart converter avoids another dependency. Not deriving readings for unknown kanji avoids presenting guessed linguistic data.
+
+**Alternatives considered:** Sending romaji directly to ML Kit — rejected because the input is not reliably recognized as Japanese. Guessing a reading from the kanji — rejected because kanji readings are ambiguous.
+
+**Follow-up:** Japanese pack coverage determines whether machine-translated Japanese headwords can show a reading; sentence results without a pack reading remain in the returned script.

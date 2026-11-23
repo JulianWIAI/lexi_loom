@@ -20,6 +20,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:lexi_loom/core/constants.dart';
+import 'package:lexi_loom/data/lemma_repository_provider.dart';
 import 'package:lexi_loom/features/translate/translate_screen.dart';
 import 'package:lexi_loom/l10n/app_localizations.dart';
 import 'package:lexi_loom/services/tts_provider.dart';
@@ -37,18 +39,27 @@ import 'fixtures/fake_translation_service.dart';
 Future<FakeTtsService> _pumpTranslate(
   WidgetTester tester, {
   Set<String>? availableLanguages,
+  FakeTranslationService? translationService,
+  String? japaneseDisplayMode,
 }) async {
-  SharedPreferences.setMockInitialValues({});
+  final Map<String, Object> initialValues = {};
+  if (japaneseDisplayMode != null) {
+    initialValues[kPrefJapaneseDisplay] = japaneseDisplayMode;
+  }
+  SharedPreferences.setMockInitialValues(initialValues);
   final FakeTtsService tts = FakeTtsService(
     availableLanguages: availableLanguages,
   );
-  final FakeTranslationService svc = FakeTranslationService();
+  final FakeTranslationService svc =
+      translationService ?? FakeTranslationService();
 
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         ttsProvider.overrideWithValue(tts),
         translationServiceProvider.overrideWithValue(svc),
+        headwordReadingProvider((text: '猫', langCode: 'ja'))
+            .overrideWith((ref) async => 'ねこ'),
       ],
       child: const MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -99,7 +110,7 @@ void main() {
       await tester.pump();
 
       // Tap Translate button.
-      await tester.tap(find.byType(ElevatedButton));
+      await tester.tap(find.widgetWithText(FilledButton, 'Translate'));
       await tester.pumpAndSettle(const Duration(seconds: 3));
 
       // Output is 'translated:Hello'; the target speaker is now visible.
@@ -149,7 +160,7 @@ void main() {
       // Translate to get the output row.
       await tester.enterText(find.byType(TextField), 'Hi');
       await tester.pump();
-      await tester.tap(find.byType(ElevatedButton));
+      await tester.tap(find.widgetWithText(FilledButton, 'Translate'));
       await tester.pumpAndSettle(const Duration(seconds: 3));
 
       // The second volume_up IconButton (target speaker) should be disabled.
@@ -250,6 +261,60 @@ void main() {
         isNull,
         reason: 'mic must be disabled when no Vosk and online consent is off',
       );
+    });
+  });
+
+  group('Japanese Translate support', () {
+    testWidgets('source selector accepts romaji and converts it to kana', (
+      tester,
+    ) async {
+      final FakeTranslationService svc = FakeTranslationService(
+        translationResult: 'cat',
+      );
+      await _pumpTranslate(tester, translationService: svc);
+
+      final Finder dropdowns = find.byType(DropdownButton<String>);
+      await tester.tap(dropdowns.first);
+      await tester.pumpAndSettle();
+      expect(find.text('日本語'), findsOneWidget);
+      await tester.tap(find.text('日本語'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'neko');
+      await tester.tap(find.widgetWithText(FilledButton, 'Translate'));
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+
+      expect(svc.lastFrom, 'ja');
+      expect(svc.lastText, 'ねこ');
+      expect(find.text('cat'), findsOneWidget);
+    });
+
+    testWidgets('target selector displays Japanese output with its reading', (
+      tester,
+    ) async {
+      final FakeTranslationService svc = FakeTranslationService(
+        translationResult: '猫',
+      );
+      await _pumpTranslate(
+        tester,
+        translationService: svc,
+        japaneseDisplayMode: kJapaneseDisplayKanaKanji,
+      );
+
+      final Finder dropdowns = find.byType(DropdownButton<String>);
+      await tester.tap(dropdowns.last);
+      await tester.pumpAndSettle();
+      expect(find.text('日本語'), findsOneWidget);
+      await tester.tap(find.text('日本語'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'cat');
+      await tester.tap(find.widgetWithText(FilledButton, 'Translate'));
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+
+      expect(svc.lastTo, 'ja');
+      expect(find.text('猫'), findsOneWidget);
+      expect(find.text('ねこ'), findsOneWidget);
     });
   });
 }

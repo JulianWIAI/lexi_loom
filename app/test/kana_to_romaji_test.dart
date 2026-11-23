@@ -10,6 +10,7 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:lexi_loom/core/kana_to_romaji.dart';
+import 'package:lexi_loom/core/romaji_to_kana.dart';
 
 void main() {
   group('kanaToRomaji — basic hiragana', () {
@@ -142,6 +143,20 @@ void main() {
 
     test('katakana only → false', () {
       expect(containsKanji('コーヒー'), isFalse);
+    });
+  });
+
+  group('romajiToKana', () {
+    test('converts syllables, digraphs, gemination, and syllabic n', () {
+      expect(romajiToKana('konnichiwa'), 'こんにちは');
+      expect(romajiToKana('neko'), 'ねこ');
+      expect(romajiToKana('gakkou'), 'がっこう');
+    });
+
+    test('preserves punctuation and passes Japanese scripts through', () {
+      expect(romajiToKana("neko!"), 'ねこ!');
+      expect(romajiToKana('猫'), '猫');
+      expect(romajiToKana('ねこ'), 'ねこ');
     });
   });
 }

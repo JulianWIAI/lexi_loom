@@ -19,7 +19,11 @@ class FakeTranslationService implements TranslationService {
   ///
   /// [modelInstalled] defaults to true so tests that do not care about model
   /// management work without extra setup.
-  FakeTranslationService({this.modelInstalled = true, this.failWith});
+  FakeTranslationService({
+    this.modelInstalled = true,
+    this.failWith,
+    this.translationResult,
+  });
 
   /// Returned by [isModelInstalled] for any language code.
   bool modelInstalled;
@@ -27,8 +31,24 @@ class FakeTranslationService implements TranslationService {
   /// When non-null, [translate] throws this object instead of returning.
   Object? failWith;
 
+  /// Optional result returned by [translate] instead of its default marker.
+  String? translationResult;
+
+  /// Most recent translation input and language pair.
+  String? lastText;
+  String? lastFrom;
+  String? lastTo;
+
   @override
-  List<String> get supportedLanguages => ['en', 'de', 'fr', 'es', 'nl', 'it'];
+  List<String> get supportedLanguages => [
+    'en',
+    'de',
+    'fr',
+    'es',
+    'nl',
+    'it',
+    'ja',
+  ];
 
   /// Returns `translated:<text>` to let tests verify the input was forwarded.
   ///
@@ -36,7 +56,10 @@ class FakeTranslationService implements TranslationService {
   @override
   Future<String> translate(String text, String from, String to) async {
     if (failWith != null) throw failWith!;
-    return 'translated:$text';
+    lastText = text;
+    lastFrom = from;
+    lastTo = to;
+    return translationResult ?? 'translated:$text';
   }
 
   /// No-op in the fake — model management is not relevant for unit tests.
