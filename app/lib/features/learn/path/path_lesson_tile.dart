@@ -9,11 +9,10 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../core/constants.dart';
 import '../../../data/repositories/path_progress_repository.dart';
 import '../lesson/lesson_args.dart';
+import '../lesson/lesson_navigation.dart';
 import 'path_lesson.dart';
 import 'path_unit.dart';
 import 'save_as_list_button.dart';
@@ -86,9 +85,9 @@ class PathLessonTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           onTap: locked
               ? null
-              : () => context.pushNamed(
-                    kRouteLesson,
-                    extra: LessonArgs(
+              : () => pushLesson(
+                    context,
+                    LessonArgs(
                       language: language,
                       level: level,
                       unitKey: unit.key,
@@ -105,7 +104,15 @@ class PathLessonTile extends StatelessWidget {
                     context: context,
                     defaultName: '${unit.name} · Lesson ${lesson.index + 1}',
                     language: language,
-                    words: lesson.words,
+                    words: lesson.words
+                        .map(
+                          (w) => (
+                            headwordText: w.text,
+                            englishGloss: w.englishGloss ?? '',
+                            freqRank: w.freqRank as int?,
+                          ),
+                        )
+                        .toList(),
                     source: 'path',
                   ),
           child: SizedBox(

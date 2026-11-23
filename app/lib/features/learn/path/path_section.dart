@@ -25,6 +25,7 @@ import '../../../data/repositories/path_progress_repository.dart';
 import '../../../data/settings_providers.dart';
 import '../../../l10n/app_localizations.dart';
 import '../lesson/lesson_args.dart';
+import '../lesson/lesson_navigation.dart';
 import 'learning_path.dart';
 import 'path_level.dart';
 import 'path_level_section.dart';
@@ -230,9 +231,9 @@ class _PathSectionState extends ConsumerState<PathSection> {
             // Disabled when all lessons are done.
             onPressed: next == null
                 ? null
-                : () => context.pushNamed(
-                      kRouteLesson,
-                      extra: LessonArgs(
+                : () => pushLesson(
+                      context,
+                      LessonArgs(
                         language: next.language,
                         level: next.level,
                         unitKey: next.unitKey,

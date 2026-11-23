@@ -43,7 +43,11 @@ import 'lesson_flow_state.dart';
 /// the error thrown by the default value ensures incorrect use is caught early.
 final lessonArgsProvider = Provider<LessonArgs>(
   (_) => throw UnimplementedError(
-    'lessonArgsProvider must be overridden in a ProviderScope.',
+    'lessonArgsProvider is not overridden in this ProviderScope. '
+    'Open the lesson screen via pushLesson() (lesson_navigation.dart) or '
+    'context.pushNamed(kRouteLesson, extra: LessonArgs(...)). '
+    'The router.dart route builder wraps LessonScreen in a ProviderScope '
+    'that overrides both lessonArgsProvider and lessonFlowProvider.',
   ),
 );
 

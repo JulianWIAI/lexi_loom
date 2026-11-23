@@ -24,6 +24,7 @@ import '../../../core/constants.dart';
 import '../../../data/repositories/path_progress_repository.dart';
 import '../../../ui/theme/category_colors.dart';
 import '../lesson/lesson_args.dart';
+import '../lesson/lesson_navigation.dart';
 import 'learning_path.dart';
 import 'path_lesson_node.dart';
 import 'path_level.dart';
@@ -178,10 +179,7 @@ class PathWindingView extends StatelessWidget {
           // lesson is completed.  onTap becomes null so taps are ignored.
           onTap: p.item.locked
               ? null
-              : () => context.pushNamed(
-                    kRouteLesson,
-                    extra: p.item.args,
-                  ),
+              : () => pushLesson(context, p.item.args),
         ),
       );
     }

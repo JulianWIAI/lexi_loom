@@ -242,7 +242,14 @@ final GoRouter appRouter = GoRouter(
       builder: (BuildContext context, GoRouterState state) {
         final LessonArgs args = state.extra! as LessonArgs;
         return ProviderScope(
-          overrides: [lessonArgsProvider.overrideWithValue(args)],
+          overrides: [
+            lessonArgsProvider.overrideWithValue(args),
+            // lessonFlowProvider must also be scoped here: without this
+            // override Riverpod builds the notifier in the outer container
+            // where lessonArgsProvider is not overridden, causing an
+            // UnimplementedError when LessonFlowNotifier.build() reads it.
+            lessonFlowProvider.overrideWith(LessonFlowNotifier.new),
+          ],
           child: const LessonScreen(),
         );
       },
