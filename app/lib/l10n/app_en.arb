@@ -334,6 +334,18 @@
   "translateTargetLang": "Target language",
   "@translateTargetLang": {"description": "Dropdown label for target language picker."},
 
+  "translateSearchLanguages": "Search languages",
+  "@translateSearchLanguages": {"description": "Search hint in the translator language picker."},
+
+  "translatePickerModelInstalled": "Model installed",
+  "@translatePickerModelInstalled": {"description": "Language picker status when the on-device translation model is installed."},
+
+  "translatePickerModelNeedsDownload": "Model needs download",
+  "@translatePickerModelNeedsDownload": {"description": "Language picker status when the on-device translation model is not installed."},
+
+  "translatePickerModelStatusUnavailable": "Status unavailable",
+  "@translatePickerModelStatusUnavailable": {"description": "Language picker status when checking a model fails."},
+
   "translateInputHint": "Enter text to translate…",
   "@translateInputHint": {"description": "Hint text for the source text input field."},
 

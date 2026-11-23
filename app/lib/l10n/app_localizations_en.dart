@@ -224,6 +224,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get translateTargetLang => 'Target language';
 
   @override
+  String get translateSearchLanguages => 'Search languages';
+
+  @override
+  String get translatePickerModelInstalled => 'Model installed';
+
+  @override
+  String get translatePickerModelNeedsDownload => 'Model needs download';
+
+  @override
+  String get translatePickerModelStatusUnavailable => 'Status unavailable';
+
+  @override
   String get translateInputHint => 'Enter text to translate…';
 
   @override

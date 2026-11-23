@@ -281,12 +281,7 @@ void main() {
       );
       await _pumpTranslate(tester, translationService: svc);
 
-      final Finder dropdowns = find.byType(DropdownButton<String>);
-      await tester.tap(dropdowns.first);
-      await tester.pumpAndSettle();
-      expect(find.text('日本語'), findsOneWidget);
-      await tester.tap(find.text('日本語'));
-      await tester.pumpAndSettle();
+      await _selectSourceLanguage(tester, '日本語', search: 'ja');
 
       await tester.enterText(find.byType(TextField), 'neko');
       await tester.tap(find.widgetWithText(FilledButton, 'Translate'));
@@ -295,6 +290,48 @@ void main() {
       expect(svc.lastFrom, 'ja');
       expect(svc.lastText, 'ねこ');
       expect(find.text('cat'), findsOneWidget);
+    });
+
+    testWidgets('language picker searches and shows model status', (
+      tester,
+    ) async {
+      final FakeTranslationService service = FakeTranslationService(
+        modelInstalled: false,
+      );
+      await _pumpTranslate(tester, translationService: service);
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('language-picker-source')),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('language-picker-search')),
+        'pt',
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Português'), findsOneWidget);
+      final Finder portugueseTile = find.ancestor(
+        of: find.text('Português'),
+        matching: find.byType(ListTile),
+      );
+      expect(
+        find.descendant(
+          of: portugueseTile,
+          matching: find.text('Model needs download'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Português'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey<String>('language-picker-source')),
+          matching: find.text('Português'),
+        ),
+        findsOneWidget,
+      );
     });
 
     group('Automatic source-language detection', () {
@@ -385,13 +422,20 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
         await tester.pumpAndSettle(const Duration(seconds: 3));
 
-        List<DropdownButton<String>> dropdowns = tester
-            .widgetList<DropdownButton<String>>(
-              find.byType(DropdownButton<String>),
-            )
-            .toList();
-        expect(dropdowns.first.value, 'auto');
-        expect(dropdowns.last.value, 'en');
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey<String>('language-picker-source')),
+            matching: find.text('Auto-detect'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey<String>('language-picker-target')),
+            matching: find.text('English'),
+          ),
+          findsOneWidget,
+        );
 
         await tester.tap(find.widgetWithText(FilledButton, 'Translate'));
         await tester.pumpAndSettle(const Duration(seconds: 3));
@@ -401,13 +445,20 @@ void main() {
         await tester.tap(find.byTooltip('Swap languages'));
         await tester.pumpAndSettle();
 
-        dropdowns = tester
-            .widgetList<DropdownButton<String>>(
-              find.byType(DropdownButton<String>),
-            )
-            .toList();
-        expect(dropdowns.first.value, 'en');
-        expect(dropdowns.last.value, 'de');
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey<String>('language-picker-source')),
+            matching: find.text('English'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey<String>('language-picker-target')),
+            matching: find.text('Deutsch'),
+          ),
+          findsOneWidget,
+        );
         expect(
           find.widgetWithText(ActionChip, 'Detected: Deutsch'),
           findsNothing,
@@ -436,12 +487,13 @@ void main() {
         await tester.tap(find.widgetWithText(ActionChip, 'Detected: Deutsch'));
         await tester.pumpAndSettle();
 
-        final List<DropdownButton<String>> dropdowns = tester
-            .widgetList<DropdownButton<String>>(
-              find.byType(DropdownButton<String>),
-            )
-            .toList();
-        expect(dropdowns.first.value, 'de');
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey<String>('language-picker-source')),
+            matching: find.text('Deutsch'),
+          ),
+          findsOneWidget,
+        );
         expect(find.byType(ActionChip), findsNothing);
 
         await tester.enterText(find.byType(TextField), 'Bonjour tout le monde');
@@ -449,13 +501,11 @@ void main() {
         await tester.pumpAndSettle(const Duration(seconds: 3));
         expect(detectorCalls, 1);
         expect(
-          tester
-              .widgetList<DropdownButton<String>>(
-                find.byType(DropdownButton<String>),
-              )
-              .first
-              .value,
-          'de',
+          find.descendant(
+            of: find.byKey(const ValueKey<String>('language-picker-source')),
+            matching: find.text('Deutsch'),
+          ),
+          findsOneWidget,
         );
       });
     });
@@ -472,12 +522,7 @@ void main() {
         japaneseDisplayMode: kJapaneseDisplayKanaKanji,
       );
 
-      final Finder dropdowns = find.byType(DropdownButton<String>);
-      await tester.tap(dropdowns.last);
-      await tester.pumpAndSettle();
-      expect(find.text('日本語'), findsOneWidget);
-      await tester.tap(find.text('日本語'));
-      await tester.pumpAndSettle();
+      await _selectTargetLanguage(tester, '日本語', search: 'ja');
 
       await tester.enterText(find.byType(TextField), 'cat');
       await tester.tap(find.widgetWithText(FilledButton, 'Translate'));
@@ -618,17 +663,59 @@ void main() {
 }
 
 Future<void> _selectJapaneseTarget(WidgetTester tester) async {
-  final Finder dropdowns = find.byType(DropdownButton<String>);
-  await tester.tap(dropdowns.last);
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('日本語'));
-  await tester.pumpAndSettle();
+  await _selectTargetLanguage(tester, '日本語', search: 'ja');
 }
 
 Future<void> _selectAutoSource(WidgetTester tester) async {
-  final Finder dropdowns = find.byType(DropdownButton<String>);
-  await tester.tap(dropdowns.first);
+  await tester.tap(
+    find.byKey(const ValueKey<String>('language-picker-source')),
+  );
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Auto-detect'));
+  await tester.tap(find.text('Auto-detect').last);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _selectSourceLanguage(
+  WidgetTester tester,
+  String name, {
+  String? search,
+}) async {
+  await _selectPickerLanguage(
+    tester,
+    pickerKey: 'source',
+    name: name,
+    search: search,
+  );
+}
+
+Future<void> _selectTargetLanguage(
+  WidgetTester tester,
+  String name, {
+  String? search,
+}) async {
+  await _selectPickerLanguage(
+    tester,
+    pickerKey: 'target',
+    name: name,
+    search: search,
+  );
+}
+
+Future<void> _selectPickerLanguage(
+  WidgetTester tester, {
+  required String pickerKey,
+  required String name,
+  String? search,
+}) async {
+  await tester.tap(find.byKey(ValueKey<String>('language-picker-$pickerKey')));
+  await tester.pumpAndSettle();
+  if (search != null) {
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('language-picker-search')),
+      search,
+    );
+    await tester.pumpAndSettle();
+  }
+  await tester.tap(find.text(name).last);
   await tester.pumpAndSettle();
 }

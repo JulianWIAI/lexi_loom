@@ -494,6 +494,30 @@ abstract class AppLocalizations {
   /// **'Target language'**
   String get translateTargetLang;
 
+  /// Search hint in the translator language picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Search languages'**
+  String get translateSearchLanguages;
+
+  /// Language picker status when the on-device translation model is installed.
+  ///
+  /// In en, this message translates to:
+  /// **'Model installed'**
+  String get translatePickerModelInstalled;
+
+  /// Language picker status when the on-device translation model is not installed.
+  ///
+  /// In en, this message translates to:
+  /// **'Model needs download'**
+  String get translatePickerModelNeedsDownload;
+
+  /// Language picker status when checking a model fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Status unavailable'**
+  String get translatePickerModelStatusUnavailable;
+
   /// Hint text for the source text input field.
   ///
   /// In en, this message translates to:

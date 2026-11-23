@@ -11,6 +11,7 @@ library;
 import 'package:google_mlkit_translation/google_mlkit_translation.dart';
 
 import 'translation_service.dart';
+import 'translator_language.dart';
 
 /// Translation service backed by ML Kit's on-device translation API.
 ///
@@ -26,24 +27,16 @@ class MlKitTranslationService implements TranslationService {
     downloadModel,
   }) : _downloadModel = downloadModel ?? _downloadMlKitModel;
 
-  final Future<bool> Function(
-    String modelCode, {
-    required bool isWifiRequired,
-  })
+  final Future<bool> Function(String modelCode, {required bool isWifiRequired})
   _downloadModel;
 
-  /// Maps Lexi Loom's BCP-47 codes to [TranslateLanguage] enum values.
+  /// Maps every curated BCP-47 code to its ML Kit language value.
   ///
-  /// All seven app languages are included. Desktop-only builds never
-  /// construct this class (see [translationServiceProvider]).
-  static const Map<String, TranslateLanguage> _langMap = {
-    'en': TranslateLanguage.english,
-    'de': TranslateLanguage.german,
-    'fr': TranslateLanguage.french,
-    'es': TranslateLanguage.spanish,
-    'nl': TranslateLanguage.dutch,
-    'it': TranslateLanguage.italian,
-    'ja': TranslateLanguage.japanese,
+  /// Desktop-only builds never construct this class (see
+  /// [translationServiceProvider]).
+  static final Map<String, TranslateLanguage> _langMap = {
+    for (final TranslatorLanguage language in TranslatorLanguage.catalog)
+      language.code: language.mlKitLanguage,
   };
 
   @override
@@ -99,10 +92,7 @@ class MlKitTranslationService implements TranslationService {
     if (lang == null) {
       throw UnsupportedError('Language not supported: $langCode');
     }
-    await _downloadModel(
-      lang.bcpCode,
-      isWifiRequired: !allowCellularDownload,
-    );
+    await _downloadModel(lang.bcpCode, isWifiRequired: !allowCellularDownload);
   }
 
   static Future<bool> _downloadMlKitModel(

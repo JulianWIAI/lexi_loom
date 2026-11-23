@@ -8,6 +8,8 @@ library;
 
 import 'package:google_mlkit_language_id/google_mlkit_language_id.dart';
 
+import 'translator_language.dart';
+
 /// One language candidate returned by the native identifier.
 typedef LanguageIdentificationCandidate = ({
   String languageTag,
@@ -22,14 +24,9 @@ typedef LanguageIdentificationDetector =
 typedef LanguageIdentifierCloser = Future<void> Function();
 
 const double _defaultConfidenceThreshold = 0.5;
-const Set<String> _supportedLanguageCodes = {
-  'en',
-  'de',
-  'fr',
-  'es',
-  'nl',
-  'it',
-  'ja',
+final Set<String> _supportedLanguageCodes = {
+  for (final TranslatorLanguage language in TranslatorLanguage.catalog)
+    language.code,
 };
 
 /// Identifies text locally and maps supported results to the app's language set.

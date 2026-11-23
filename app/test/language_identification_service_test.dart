@@ -34,6 +34,21 @@ void main() {
     expect(await service.identifyLanguage('Guten Morgen zusammen'), 'de');
   });
 
+  test(
+    'accepts a supported language from the expanded translator catalog',
+    () async {
+      final LanguageIdentificationService service =
+          LanguageIdentificationService.forTesting(
+            identifyPossibleLanguages: (String text) async => [
+              (languageTag: 'pt-BR', confidence: 0.96),
+            ],
+          );
+      addTearDown(service.close);
+
+      expect(await service.identifyLanguage('Bom dia, tudo bem?'), 'pt');
+    },
+  );
+
   test('recognizes Japanese kana and kanji without calling ML Kit', () async {
     int detectorCalls = 0;
     final LanguageIdentificationService service =
@@ -60,9 +75,7 @@ void main() {
             identifyPossibleLanguages: (String text) async {
               detectorCalls++;
               return switch (text) {
-                'unsupported text' => [
-                  (languageTag: 'pt-BR', confidence: 0.99),
-                ],
+                'unsupported text' => [(languageTag: 'xx', confidence: 0.99)],
                 'ambiguous text' => [(languageTag: 'de', confidence: 0.45)],
                 _ => [(languageTag: 'und', confidence: 0.99)],
               };

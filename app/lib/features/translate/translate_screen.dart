@@ -39,6 +39,7 @@ import '../../l10n/app_localizations.dart';
 import '../../services/language_identification_service_provider.dart';
 import '../../services/speech_engine_selector.dart';
 import '../../services/speech_model_manager_provider.dart';
+import '../../services/translator_language.dart';
 import '../../services/tts_provider.dart';
 import '../../services/tts_service.dart';
 import '../../services/translation_service_provider.dart';
@@ -46,19 +47,8 @@ import '../../services/vosk_plugin_adapter.dart';
 import '../../services/vosk_speech_controller.dart';
 import '../../services/vosk_speech_controller_provider.dart';
 import '../word_detail/language_card.dart';
+import 'language_picker_sheet.dart';
 import 'translation_history_notifier.dart';
-
-/// Language codes and their display names shown in the pickers.
-///
-const List<_LangOption> _kLanguages = [
-  _LangOption('en', 'English'),
-  _LangOption('de', 'Deutsch'),
-  _LangOption('fr', 'Français'),
-  _LangOption('es', 'Español'),
-  _LangOption('nl', 'Nederlands'),
-  _LangOption('it', 'Italiano'),
-  _LangOption('ja', '日本語'),
-];
 
 /// Number of history entries shown in the expansion tile.
 const int _kHistoryDisplayCount = 5;
@@ -766,6 +756,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
               _checkModels();
               _checkVoices();
             },
+            pickerKey: 'source',
             autoDetectLabel: l10n.translateAutoDetect,
             detectedLanguageLabel:
                 _autoDetectSource && _detectedFromLang != null
@@ -806,74 +797,118 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
               _checkModels();
               _checkVoices();
             }
-          }),
+          }, pickerKey: 'target'),
         ),
       ],
     );
   }
 
-  /// A labeled dropdown for picking one language from [_kLanguages].
+  /// A labeled, searchable picker for choosing one of the translator languages.
   Widget _buildLangDropdown(
     String selected,
     String label,
     ValueChanged<String?> onChanged, {
+    required String pickerKey,
     String? autoDetectLabel,
     String? detectedLanguageLabel,
     VoidCallback? onDetectedLanguageTap,
   }) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme colors = theme.colorScheme;
-    // Card-wrapped picker: gives the dropdown a visible surface so it reads as
-    // an actionable field, consistent with other filled inputs in the app.
+    final String selectedName = selected == _kAutoDetectSource
+        ? autoDetectLabel!
+        : _languageName(selected);
     return Card(
       color: colors.surfaceContainerHighest,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-            DropdownButton<String>(
-              value: selected,
-              isExpanded: true,
-              underline: const SizedBox.shrink(),
-              items: [
-                if (autoDetectLabel != null)
-                  DropdownMenuItem<String>(
-                    value: _kAutoDetectSource,
-                    child: Text(autoDetectLabel),
-                  ),
-                for (final _LangOption opt in _kLanguages)
-                  DropdownMenuItem<String>(
-                    value: opt.code,
-                    child: Text(opt.name),
-                  ),
-              ],
-              onChanged: onChanged,
-            ),
-            if (detectedLanguageLabel != null)
-              ActionChip(
-                label: Text(
-                  detectedLanguageLabel,
-                  style: theme.textTheme.labelSmall,
+      child: InkWell(
+        key: ValueKey<String>('language-picker-$pickerKey'),
+        borderRadius: BorderRadius.circular(8),
+        onTap: () => _openLanguagePicker(
+          selected: selected,
+          title: label,
+          autoDetectLabel: autoDetectLabel,
+          onChanged: onChanged,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: colors.onSurfaceVariant,
                 ),
-                onPressed: onDetectedLanguageTap,
               ),
-          ],
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      selectedName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                  const Icon(Icons.arrow_drop_down),
+                ],
+              ),
+              if (detectedLanguageLabel != null)
+                ActionChip(
+                  label: Text(
+                    detectedLanguageLabel,
+                    style: theme.textTheme.labelSmall,
+                  ),
+                  onPressed: onDetectedLanguageTap,
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
 
+  Future<void> _openLanguagePicker({
+    required String selected,
+    required String title,
+    required ValueChanged<String?> onChanged,
+    String? autoDetectLabel,
+  }) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final String? languageCode = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (BuildContext context) => LanguagePickerSheet(
+        title: title,
+        searchHint: l10n.translateSearchLanguages,
+        selectedCode: selected,
+        languages: TranslatorLanguage.catalog,
+        installedLabel: l10n.translatePickerModelInstalled,
+        needsDownloadLabel: l10n.translatePickerModelNeedsDownload,
+        statusUnavailableLabel: l10n.translatePickerModelStatusUnavailable,
+        autoDetectLabel: autoDetectLabel,
+        isModelInstalled: _isModelInstalled,
+      ),
+    );
+    if (languageCode != null) onChanged(languageCode);
+  }
+
+  Future<bool> _isModelInstalled(String languageCode) {
+    final service = ref.read(translationServiceProvider);
+    if (service == null) {
+      return Future<bool>.error(
+        StateError('Translation service is unavailable on this platform.'),
+      );
+    }
+    return service.isModelInstalled(languageCode);
+  }
+
   /// Returns the display name for a supported language code.
-  String _languageName(String code) =>
-      _kLanguages.firstWhere((option) => option.code == code).name;
+  String _languageName(String code) => TranslatorLanguage.catalog
+      .firstWhere((language) => language.code == code)
+      .name;
 
   /// Text field for the source text, with a mic button in the trailing slot.
   ///
@@ -1269,14 +1304,3 @@ class _SlowToggle extends ConsumerWidget {
 }
 
 // ── Internal helper ───────────────────────────────────────────────────────────
-
-/// A language option for the picker dropdowns.
-class _LangOption {
-  const _LangOption(this.code, this.name);
-
-  /// BCP-47 language code.
-  final String code;
-
-  /// Human-readable display name shown in the dropdown.
-  final String name;
-}
