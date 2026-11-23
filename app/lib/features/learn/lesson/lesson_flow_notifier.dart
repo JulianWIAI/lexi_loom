@@ -95,6 +95,17 @@ class LessonFlowNotifier extends Notifier<LessonFlowState> {
     }
   }
 
+  /// Toggles the current learn card between its headword and meaning sides.
+  void flipLearnCard() {
+    final LessonFlowState current = state;
+    if (current is! LessonLearning) return;
+    state = LessonLearning(
+      wordIndex: current.wordIndex,
+      totalWords: current.totalWords,
+      isFlipped: !current.isFlipped,
+    );
+  }
+
   // ── Quiz step ───────────────────────────────────────────────────────────────
 
   /// Records the user's answer to the current quiz item and shows feedback.
@@ -127,7 +138,8 @@ class LessonFlowNotifier extends Notifier<LessonFlowState> {
     final SessionItem answered = s.queue.first;
     final List<SessionItem> tail = s.queue.skip(1).toList();
 
-    final bool correct = answered.answer == SessionAnswer.correct ||
+    final bool correct =
+        answered.answer == SessionAnswer.correct ||
         answered.answer == SessionAnswer.close;
 
     int mastered = s.masteredCount;
@@ -139,8 +151,9 @@ class LessonFlowNotifier extends Notifier<LessonFlowState> {
     } else {
       // Append a retry item with the alternate mode (MC ↔ typing).
       final bool wasChoice = answered.choiceOptions.isNotEmpty;
-      final allEntries =
-          args.words.map((w) => _toVocabEntry(w, args.language)).toList();
+      final allEntries = args.words
+          .map((w) => _toVocabEntry(w, args.language))
+          .toList();
       newQueue = [
         ...tail,
         _makeItem(
@@ -152,10 +165,7 @@ class LessonFlowNotifier extends Notifier<LessonFlowState> {
     }
 
     if (mastered >= s.totalWords) {
-      state = LessonSummary(
-        correctCount: mastered,
-        totalWords: s.totalWords,
-      );
+      state = LessonSummary(correctCount: mastered, totalWords: s.totalWords);
       return;
     }
 
@@ -226,8 +236,9 @@ class LessonFlowNotifier extends Notifier<LessonFlowState> {
   /// Mode alternates: even-index items use multiple-choice (when ≥4 words
   /// are available for distractors), odd-index items use typing.
   LessonQuizzing _buildInitialQuiz(LessonArgs args) {
-    final allEntries =
-        args.words.map((w) => _toVocabEntry(w, args.language)).toList();
+    final allEntries = args.words
+        .map((w) => _toVocabEntry(w, args.language))
+        .toList();
     final shuffled = List.of(allEntries)..shuffle(_rng);
 
     final items = List.generate(shuffled.length, (i) {

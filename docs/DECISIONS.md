@@ -180,3 +180,13 @@ here with its date, rationale, and alternatives considered.
 **Alternatives considered:** Rebuild only from the due queue — rejected because immediately reviewed cards are intentionally not due yet. Popping on Done — rejected because it cannot start another round without an extra navigation step.
 
 **Follow-up:** Reopening Practice creates a fresh route-scoped session and follows the normal due/new selection rules; Done on the completed screen repeats the exact deck immediately.
+
+## 2026-11-23 — Flippable learning-path cards
+
+**Decision:** The learn-step state tracks the current card's face. The front shows the headword, Japanese reading when applicable, and part of speech; tapping the card reveals its existing English gloss and category when available. Advancing creates the next card face-up. The existing final-card transition to the lesson quiz remains unchanged.
+
+**Rationale:** New lesson vocabulary should be revealed on demand without embedding quiz input in the learn card. Keeping the flip flag in lesson state makes advancing reset the face reliably.
+
+**Alternatives considered:** Showing the gloss on the front — rejected because it defeats active recall. Replacing the existing lesson quiz — rejected because this request only changes the learn-card presentation.
+
+**Follow-up:** PathWord does not currently carry examples or free-form notes, so the back shows only the model's available gloss and category.

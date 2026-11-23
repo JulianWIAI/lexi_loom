@@ -1,7 +1,7 @@
 /// Learn-step widget for the lesson flow.
 ///
-/// Displays one word card at a time (foreign word + English gloss).  The user
-/// taps "Next" to advance; the last card shows "Start Quiz" instead.
+/// Displays one flippable word card at a time. The front shows the headword
+/// and the back shows its meaning. The last card offers "Start Quiz".
 /// Progress is shown as a linear bar at the top of the card.
 ///
 /// Architecture position: features/learn/lesson layer.
@@ -75,64 +75,95 @@ class LessonLearnStep extends ConsumerWidget {
                 // ── Word card ────────────────────────────────────────────
                 Card(
                   elevation: 2,
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          word.text,
-                          style: theme.textTheme.displaySmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: theme.colorScheme.onSurface,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        // Kana/romaji subtitle for Japanese lesson words.
-                        if (jaSubtitle != null && jaSubtitle.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            jaSubtitle,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                        if (word.pos.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            word.pos,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 24),
-                        const Divider(),
-                        const SizedBox(height: 16),
-                        Text(
-                          word.englishGloss ?? '',
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            color: theme.colorScheme.primary,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        if (word.categoryName != null) ...[
-                          const SizedBox(height: 12),
-                          Chip(
-                            label: Text(
-                              word.categoryName!,
-                              style: theme.textTheme.labelSmall,
-                            ),
-                          ),
-                        ],
-                      ],
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () =>
+                        ref.read(lessonFlowProvider.notifier).flipLearnCard(),
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        transitionBuilder: (child, animation) =>
+                            FadeTransition(opacity: animation, child: child),
+                        child: state.isFlipped
+                            ? Column(
+                                key: const ValueKey<String>('meaning'),
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    word.englishGloss ?? '',
+                                    style: theme.textTheme.titleLarge?.copyWith(
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                  if (word.categoryName != null) ...[
+                                    const SizedBox(height: 12),
+                                    Chip(
+                                      label: Text(
+                                        word.categoryName!,
+                                        style: theme.textTheme.labelSmall,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              )
+                            : Column(
+                                key: const ValueKey<String>('headword'),
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    word.text,
+                                    style: theme.textTheme.displaySmall
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: theme.colorScheme.onSurface,
+                                        ),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                  if (jaSubtitle != null &&
+                                      jaSubtitle.isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      jaSubtitle,
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ],
+                                  if (word.pos.isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      word.pos,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                  const SizedBox(height: 24),
+                                  const Divider(),
+                                ],
+                              ),
+                      ),
                     ),
                   ),
                 ),
 
-                const SizedBox(height: 32),
+                const SizedBox(height: 8),
+                Text(
+                  l10n.lessonCardFlipHint,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 24),
 
                 // ── Next / Start Quiz button ──────────────────────────────
                 SizedBox(

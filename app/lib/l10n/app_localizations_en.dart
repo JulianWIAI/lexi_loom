@@ -735,6 +735,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lessonNextWord => 'Next';
 
   @override
+  String get lessonCardFlipHint => 'Tap card to flip';
+
+  @override
   String get lessonStartQuiz => 'Start Quiz';
 
   @override

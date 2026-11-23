@@ -25,6 +25,7 @@ final class LessonLearning extends LessonFlowState {
   const LessonLearning({
     required this.wordIndex,
     required this.totalWords,
+    this.isFlipped = false,
   });
 
   /// 0-based index of the word currently displayed.
@@ -32,6 +33,9 @@ final class LessonLearning extends LessonFlowState {
 
   /// Total number of words in this lesson.
   final int totalWords;
+
+  /// Whether the current learn card is showing its meaning side.
+  final bool isFlipped;
 
   /// True when this is the last learn card — tapping "Next" starts the quiz.
   bool get isLastWord => wordIndex + 1 >= totalWords;

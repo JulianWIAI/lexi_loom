@@ -1364,6 +1364,12 @@ abstract class AppLocalizations {
   /// **'Next'**
   String get lessonNextWord;
 
+  /// Subtle hint below a lesson vocabulary card explaining that tapping reveals its meaning.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap card to flip'**
+  String get lessonCardFlipHint;
+
   /// Button label on the last learn card — starts the quiz step.
   ///
   /// In en, this message translates to:
