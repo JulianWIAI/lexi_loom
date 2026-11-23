@@ -48,6 +48,18 @@ class _PosSectionWidgetState extends ConsumerState<PosSectionWidget> {
   /// Index of the currently selected [SenseGroup].
   int _selectedGroupIndex = 0;
 
+  /// Whether the sense label (gloss banner) is expanded to its full text.
+  bool _labelExpanded = false;
+
+  @override
+  void didUpdateWidget(PosSectionWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Collapse the banner whenever the section itself is replaced.
+    if (oldWidget.section != widget.section) {
+      _labelExpanded = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
@@ -139,7 +151,10 @@ class _PosSectionWidgetState extends ConsumerState<PosSectionWidget> {
                           selected: _selectedGroupIndex == i,
                           onSelected: (selected) {
                             if (selected) {
-                              setState(() => _selectedGroupIndex = i);
+                              setState(() {
+                                _selectedGroupIndex = i;
+                                _labelExpanded = false;
+                              });
                             }
                           },
                           tooltip: section.senseGroups[i].label,
@@ -173,14 +188,17 @@ class _PosSectionWidgetState extends ConsumerState<PosSectionWidget> {
               selected.label.isNotEmpty &&
               !selected.isNoTranslation) ...[
             const SizedBox(height: 6),
-            Text(
-              selected.label,
-              style: textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-                fontStyle: FontStyle.italic,
+            GestureDetector(
+              onTap: () => setState(() => _labelExpanded = !_labelExpanded),
+              child: Text(
+                selected.label,
+                style: textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  fontStyle: FontStyle.italic,
+                ),
+                maxLines: _labelExpanded ? null : 2,
+                overflow: _labelExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
               ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
             ),
           ],
 
