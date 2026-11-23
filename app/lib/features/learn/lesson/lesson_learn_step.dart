@@ -33,6 +33,7 @@ class LessonLearnStep extends ConsumerWidget {
     final ThemeData theme = Theme.of(context);
     final args = ref.read(lessonArgsProvider);
     final PathWord word = args.words[state.wordIndex];
+    final bool isChecked = state.checkedWordIds.contains(word.lemmaId);
 
     // Use the configured Japanese presentation so hidden romaji never leaks
     // into the front face when the learner selects kana+kanji.
@@ -177,14 +178,62 @@ class LessonLearnStep extends ConsumerWidget {
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 12),
+
+                if (state.isFlipped) ...[
+                  OutlinedButton.icon(
+                    onPressed: state.isSavingWord || isChecked
+                        ? null
+                        : () async {
+                            try {
+                              await ref
+                                  .read(lessonFlowProvider.notifier)
+                                  .markCurrentWordLearned();
+                            } catch (error) {
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    l10n.lessonMarkLearnedFailed(
+                                      error.toString(),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }
+                          },
+                    icon: state.isSavingWord
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(
+                            isChecked
+                                ? Icons.check_circle_outline
+                                : Icons.playlist_add_check,
+                          ),
+                    label: Text(
+                      state.isSavingWord
+                          ? l10n.lessonSavingWord
+                          : isChecked
+                          ? l10n.lessonWordLearned
+                          : l10n.lessonMarkWordLearned,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ] else
+                  const SizedBox(height: 12),
 
                 // ── Next / Start Quiz button ──────────────────────────────
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton(
-                    onPressed: () =>
-                        ref.read(lessonFlowProvider.notifier).advanceLearn(),
+                    onPressed: state.isSavingWord
+                        ? null
+                        : () => ref
+                              .read(lessonFlowProvider.notifier)
+                              .advanceLearn(),
                     child: Text(
                       state.isLastWord
                           ? l10n.lessonStartQuiz

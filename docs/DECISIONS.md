@@ -201,6 +201,16 @@ here with its date, rationale, and alternatives considered.
 
 **Follow-up:** Reopening an unfinished route uses the repository's due/new selection and naturally skips cards whose SRS state has moved them out of today's queue.
 
+## 2026-11-23 — Guided-list promotion and checked lesson words
+
+**Decision:** Saving a path unit/category reuses a same-named list, updates its source to `path` or `category`, and adds missing entries. A lesson card's flipped side includes a Mark as learned action that saves the word and learned timestamp immediately; it is available in the vocabulary/practice pool from either path mode.
+
+**Rationale:** Returning early for a duplicate list left user-created lists under My Lists and omitted newly selected words. Saving checked lesson words immediately makes them available to practice without waiting for the end-of-lesson quiz; Guided and Free lessons use the same flow.
+
+**Alternatives considered:** Creating a second list for the same unit/category — rejected because it duplicates the user's saved list. Waiting until quiz completion to save checked words — rejected because Free-path learners need immediate trainer access.
+
+**Follow-up:** The lesson quiz continues to include the full lesson as part of the existing guided progression; checked words also enter the shared vocabulary pool immediately.
+
 ## 2026-11-23 — Flippable learning-path cards
 
 **Decision:** The learn-step state tracks the current card's face. The front shows the headword, Japanese reading when applicable, and part of speech; tapping the card reveals its existing English gloss and category when available. Advancing creates the next card face-up. The existing final-card transition to the lesson quiz remains unchanged.

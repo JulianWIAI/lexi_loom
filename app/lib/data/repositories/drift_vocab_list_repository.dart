@@ -186,33 +186,40 @@ class DriftVocabListRepository implements VocabListRepository {
     required List<({String headwordText, String englishGloss, int? freqRank})>
         words,
   }) async {
-    // Check for an existing list with the same name + language so callers can
-    // present an "already saved" message instead of silently duplicating.
-    final existing = await (_db.select(_db.vocabLists)
-          ..where((l) => l.name.equals(name) & l.language.equals(language)))
-        .getSingleOrNull();
-    if (existing != null) {
-      return (listId: existing.id, alreadyExisted: true);
-    }
-
     return _db.transaction(() async {
-      final int listId = await _db.into(_db.vocabLists).insert(
-        VocabListsCompanion.insert(
-          name: name,
-          language: Value(language),
-          source: Value(source),
-        ),
-      );
+      final existing = await (_db.select(_db.vocabLists)
+            ..where((l) => l.name.equals(name) & l.language.equals(language)))
+          .getSingleOrNull();
+      final bool alreadyExisted = existing != null;
+      final int listId;
+
+      if (existing == null) {
+        listId = await _db.into(_db.vocabLists).insert(
+          VocabListsCompanion.insert(
+            name: name,
+            language: Value(language),
+            source: Value(source),
+          ),
+        );
+      } else {
+        listId = existing.id;
+        // A path/category save promotes a same-named user list into Guided
+        // Lists and fills any missing memberships instead of returning early.
+        await (_db.update(_db.vocabLists)
+              ..where((list) => list.id.equals(listId)))
+            .write(VocabListsCompanion(source: Value(source)));
+      }
 
       for (final w in words) {
-        // Upsert the vocab entry so the foreign key is always valid.
-        await _db.into(_db.vocabEntries).insertOnConflictUpdate(
+        // Insert only when absent so an existing entry's SRS and notes survive.
+        await _db.into(_db.vocabEntries).insert(
           VocabEntriesCompanion.insert(
             language: language,
             headwordText: w.headwordText,
             englishGloss: Value(w.englishGloss),
             freqRank: Value(w.freqRank),
           ),
+          mode: InsertMode.insertOrIgnore,
         );
         // Find the entry id by its durable key.
         final entry = await (_db.select(_db.vocabEntries)
@@ -224,15 +231,16 @@ class DriftVocabListRepository implements VocabListRepository {
               ))
             .getSingle();
 
-        await _db.into(_db.vocabListEntries).insertOnConflictUpdate(
+        await _db.into(_db.vocabListEntries).insert(
           VocabListEntriesCompanion.insert(
             listId: listId,
             vocabEntryId: entry.id,
           ),
+          mode: InsertMode.insertOrIgnore,
         );
       }
 
-      return (listId: listId, alreadyExisted: false);
+      return (listId: listId, alreadyExisted: alreadyExisted);
     });
   }
 }

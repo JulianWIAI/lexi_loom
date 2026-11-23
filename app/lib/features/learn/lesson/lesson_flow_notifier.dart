@@ -87,9 +87,14 @@ class LessonFlowNotifier extends Notifier<LessonFlowState> {
   void advanceLearn() {
     final args = ref.read(lessonArgsProvider);
     final s = state as LessonLearning;
+    if (s.isSavingWord) return;
     final int next = s.wordIndex + 1;
     if (next < args.words.length) {
-      state = LessonLearning(wordIndex: next, totalWords: s.totalWords);
+      state = LessonLearning(
+        wordIndex: next,
+        totalWords: s.totalWords,
+        checkedWordIds: s.checkedWordIds,
+      );
     } else {
       state = _buildInitialQuiz(args);
     }
@@ -98,12 +103,80 @@ class LessonFlowNotifier extends Notifier<LessonFlowState> {
   /// Toggles the current learn card between its headword and meaning sides.
   void flipLearnCard() {
     final LessonFlowState current = state;
-    if (current is! LessonLearning) return;
+    if (current is! LessonLearning || current.isSavingWord) return;
     state = LessonLearning(
       wordIndex: current.wordIndex,
       totalWords: current.totalWords,
       isFlipped: !current.isFlipped,
+      checkedWordIds: current.checkedWordIds,
     );
+  }
+
+  /// Adds the flipped lesson word to the vocabulary and marks it learned.
+  ///
+  /// No-op unless the current card is flipped and has not already been saved.
+  /// Database errors are rethrown after clearing the saving state so the UI
+  /// can show an actionable error.
+  Future<void> markCurrentWordLearned() async {
+    final LessonFlowState current = state;
+    if (current is! LessonLearning ||
+        !current.isFlipped ||
+        current.isSavingWord) {
+      return;
+    }
+
+    final args = ref.read(lessonArgsProvider);
+    final PathWord word = args.words[current.wordIndex];
+    if (current.checkedWordIds.contains(word.lemmaId)) return;
+    final vocabRepo = ref.read(vocabRepositoryProvider);
+
+    state = LessonLearning(
+      wordIndex: current.wordIndex,
+      totalWords: current.totalWords,
+      isFlipped: true,
+      checkedWordIds: current.checkedWordIds,
+      isSavingWord: true,
+    );
+
+    try {
+      await vocabRepo.add(
+        language: args.language,
+        headwordText: word.text,
+        lemmaId: word.lemmaId,
+        englishGloss: word.englishGloss ?? '',
+        categoryName: word.categoryName,
+      );
+      await vocabRepo.markLearned(
+        language: args.language,
+        headwordText: word.text,
+        englishGloss: word.englishGloss ?? '',
+        freqRank: word.freqRank,
+      );
+
+      final LessonFlowState latest = state;
+      if (latest is LessonLearning && latest.wordIndex == current.wordIndex) {
+        state = LessonLearning(
+          wordIndex: latest.wordIndex,
+          totalWords: latest.totalWords,
+          isFlipped: latest.isFlipped,
+          checkedWordIds: Set<int>.unmodifiable({
+            ...latest.checkedWordIds,
+            word.lemmaId,
+          }),
+        );
+      }
+    } catch (error, stackTrace) {
+      final LessonFlowState latest = state;
+      if (latest is LessonLearning && latest.wordIndex == current.wordIndex) {
+        state = LessonLearning(
+          wordIndex: latest.wordIndex,
+          totalWords: latest.totalWords,
+          isFlipped: latest.isFlipped,
+          checkedWordIds: latest.checkedWordIds,
+        );
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    }
   }
 
   // ── Quiz step ───────────────────────────────────────────────────────────────

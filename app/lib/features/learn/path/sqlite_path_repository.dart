@@ -297,7 +297,6 @@ class _LemmaAccum {
     required this.pos,
     required this.freqRank,
     this.reading,
-    this.englishGloss,
   });
 
   final int id;

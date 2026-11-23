@@ -1394,6 +1394,30 @@ abstract class AppLocalizations {
   /// **'Tap card to flip'**
   String get lessonCardFlipHint;
 
+  /// Button label to add the revealed lesson word to vocabulary and mark it learned.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as learned'**
+  String get lessonMarkWordLearned;
+
+  /// Button label shown after a lesson word was added to vocabulary.
+  ///
+  /// In en, this message translates to:
+  /// **'Learned'**
+  String get lessonWordLearned;
+
+  /// Button label shown while a lesson word is being saved to vocabulary.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get lessonSavingWord;
+
+  /// Error shown when adding a lesson word to vocabulary fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save word: {error}'**
+  String lessonMarkLearnedFailed(String error);
+
   /// Button label on the last learn card — starts the quiz step.
   ///
   /// In en, this message translates to:

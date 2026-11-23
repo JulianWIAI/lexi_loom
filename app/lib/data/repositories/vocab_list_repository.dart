@@ -134,9 +134,10 @@ abstract class VocabListRepository {
   ///
   /// [source] is 'user', 'path' or 'category' — used to group lists in the
   /// Learn tab.  If a list with the same [name] and [language] already exists,
-  /// returns its id without creating a duplicate; [alreadyExisted] will be
-  /// true in that case.  Each word is upserted into vocab_entries before being
-  /// added to the list so the foreign keys are always valid.
+  /// reuses its id, updates its source and adds any missing words;
+  /// [alreadyExisted] will be true in that case. Each word is inserted into
+  /// vocab_entries when absent before being added to the list, preserving
+  /// existing vocabulary and spaced-repetition state.
   Future<({int listId, bool alreadyExisted})> createListFromWords({
     required String name,
     required String language,

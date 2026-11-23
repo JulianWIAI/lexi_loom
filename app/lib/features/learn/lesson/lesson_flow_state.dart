@@ -26,6 +26,8 @@ final class LessonLearning extends LessonFlowState {
     required this.wordIndex,
     required this.totalWords,
     this.isFlipped = false,
+    this.checkedWordIds = const <int>{},
+    this.isSavingWord = false,
   });
 
   /// 0-based index of the word currently displayed.
@@ -36,6 +38,12 @@ final class LessonLearning extends LessonFlowState {
 
   /// Whether the current learn card is showing its meaning side.
   final bool isFlipped;
+
+  /// Lemma IDs already added to the learner's vocabulary from this lesson.
+  final Set<int> checkedWordIds;
+
+  /// Whether the current checked word is being saved to the vocabulary DB.
+  final bool isSavingWord;
 
   /// True when this is the last learn card — tapping "Next" starts the quiz.
   bool get isLastWord => wordIndex + 1 >= totalWords;

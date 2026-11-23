@@ -907,6 +907,27 @@
     "description": "Subtle hint below a lesson vocabulary card explaining that tapping reveals its meaning."
   },
 
+  "lessonMarkWordLearned": "Mark as learned",
+  "@lessonMarkWordLearned": {
+    "description": "Button label to add the revealed lesson word to vocabulary and mark it learned."
+  },
+
+  "lessonWordLearned": "Learned",
+  "@lessonWordLearned": {
+    "description": "Button label shown after a lesson word was added to vocabulary."
+  },
+
+  "lessonSavingWord": "Saving…",
+  "@lessonSavingWord": {
+    "description": "Button label shown while a lesson word is being saved to vocabulary."
+  },
+
+  "lessonMarkLearnedFailed": "Could not save word: {error}",
+  "@lessonMarkLearnedFailed": {
+    "description": "Error shown when adding a lesson word to vocabulary fails.",
+    "placeholders": {"error": {"type": "String"}}
+  },
+
   "lessonStartQuiz": "Start Quiz",
   "@lessonStartQuiz": {
     "description": "Button label on the last learn card — starts the quiz step."

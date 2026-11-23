@@ -20,11 +20,8 @@ import 'package:lexi_loom/data/user_database.dart';
 // ---------------------------------------------------------------------------
 
 /// Creates a fresh in-memory database with both repositories for a single test.
-({
-  DriftVocabRepository vocab,
-  DriftVocabListRepository lists,
-  UserDatabase db,
-}) _makeRepos() {
+({DriftVocabRepository vocab, DriftVocabListRepository lists, UserDatabase db})
+_makeRepos() {
   final db = UserDatabase.forTesting(NativeDatabase.memory());
   return (
     vocab: DriftVocabRepository(db),
@@ -39,11 +36,7 @@ Future<int> _addEntry(
   String headword, {
   String gloss = 'gloss',
 }) async {
-  await vocab.add(
-    language: 'de',
-    headwordText: headword,
-    englishGloss: gloss,
-  );
+  await vocab.add(language: 'de', headwordText: headword, englishGloss: gloss);
   final rows = await vocab.findByWord('de', headword);
   return rows.first.id;
 }
@@ -244,23 +237,20 @@ void main() {
 
   // â”€â”€ Vocab-tab list filter â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-  test(
-    'watchEntriesForList() returns only entries in that list',
-    () async {
-      final listId = await lists.createList('Animals', 'de');
-      final handId = await _addEntry(vocab, 'Hand');
-      final hundId = await _addEntry(vocab, 'Hund');
-      await _addEntry(vocab, 'Katze'); // not added to the list
+  test('watchEntriesForList() returns only entries in that list', () async {
+    final listId = await lists.createList('Animals', 'de');
+    final handId = await _addEntry(vocab, 'Hand');
+    final hundId = await _addEntry(vocab, 'Hund');
+    await _addEntry(vocab, 'Katze'); // not added to the list
 
-      await lists.addEntryToList(listId, handId);
-      await lists.addEntryToList(listId, hundId);
+    await lists.addEntryToList(listId, handId);
+    await lists.addEntryToList(listId, hundId);
 
-      final entries = await lists.watchEntriesForList(listId).first;
-      final texts = entries.map((e) => e.headwordText).toSet();
-      expect(texts, containsAll(['Hand', 'Hund']));
-      expect(texts, isNot(contains('Katze')));
-    },
-  );
+    final entries = await lists.watchEntriesForList(listId).first;
+    final texts = entries.map((e) => e.headwordText).toSet();
+    expect(texts, containsAll(['Hand', 'Hund']));
+    expect(texts, isNot(contains('Katze')));
+  });
 
   // â”€â”€ Practice queue limited to a list â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
@@ -302,6 +292,47 @@ void main() {
   );
 
   // â”€â”€ exportList â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+  test('path saves promote an existing list and add missing words', () async {
+    final int existingListId = await lists.createList('Basics', 'de');
+    final int handId = await _addEntry(vocab, 'Hand', gloss: 'hand');
+    await lists.addEntryToList(existingListId, handId);
+
+    final result = await lists.createListFromWords(
+      name: 'Basics',
+      language: 'de',
+      source: 'path',
+      words: const [
+        (headwordText: 'Hand', englishGloss: 'hand', freqRank: 1),
+        (headwordText: 'Haus', englishGloss: 'house', freqRank: 2),
+      ],
+    );
+
+    expect(result.listId, existingListId);
+    expect(result.alreadyExisted, isTrue);
+    final VocabList list = (await lists.watchLists().first).single;
+    expect(list.source, 'path');
+    final entries = await lists.watchEntriesForList(existingListId).first;
+    expect(
+      entries.map((entry) => entry.headwordText),
+      containsAll(['Hand', 'Haus']),
+    );
+    expect(entries, hasLength(2));
+  });
+
+  test('category saves create guided-source lists', () async {
+    final result = await lists.createListFromWords(
+      name: 'Animals',
+      language: 'de',
+      source: 'category',
+      words: const [(headwordText: 'Hund', englishGloss: 'dog', freqRank: 1)],
+    );
+
+    expect(result.alreadyExisted, isFalse);
+    final VocabList list = (await lists.watchLists().first).single;
+    expect(list.source, 'category');
+    expect(await lists.watchEntriesForList(result.listId).first, hasLength(1));
+  });
 
   test('exportList() returns name and entries as plain data', () async {
     final listId = await lists.createList('My export', 'de', color: '#FF5722');

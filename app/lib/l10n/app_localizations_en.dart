@@ -755,6 +755,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lessonCardFlipHint => 'Tap card to flip';
 
   @override
+  String get lessonMarkWordLearned => 'Mark as learned';
+
+  @override
+  String get lessonWordLearned => 'Learned';
+
+  @override
+  String get lessonSavingWord => 'Saving…';
+
+  @override
+  String lessonMarkLearnedFailed(String error) {
+    return 'Could not save word: $error';
+  }
+
+  @override
   String get lessonStartQuiz => 'Start Quiz';
 
   @override
