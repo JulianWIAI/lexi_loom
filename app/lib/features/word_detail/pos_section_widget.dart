@@ -96,9 +96,10 @@ class _PosSectionWidgetState extends ConsumerState<PosSectionWidget> {
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               // IPA pronunciation when available.
+              // Strip any existing bracket/slash wrappers before adding canonical [].
               if (section.lemmaRow.ipa != null)
                 Text(
-                  '[${section.lemmaRow.ipa}]',
+                  '[${_sanitizeIpa(section.lemmaRow.ipa!)}]',
                   style: textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
@@ -164,6 +165,25 @@ class _PosSectionWidgetState extends ConsumerState<PosSectionWidget> {
               ),
           ],
 
+          // ── Sense label (single sense only) ──────────────────────────────
+          // When there is exactly one sense group the chip bar above is hidden,
+          // so we show the label once here — above all cards — instead of
+          // repeating it inside every LanguageCard header.
+          if (section.senseGroups.length == 1 &&
+              selected.label.isNotEmpty &&
+              !selected.isNoTranslation) ...[
+            const SizedBox(height: 6),
+            Text(
+              selected.label,
+              style: textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+                fontStyle: FontStyle.italic,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+
           // ── Language cards for the selected sense group ───────────────────
           // Skip the dict language: showing a card for the language the user
           // is already looking up would display "No direct translation found"
@@ -179,6 +199,21 @@ class _PosSectionWidgetState extends ConsumerState<PosSectionWidget> {
         ],
       ),
     );
+  }
+
+  /// Strips leading/trailing IPA bracket or slash wrappers from [raw].
+  ///
+  /// Some pack entries store IPA already wrapped (e.g. "[aisatsɨ]" or "/foo/"),
+  /// while others store it bare. Normalise to bare so the caller can add its
+  /// own canonical square brackets once.
+  String _sanitizeIpa(String raw) {
+    var s = raw.trim();
+    // Strip outer // or [] if the entire string is wrapped.
+    if ((s.startsWith('/') && s.endsWith('/')) ||
+        (s.startsWith('[') && s.endsWith(']'))) {
+      s = s.substring(1, s.length - 1).trim();
+    }
+    return s;
   }
 
   /// Formats the article and gender into a compact display string.

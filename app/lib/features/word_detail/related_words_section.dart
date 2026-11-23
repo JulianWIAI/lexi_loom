@@ -66,7 +66,7 @@ class RelatedWordsSection extends ConsumerWidget {
                 ActionChip(
                   label: Text(item.text),
                   tooltip: item.pos,
-                  onPressed: () => context.goNamed(
+                  onPressed: () => context.pushNamed(
                     kRouteWordDetail,
                     extra: WordDetailArgs(
                       text: item.text,

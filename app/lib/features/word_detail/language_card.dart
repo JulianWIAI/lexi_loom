@@ -127,30 +127,45 @@ class _LanguageCardState extends State<LanguageCard> {
     final List<Translation> translations =
         widget.senseGroup.translationsByLang[widget.langCode] ?? const [];
 
+    // Use the per-language accent color for the left strip when defined;
+    // fall back to primaryContainer for 'en' and any unknown language code.
+    final int? accentValue = kLanguageAccentColorValues[widget.langCode];
+    final Color accentStrip = accentValue != null
+        ? Color(accentValue)
+        : colors.primaryContainer;
+
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       color: colors.surfaceContainerHighest,
       clipBehavior: Clip.antiAlias,
       child: Container(
-        // Left-side accent band: 3dp vertical strip in primaryContainer color
-        // so each language card reads clearly as its own unit.
+        // Left-side accent band: 3dp vertical strip colored per language
+        // so each card is immediately identifiable without reading the label.
         decoration: BoxDecoration(
           border: Border(
-            left: BorderSide(color: colors.primaryContainer, width: 3),
+            left: BorderSide(color: accentStrip, width: 3),
           ),
         ),
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Language label row.
-            Text(
-              widget.langCode.toUpperCase(),
-              style: textTheme.labelSmall?.copyWith(
-                color: colors.primary,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.2,
-              ),
+            // Language label row with sense gloss on the same line.
+            Row(
+              children: [
+                Text(
+                  widget.langCode.toUpperCase(),
+                  style: textTheme.labelSmall?.copyWith(
+                    color: colors.primary,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+                // Sense label omitted from individual cards — it is already
+                // shown in the chip bar at the top of the POS section, so
+                // repeating it on every card is redundant.  The language tag
+                // alone identifies the card at a glance.
+              ],
             ),
             const SizedBox(height: 6),
 
