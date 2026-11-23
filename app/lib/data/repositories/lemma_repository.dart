@@ -98,4 +98,11 @@ abstract class LemmaRepository {
     required String query,
     required int limit,
   });
+
+  /// Returns the kana reading for [headwordText], or null if not set.
+  ///
+  /// Used to show kana/romaji subtitles on flashcards and practice screens
+  /// for Japanese entries whose headword is stored in kanji form.  Returns
+  /// null for non-Japanese packs where the reading column is always NULL.
+  Future<String?> readingForText(String headwordText);
 }

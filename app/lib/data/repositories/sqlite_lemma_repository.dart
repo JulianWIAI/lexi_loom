@@ -414,4 +414,20 @@ class SqliteLemmaRepository implements LemmaRepository {
 
     return result;
   }
+
+  // ── LemmaRepository.readingForText ───────────────────────────────────────
+
+  @override
+  Future<String?> readingForText(String headwordText) async {
+    // Single-row lookup by exact text match — fast via the text column's
+    // implicit rowid index.  LIMIT 1 stops after the first matching lemma row
+    // (there may be multiple rows for the same text with different POS, but
+    // they all share the same kana reading for a given headword).
+    final ResultSet rows = _packDb.select(
+      'SELECT reading FROM lemma WHERE text = ? LIMIT 1',
+      [headwordText],
+    );
+    if (rows.isEmpty) return null;
+    return rows.first['reading'] as String?;
+  }
 }

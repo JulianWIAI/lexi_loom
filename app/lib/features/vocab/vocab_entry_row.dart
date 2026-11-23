@@ -7,11 +7,17 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/constants.dart';
+import '../../core/kana_to_romaji.dart';
 import '../../core/router.dart';
+import '../../data/lemma_repository_provider.dart';
+import '../../data/settings_providers.dart';
 import '../../data/user_database.dart';
 import '../../l10n/app_localizations.dart';
+import '../word_detail/language_card.dart';
 import '../word_detail/speaker_button.dart';
 import '../word_detail/word_detail_args.dart';
 
@@ -19,7 +25,7 @@ import '../word_detail/word_detail_args.dart';
 ///
 /// [entry] provides all display data.  The tile uses [pushNamed] so the user
 /// can return to the vocabulary list with the Back button.
-class VocabEntryRow extends StatelessWidget {
+class VocabEntryRow extends ConsumerWidget {
   /// Creates a vocabulary entry row.
   const VocabEntryRow({super.key, required this.entry});
 
@@ -27,7 +33,7 @@ class VocabEntryRow extends StatelessWidget {
   final VocabEntry entry;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final ColorScheme colors = Theme.of(context).colorScheme;
     // Show the gloss only when it is non-empty (migrated favorites have '').
@@ -35,15 +41,49 @@ class VocabEntryRow extends StatelessWidget {
     final String? definition = entry.senseDefinition;
     final AppLocalizations l10n = AppLocalizations.of(context)!;
 
-    // Build a two-line subtitle: English headwords on the first line (normal
-    // weight), sense definition on the second line (small grey).  Show only
-    // when there is content to display.
+    // Kana/romaji subtitle for Japanese entries.
+    String? jaSubtitle;
+    if (entry.language == 'ja') {
+      final String? reading = ref
+          .watch(
+            headwordReadingProvider((
+              text: entry.headwordText,
+              langCode: 'ja',
+            )),
+          )
+          .asData
+          ?.value;
+      if (reading != null) {
+        final String jaMode =
+            ref.watch(japaneseDisplayProvider).asData?.value ??
+            kJapaneseDisplayKanaRomaji;
+        final String romaji = kanaToRomaji(reading);
+        jaSubtitle = japaneseDisplaySubtitle(
+          text: entry.headwordText,
+          reading: reading,
+          romaji: romaji,
+          displayMode: jaMode,
+        );
+      }
+    }
+
+    // Build a multi-line subtitle: kana/romaji (Japanese), English headwords,
+    // and sense definition.  Show only when there is content to display.
     Widget? subtitle;
-    if (gloss != null || definition != null) {
+    if (jaSubtitle != null || gloss != null || definition != null) {
       subtitle = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (jaSubtitle != null && jaSubtitle.isNotEmpty)
+            Text(
+              jaSubtitle,
+              style: textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           if (gloss != null)
             Text(
               gloss,
@@ -71,7 +111,19 @@ class VocabEntryRow extends StatelessWidget {
       title: Text(entry.headwordText, style: textTheme.bodyLarge),
       subtitle: subtitle,
       trailing: SpeakerButton(
-        text: entry.headwordText,
+        // TTS speaks kana for Japanese (avoids misreadings of kanji).
+        text: entry.language == 'ja'
+            ? (ref
+                      .read(
+                        headwordReadingProvider((
+                          text: entry.headwordText,
+                          langCode: 'ja',
+                        )),
+                      )
+                      .asData
+                      ?.value ??
+                  entry.headwordText)
+            : entry.headwordText,
         langCode: entry.language,
         semanticsLabel: l10n.vocabAddButton,
       ),

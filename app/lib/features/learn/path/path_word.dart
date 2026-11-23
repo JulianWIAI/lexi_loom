@@ -22,6 +22,7 @@ class PathWord {
     this.englishGloss,
     this.categoryKey,
     this.categoryName,
+    this.reading,
   });
 
   /// ID of the lemma row in the pack database.
@@ -54,6 +55,12 @@ class PathWord {
   ///
   /// Null when [categoryKey] is null.
   final String? categoryName;
+
+  /// Kana reading of the headword; non-null only for Japanese packs.
+  ///
+  /// Used to show kana/romaji subtitles on lesson learn cards when
+  /// [text] contains kanji.
+  final String? reading;
 
   @override
   String toString() =>

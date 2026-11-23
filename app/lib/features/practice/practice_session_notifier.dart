@@ -32,6 +32,8 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants.dart';
+import '../../core/kana_to_romaji.dart';
+import '../../data/lemma_repository_provider.dart';
 import '../../data/repositories/vocab_repository.dart';
 import '../../data/settings_providers.dart';
 import '../../data/user_database.dart';
@@ -163,11 +165,9 @@ class PracticeSessionNotifier extends AsyncNotifier<PracticeSessionState> {
   ///
   /// Close answers (one edit away) count as correct for SRS advancement.
   /// Does not advance — the UI waits for [next].
-  Future<void> submitTyping(String typed) {
+  Future<void> submitTyping(String typed) async {
     final s = state.asData?.value;
-    if (s == null || s.isComplete || s.currentItem!.isAnswered) {
-      return Future.value();
-    }
+    if (s == null || s.isComplete || s.currentItem!.isAnswered) return;
 
     final VocabEntry entry = s.currentItem!.entry;
     final TypingResult result;
@@ -179,6 +179,23 @@ class PracticeSessionNotifier extends AsyncNotifier<PracticeSessionState> {
       final List<String> accepted = entry.englishGloss.isEmpty
           ? [entry.headwordText]
           : entry.englishGloss.split(' / ');
+      result = TypingComparator.compareAny(typed, accepted);
+    } else if (entry.language == 'ja') {
+      // For Japanese (en-first) the user types the foreign word, which may be
+      // in kanji, kana or romaji.  Accept all three representations so the user
+      // is not penalised for a valid kana/romaji answer to a kanji headword.
+      final String? reading = await ref.read(
+        headwordReadingProvider((
+          text: entry.headwordText,
+          langCode: 'ja',
+        )).future,
+      );
+      final List<String> accepted = [entry.headwordText];
+      if (reading != null) {
+        accepted
+          ..add(reading)
+          ..add(kanaToRomaji(reading));
+      }
       result = TypingComparator.compareAny(typed, accepted);
     } else {
       // User sees English headwords and must type the foreign headword.
@@ -204,14 +221,32 @@ class PracticeSessionNotifier extends AsyncNotifier<PracticeSessionState> {
   /// direction, because the user listened to the foreign word and must write
   /// it back.  One-typo answers count as correct for SRS advancement.
   /// Does not advance — the UI waits for [next].
-  Future<void> submitDictation(String typed) {
+  Future<void> submitDictation(String typed) async {
     final s = state.asData?.value;
-    if (s == null || s.isComplete || s.currentItem!.isAnswered) {
-      return Future.value();
-    }
+    if (s == null || s.isComplete || s.currentItem!.isAnswered) return;
     final VocabEntry entry = s.currentItem!.entry;
-    final TypingResult result =
-        TypingComparator.compare(typed, entry.headwordText);
+    final TypingResult result;
+
+    if (entry.language == 'ja') {
+      // Dictation for Japanese: user heard kanji TTS and must write it back.
+      // Accept kanji, kana, or romaji — the user may not be able to input kanji.
+      final String? reading = await ref.read(
+        headwordReadingProvider((
+          text: entry.headwordText,
+          langCode: 'ja',
+        )).future,
+      );
+      final List<String> accepted = [entry.headwordText];
+      if (reading != null) {
+        accepted
+          ..add(reading)
+          ..add(kanaToRomaji(reading));
+      }
+      result = TypingComparator.compareAny(typed, accepted);
+    } else {
+      result = TypingComparator.compare(typed, entry.headwordText);
+    }
+
     final SessionAnswer answer = switch (result) {
       TypingResult.correct => SessionAnswer.correct,
       TypingResult.close => SessionAnswer.close,

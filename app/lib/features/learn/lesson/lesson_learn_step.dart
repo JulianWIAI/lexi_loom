@@ -10,7 +10,11 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/constants.dart';
+import '../../../core/kana_to_romaji.dart';
+import '../../../data/settings_providers.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../word_detail/language_card.dart';
 import '../path/path_word.dart';
 import 'lesson_flow_notifier.dart';
 import 'lesson_flow_state.dart';
@@ -29,6 +33,21 @@ class LessonLearnStep extends ConsumerWidget {
     final ThemeData theme = Theme.of(context);
     final args = ref.read(lessonArgsProvider);
     final PathWord word = args.words[state.wordIndex];
+
+    // Kana/romaji subtitle for Japanese lesson words.
+    String? jaSubtitle;
+    if (args.language == 'ja' && word.reading != null) {
+      final String jaMode =
+          ref.watch(japaneseDisplayProvider).asData?.value ??
+          kJapaneseDisplayKanaRomaji;
+      final String romaji = kanaToRomaji(word.reading!);
+      jaSubtitle = japaneseDisplaySubtitle(
+        text: word.text,
+        reading: word.reading,
+        romaji: romaji,
+        displayMode: jaMode,
+      );
+    }
 
     return Column(
       children: [
@@ -69,6 +88,17 @@ class LessonLearnStep extends ConsumerWidget {
                           ),
                           textAlign: TextAlign.center,
                         ),
+                        // Kana/romaji subtitle for Japanese lesson words.
+                        if (jaSubtitle != null && jaSubtitle.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            jaSubtitle,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
                         if (word.pos.isNotEmpty) ...[
                           const SizedBox(height: 4),
                           Text(

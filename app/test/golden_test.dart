@@ -327,18 +327,20 @@ void main() {
     testWidgets('light theme — front face (question)', (tester) async {
       _setGoldenView(tester);
       await tester.pumpWidget(
-        _wrap(
-          Scaffold(
-            body: FlashcardWidget(
-              entry: _vocabEntry(),
-              direction: kPracticeDirectionForeignFirst,
-              flipped: false,
-              onFlip: () {},
-              onCorrect: () {},
-              onWrong: () {},
+        ProviderScope(
+          child: _wrap(
+            Scaffold(
+              body: FlashcardWidget(
+                entry: _vocabEntry(),
+                direction: kPracticeDirectionForeignFirst,
+                flipped: false,
+                onFlip: () {},
+                onCorrect: () {},
+                onWrong: () {},
+              ),
             ),
+            AppTheme.light,
           ),
-          AppTheme.light,
         ),
       );
       await tester.pumpAndSettle();
@@ -352,18 +354,20 @@ void main() {
     testWidgets('dark theme — front face (question)', (tester) async {
       _setGoldenView(tester);
       await tester.pumpWidget(
-        _wrap(
-          Scaffold(
-            body: FlashcardWidget(
-              entry: _vocabEntry(),
-              direction: kPracticeDirectionForeignFirst,
-              flipped: false,
-              onFlip: () {},
-              onCorrect: () {},
-              onWrong: () {},
+        ProviderScope(
+          child: _wrap(
+            Scaffold(
+              body: FlashcardWidget(
+                entry: _vocabEntry(),
+                direction: kPracticeDirectionForeignFirst,
+                flipped: false,
+                onFlip: () {},
+                onCorrect: () {},
+                onWrong: () {},
+              ),
             ),
+            AppTheme.dark,
           ),
-          AppTheme.dark,
         ),
       );
       await tester.pumpAndSettle();
@@ -421,18 +425,20 @@ void main() {
     testWidgets('light theme', (tester) async {
       _setGoldenView(tester);
       await tester.pumpWidget(
-        _wrap(
-          Scaffold(
-            body: FlashcardWidget(
-              entry: _vocabEntry(),
-              direction: kPracticeDirectionForeignFirst,
-              flipped: true,
-              onFlip: () {},
-              onCorrect: () {},
-              onWrong: () {},
+        ProviderScope(
+          child: _wrap(
+            Scaffold(
+              body: FlashcardWidget(
+                entry: _vocabEntry(),
+                direction: kPracticeDirectionForeignFirst,
+                flipped: true,
+                onFlip: () {},
+                onCorrect: () {},
+                onWrong: () {},
+              ),
             ),
+            AppTheme.light,
           ),
-          AppTheme.light,
         ),
       );
       await tester.pumpAndSettle();
@@ -446,18 +452,20 @@ void main() {
     testWidgets('dark theme', (tester) async {
       _setGoldenView(tester);
       await tester.pumpWidget(
-        _wrap(
-          Scaffold(
-            body: FlashcardWidget(
-              entry: _vocabEntry(),
-              direction: kPracticeDirectionForeignFirst,
-              flipped: true,
-              onFlip: () {},
-              onCorrect: () {},
-              onWrong: () {},
+        ProviderScope(
+          child: _wrap(
+            Scaffold(
+              body: FlashcardWidget(
+                entry: _vocabEntry(),
+                direction: kPracticeDirectionForeignFirst,
+                flipped: true,
+                onFlip: () {},
+                onCorrect: () {},
+                onWrong: () {},
+              ),
             ),
+            AppTheme.dark,
           ),
-          AppTheme.dark,
         ),
       );
       await tester.pumpAndSettle();

@@ -11,6 +11,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:lexi_loom/core/constants.dart';
@@ -56,22 +57,24 @@ Future<void> _pumpFlashcard(
   TextScaler? textScaler,
 }) async {
   await tester.pumpWidget(
-    MediaQuery(
-      data: MediaQueryData(
-        disableAnimations: disableAnimations,
-        textScaler: textScaler ?? TextScaler.noScaling,
-      ),
-      child: MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: FlashcardWidget(
-            entry: _entry(),
-            direction: kPracticeDirectionForeignFirst,
-            flipped: flipped,
-            onFlip: onFlip ?? () {},
-            onCorrect: onCorrect ?? () {},
-            onWrong: onWrong ?? () {},
+    ProviderScope(
+      child: MediaQuery(
+        data: MediaQueryData(
+          disableAnimations: disableAnimations,
+          textScaler: textScaler ?? TextScaler.noScaling,
+        ),
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: FlashcardWidget(
+              entry: _entry(),
+              direction: kPracticeDirectionForeignFirst,
+              flipped: flipped,
+              onFlip: onFlip ?? () {},
+              onCorrect: onCorrect ?? () {},
+              onWrong: onWrong ?? () {},
+            ),
           ),
         ),
       ),

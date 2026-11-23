@@ -138,7 +138,7 @@ List<PathWord> _queryPathWordsAttached({required Database packDb}) {
   // Selects all core lemmas with the lexicographically first category (if any).
   // LEFT JOINs ensure lemmas without category links are still included.
   const String sql = '''
-    SELECT l.id, l.text, l.pos, l.freq_rank,
+    SELECT l.id, l.text, l.pos, l.freq_rank, l.reading,
            MIN(c.key)                        AS category_key,
            COALESCE(MIN(cn.name), MIN(c.key)) AS category_name
     FROM   lemma l
@@ -164,6 +164,7 @@ List<PathWord> _parsePathWordRows(ResultSet rows) {
       // pos may be NULL for some entries in older packs; default to empty string.
       pos: (row['pos'] as String?) ?? '',
       freqRank: row['freq_rank'] as int,
+      reading: row['reading'] as String?,
       categoryKey: row['category_key'] as String?,
       categoryName: row['category_name'] as String?,
     );
@@ -188,7 +189,7 @@ List<PathWord> _queryPathWordsTwoStep({
   // One lemma may appear multiple times (once per concept link), so we group
   // in Dart below.
   const String lemmaSql = '''
-    SELECT l.id, l.text, l.pos, l.freq_rank, lc.concept_id
+    SELECT l.id, l.text, l.pos, l.freq_rank, l.reading, lc.concept_id
     FROM   lemma l
     LEFT JOIN lemma_concept lc ON lc.lemma_id = l.id
     WHERE  l.is_core = 1
@@ -242,6 +243,7 @@ List<PathWord> _queryPathWordsTwoStep({
         text: row['text'] as String,
         pos: (row['pos'] as String?) ?? '',
         freqRank: row['freq_rank'] as int,
+        reading: row['reading'] as String?,
       ),
     );
 
@@ -262,6 +264,7 @@ List<PathWord> _queryPathWordsTwoStep({
           text: a.text,
           pos: a.pos,
           freqRank: a.freqRank,
+          reading: a.reading,
           categoryKey: a.categoryKey,
           categoryName: a.categoryName,
         ),
@@ -276,12 +279,14 @@ class _LemmaAccum {
     required this.text,
     required this.pos,
     required this.freqRank,
+    this.reading,
   });
 
   final int id;
   final String text;
   final String pos;
   final int freqRank;
+  final String? reading;
   String? categoryKey;
   String? categoryName;
 }

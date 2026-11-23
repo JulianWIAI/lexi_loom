@@ -22,12 +22,17 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants.dart';
+import '../../core/kana_to_romaji.dart';
 import '../../core/language_theme.dart';
+import '../../data/lemma_repository_provider.dart';
+import '../../data/settings_providers.dart';
 import '../../data/user_database.dart';
 import '../../ui/theme/app_colors.dart';
 import '../../ui/theme/app_typography.dart';
+import '../word_detail/language_card.dart';
 import '../word_detail/speaker_button.dart';
 
 // ── Phantom-card layout constants ────────────────────────────────────────────
@@ -74,7 +79,7 @@ const int _kShakeOscillations = 3;
 /// are skipped when [MediaQuery.disableAnimations] is true, but
 /// [HapticFeedback.lightImpact] is always fired on a correct answer
 /// (accessibility-safe; it is a motor signal, not a visual one).
-class FlashcardWidget extends StatefulWidget {
+class FlashcardWidget extends ConsumerStatefulWidget {
   /// Creates a flashcard widget.
   const FlashcardWidget({
     super.key,
@@ -118,10 +123,10 @@ class FlashcardWidget extends StatefulWidget {
   final int deckCount;
 
   @override
-  State<FlashcardWidget> createState() => _FlashcardWidgetState();
+  ConsumerState<FlashcardWidget> createState() => _FlashcardWidgetState();
 }
 
-class _FlashcardWidgetState extends State<FlashcardWidget>
+class _FlashcardWidgetState extends ConsumerState<FlashcardWidget>
     with TickerProviderStateMixin {
   // ── Three animation controllers ──────────────────────────────────────────────
 
@@ -304,6 +309,25 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
   /// Builds the 3-D rotating card stack (front and back faces).
   Widget _buildFlippingCard(BuildContext context, bool foreignFirst) {
     final double t = _flipAnimation.value;
+
+    // Resolve the Japanese kana reading and display mode for this entry.
+    // Both are only relevant when entry.language == 'ja'; the providers return
+    // null for all other languages so the faces degrade gracefully.
+    final String? jaMode = widget.entry.language == 'ja'
+        ? (ref.watch(japaneseDisplayProvider).asData?.value ??
+              kJapaneseDisplayKanaRomaji)
+        : null;
+    final String? jaReading =
+        ref
+            .watch(
+              headwordReadingProvider((
+                text: widget.entry.headwordText,
+                langCode: widget.entry.language,
+              )),
+            )
+            .asData
+            ?.value;
+
     // The front face is "facing" the viewer when t < 0.5;
     // the back face is "facing" the viewer when t >= 0.5.
     return Stack(
@@ -314,6 +338,8 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
             child: _FrontCardFace(
               entry: widget.entry,
               foreignFirst: foreignFirst,
+              jaMode: jaMode,
+              jaReading: jaReading,
             ),
           ),
         if (t >= 0.5)
@@ -323,6 +349,8 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
             child: _BackCardFace(
               entry: widget.entry,
               foreignFirst: foreignFirst,
+              jaMode: jaMode,
+              jaReading: jaReading,
             ),
           ),
       ],
@@ -445,6 +473,8 @@ class _FrontCardFace extends StatelessWidget {
   const _FrontCardFace({
     required this.entry,
     required this.foreignFirst,
+    this.jaMode,
+    this.jaReading,
   });
 
   /// The vocabulary entry providing the headword and language code.
@@ -453,6 +483,12 @@ class _FrontCardFace extends StatelessWidget {
   /// When true the front shows the foreign headword; when false it shows the
   /// English gloss.
   final bool foreignFirst;
+
+  /// Japanese display mode constant (kJapaneseDisplay*); null for non-ja.
+  final String? jaMode;
+
+  /// Kana reading for the Japanese headword; null when unavailable or non-ja.
+  final String? jaReading;
 
   @override
   Widget build(BuildContext context) {
@@ -463,6 +499,19 @@ class _FrontCardFace extends StatelessWidget {
         ? entry.headwordText
         : (entry.englishGloss.isEmpty ? '—' : entry.englishGloss);
     final String langCode = foreignFirst ? entry.language : 'en';
+
+    // Kana/romaji subtitle shown below the headword when foreignFirst and
+    // the entry is Japanese.  Derives romaji from the reading when available.
+    String? jaSubtitle;
+    if (foreignFirst && jaMode != null && jaReading != null) {
+      final String romaji = kanaToRomaji(jaReading!);
+      jaSubtitle = japaneseDisplaySubtitle(
+        text: entry.headwordText,
+        reading: jaReading,
+        romaji: romaji,
+        displayMode: jaMode!,
+      );
+    }
 
     // Wrap in Semantics so screen readers announce the face as one unit.
     // Label: "Front: <word>" so the user hears what face they are on and the
@@ -515,19 +564,39 @@ class _FrontCardFace extends StatelessWidget {
               children: [
                 Expanded(
                   child: Center(
-                    child: Text(
-                      displayText,
-                      style: theme.textTheme.headlineLarge?.copyWith(
-                        fontFamily: kFraunces,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      textAlign: TextAlign.center,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          displayText,
+                          style: theme.textTheme.headlineLarge?.copyWith(
+                            fontFamily: kFraunces,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        // Kana/romaji subtitle for Japanese headwords.
+                        if (jaSubtitle != null && jaSubtitle.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            jaSubtitle,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ),
                 const SizedBox(height: 12),
                 SpeakerButton(
-                  text: foreignFirst ? entry.headwordText : entry.englishGloss,
+                  // TTS speaks the kana reading for Japanese (avoids
+                  // misreadings of kanji by the TTS engine).
+                  text: (foreignFirst && jaReading != null)
+                      ? jaReading!
+                      : (foreignFirst ? entry.headwordText : entry.englishGloss),
                   langCode: langCode,
                 ),
                 const SizedBox(height: 8),
@@ -559,6 +628,8 @@ class _BackCardFace extends StatelessWidget {
   const _BackCardFace({
     required this.entry,
     required this.foreignFirst,
+    this.jaMode,
+    this.jaReading,
   });
 
   /// The vocabulary entry providing the gloss and sense definition.
@@ -567,6 +638,12 @@ class _BackCardFace extends StatelessWidget {
   /// When true, the back shows the English gloss; when false it shows the
   /// foreign headword.
   final bool foreignFirst;
+
+  /// Japanese display mode constant (kJapaneseDisplay*); null for non-ja.
+  final String? jaMode;
+
+  /// Kana reading for the Japanese headword; null when unavailable or non-ja.
+  final String? jaReading;
 
   @override
   Widget build(BuildContext context) {
@@ -577,7 +654,22 @@ class _BackCardFace extends StatelessWidget {
     // Sense definition is only relevant when the foreign word was shown first.
     final String? definition = foreignFirst ? entry.senseDefinition : null;
     final String langCode = foreignFirst ? 'en' : entry.language;
-    final String speakText = foreignFirst ? entry.englishGloss : entry.headwordText;
+    // TTS speaks kana for Japanese (avoids misreadings of kanji).
+    final String speakText = (!foreignFirst && jaReading != null)
+        ? jaReading!
+        : (foreignFirst ? entry.englishGloss : entry.headwordText);
+
+    // Kana/romaji subtitle shown when en-first (back = foreign word).
+    String? jaSubtitle;
+    if (!foreignFirst && jaMode != null && jaReading != null) {
+      final String romaji = kanaToRomaji(jaReading!);
+      jaSubtitle = japaneseDisplaySubtitle(
+        text: entry.headwordText,
+        reading: jaReading,
+        romaji: romaji,
+        displayMode: jaMode!,
+      );
+    }
 
     // Build the semantic label for the back face.
     // Format: "Back: <gloss>. <definition>" (definition appended when present).
@@ -614,6 +706,17 @@ class _BackCardFace extends StatelessWidget {
                       ),
                       textAlign: TextAlign.center,
                     ),
+                    // Kana/romaji subtitle for Japanese (en-first back face).
+                    if (jaSubtitle != null && jaSubtitle.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        jaSubtitle,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                     if (definition != null && definition.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       Text(
