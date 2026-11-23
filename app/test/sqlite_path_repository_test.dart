@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:lexi_loom/core/constants.dart';
 import 'package:lexi_loom/features/learn/path/learning_path.dart';
+import 'package:lexi_loom/features/learn/path/path_word.dart';
 import 'package:lexi_loom/features/learn/path/sqlite_path_repository.dart';
 
 import 'fixtures/db_builder.dart';
@@ -29,10 +30,13 @@ void main() {
 
     // ── basic shape ──────────────────────────────────────────────────────────
 
-    test('returns a non-null LearningPath for a pack with core words', () async {
-      final LearningPath? path = await repo.buildPath('de');
-      expect(path, isNotNull);
-    });
+    test(
+      'returns a non-null LearningPath for a pack with core words',
+      () async {
+        final LearningPath? path = await repo.buildPath('de');
+        expect(path, isNotNull);
+      },
+    );
 
     test('all words come from is_core=1 lemmas', () async {
       final LearningPath path = (await repo.buildPath('de'))!;
@@ -80,6 +84,17 @@ void main() {
       expect(allTexts, contains('über'));
     });
 
+    test('path words include the first linked English gloss', () async {
+      final LearningPath path = (await repo.buildPath('de'))!;
+      final PathWord hand = path.levels
+          .expand((level) => level.units)
+          .expand((unit) => unit.lessons)
+          .expand((lesson) => lesson.words)
+          .firstWhere((word) => word.text == 'Hand');
+
+      expect(hand.englishGloss, 'body part at end of the arm');
+    });
+
     // ── category units ───────────────────────────────────────────────────────
 
     test('body-category words (Hand, Auge, Kopf) appear in the path', () async {
@@ -114,7 +129,9 @@ void main() {
     test('uncategorised words land in the Everyday unit', () async {
       final LearningPath path = (await repo.buildPath('de'))!;
       final allUnits = path.levels.expand((l) => l.units).toList();
-      final everydayUnit = allUnits.where((u) => u.key == kPathEverydayUnitKey).toList();
+      final everydayUnit = allUnits
+          .where((u) => u.key == kPathEverydayUnitKey)
+          .toList();
       expect(everydayUnit, hasLength(1));
       final everydayTexts = everydayUnit.first.lessons
           .expand((l) => l.words)
@@ -132,16 +149,19 @@ void main() {
 
     // ── no duplicates ────────────────────────────────────────────────────────
 
-    test('no word text appears more than once across the entire path', () async {
-      final LearningPath path = (await repo.buildPath('de'))!;
-      final allTexts = path.levels
-          .expand((l) => l.units)
-          .expand((u) => u.lessons)
-          .expand((l) => l.words)
-          .map((w) => w.text.toLowerCase())
-          .toList();
-      expect(allTexts.toSet().length, allTexts.length);
-    });
+    test(
+      'no word text appears more than once across the entire path',
+      () async {
+        final LearningPath path = (await repo.buildPath('de'))!;
+        final allTexts = path.levels
+            .expand((l) => l.units)
+            .expand((u) => u.lessons)
+            .expand((l) => l.words)
+            .map((w) => w.text.toLowerCase())
+            .toList();
+        expect(allTexts.toSet().length, allTexts.length);
+      },
+    );
 
     // ── null for missing pack ────────────────────────────────────────────────
 

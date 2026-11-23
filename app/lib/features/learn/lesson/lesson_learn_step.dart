@@ -34,19 +34,31 @@ class LessonLearnStep extends ConsumerWidget {
     final args = ref.read(lessonArgsProvider);
     final PathWord word = args.words[state.wordIndex];
 
-    // Kana/romaji subtitle for Japanese lesson words.
+    // Use the configured Japanese presentation so hidden romaji never leaks
+    // into the front face when the learner selects kana+kanji.
+    String displayText = word.text;
     String? jaSubtitle;
-    if (args.language == 'ja' && word.reading != null) {
+    if (args.language == 'ja') {
       final String jaMode =
           ref.watch(japaneseDisplayProvider).asData?.value ??
           kJapaneseDisplayKanaRomaji;
-      final String romaji = kanaToRomaji(word.reading!);
-      jaSubtitle = japaneseDisplaySubtitle(
+      final String? romaji = word.reading == null
+          ? null
+          : kanaToRomaji(word.reading!);
+      displayText = japaneseDisplayText(
         text: word.text,
         reading: word.reading,
         romaji: romaji,
         displayMode: jaMode,
       );
+      if (word.reading != null) {
+        jaSubtitle = japaneseDisplaySubtitle(
+          text: word.text,
+          reading: word.reading,
+          romaji: romaji,
+          displayMode: jaMode,
+        );
+      }
     }
 
     return Column(
@@ -90,13 +102,15 @@ class LessonLearnStep extends ConsumerWidget {
                                 key: const ValueKey<String>('meaning'),
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text(
-                                    word.englishGloss ?? '',
-                                    style: theme.textTheme.titleLarge?.copyWith(
-                                      color: theme.colorScheme.primary,
+                                  if (word.englishGloss?.isNotEmpty ?? false)
+                                    Text(
+                                      word.englishGloss!,
+                                      style: theme.textTheme.titleLarge
+                                          ?.copyWith(
+                                            color: theme.colorScheme.primary,
+                                          ),
+                                      textAlign: TextAlign.center,
                                     ),
-                                    textAlign: TextAlign.center,
-                                  ),
                                   if (word.categoryName != null) ...[
                                     const SizedBox(height: 12),
                                     Chip(
@@ -113,7 +127,7 @@ class LessonLearnStep extends ConsumerWidget {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    word.text,
+                                    displayText,
                                     style: theme.textTheme.displaySmall
                                         ?.copyWith(
                                           fontWeight: FontWeight.bold,

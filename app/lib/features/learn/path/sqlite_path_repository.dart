@@ -126,21 +126,28 @@ List<PathWord> _queryPathWordsIsolated({
 
 /// Runs the ATTACH-based single-JOIN query on [packDb] (base_db already ATTACHed).
 ///
-/// Groups by lemma id so each lemma appears at most once.  For lemmas linked
-/// to multiple categories, MIN(c.key) is used to pick one deterministically —
-/// the same behaviour as the two-step Dart join.
+/// Groups by lemma id so each lemma appears at most once. The lowest-ranked
+/// linked sense supplies the English gloss; MIN(c.key) picks a category
+/// deterministically, matching the two-step Dart join.
 ///
 /// Required indexes:
 ///   base_db.concept_category PRIMARY KEY (concept_id, category_id)
 ///   idx_lemma_concept_c                  ON lemma_concept(concept_id)
 ///   idx_lemma_sort                       ON lemma(is_core, text_sort)
 List<PathWord> _queryPathWordsAttached({required Database packDb}) {
-  // Selects all core lemmas with the lexicographically first category (if any).
-  // LEFT JOINs ensure lemmas without category links are still included.
+  // Selects all core lemmas with their first-ranked sense gloss and
+  // lexicographically first category. LEFT JOINs retain uncategorised lemmas.
   const String sql = '''
     SELECT l.id, l.text, l.pos, l.freq_rank, l.reading,
            MIN(c.key)                        AS category_key,
-           COALESCE(MIN(cn.name), MIN(c.key)) AS category_name
+           COALESCE(MIN(cn.name), MIN(c.key)) AS category_name,
+           (SELECT sense_c.gloss_en
+            FROM lemma_concept sense_lc
+            JOIN base_db.concept sense_c
+              ON sense_c.id = sense_lc.concept_id
+            WHERE sense_lc.lemma_id = l.id
+            ORDER BY sense_lc.sense_rank, sense_lc.concept_id
+            LIMIT 1)                         AS english_gloss
     FROM   lemma l
     LEFT JOIN lemma_concept          lc ON lc.lemma_id   = l.id
     LEFT JOIN base_db.concept_category cc ON cc.concept_id = lc.concept_id
@@ -165,6 +172,7 @@ List<PathWord> _parsePathWordRows(ResultSet rows) {
       pos: (row['pos'] as String?) ?? '',
       freqRank: row['freq_rank'] as int,
       reading: row['reading'] as String?,
+      englishGloss: row['english_gloss'] as String?,
       categoryKey: row['category_key'] as String?,
       categoryName: row['category_name'] as String?,
     );
@@ -175,8 +183,8 @@ List<PathWord> _parsePathWordRows(ResultSet rows) {
 
 /// Two-step path word query for test mode (in-memory databases).
 ///
-/// Step 1: core lemmas + all concept IDs from pack.db.
-/// Step 2: category data from base.db.
+/// Step 1: core lemmas + linked concept IDs in sense-rank order from pack.db.
+/// Step 2: gloss and category data from base.db.
 /// Joined in Dart with a [Map] from concept_id → (categoryKey, categoryName).
 ///
 /// Only used in tests with tiny fixture data; production uses the faster
@@ -189,38 +197,44 @@ List<PathWord> _queryPathWordsTwoStep({
   // One lemma may appear multiple times (once per concept link), so we group
   // in Dart below.
   const String lemmaSql = '''
-    SELECT l.id, l.text, l.pos, l.freq_rank, l.reading, lc.concept_id
+    SELECT l.id, l.text, l.pos, l.freq_rank, l.reading,
+           lc.concept_id, lc.sense_rank
     FROM   lemma l
     LEFT JOIN lemma_concept lc ON lc.lemma_id = l.id
     WHERE  l.is_core = 1
-    ORDER  BY l.freq_rank
+    ORDER  BY l.freq_rank, lc.sense_rank, lc.concept_id
   ''';
 
   final ResultSet lemmaRows = packDb.select(lemmaSql);
 
   if (lemmaRows.isEmpty) return const [];
 
-  // Step 2: fetch all concept → category mappings from base.db.
-  // The query returns all concept_category rows with the category key and name.
-  const String categorySql = '''
-    SELECT cc.concept_id, c.key AS category_key,
+  // Step 2: fetch concept glosses and category mappings from base.db.
+  // LEFT JOINs keep concepts without categories available for their glosses.
+  const String conceptSql = '''
+    SELECT co.id AS concept_id, co.gloss_en,
+           c.key AS category_key,
            COALESCE(cn.name, c.key) AS category_name
-    FROM   concept_category cc
-    JOIN   category         c  ON c.id          = cc.category_id
+    FROM   concept co
+    LEFT JOIN concept_category cc ON cc.concept_id = co.id
+    LEFT JOIN category c ON c.id = cc.category_id
     LEFT JOIN category_name cn ON cn.category_id = c.id
-                               AND cn.lang = 'en'
+                              AND cn.lang = 'en'
   ''';
 
-  final ResultSet categoryRows = baseDb.select(categorySql);
+  final ResultSet conceptRows = baseDb.select(conceptSql);
 
-  // Build concept → (categoryKey, categoryName) map.
+  // Build concept → gloss and category maps.
   // A concept may appear in multiple categories; we keep the first
   // lexicographically, matching the MIN(c.key) used in the ATTACH query.
   final Map<int, (String, String)> conceptToCategory = {};
-  for (final row in categoryRows) {
+  final Map<int, String?> conceptToGloss = {};
+  for (final row in conceptRows) {
     final int conceptId = row['concept_id'] as int;
-    final String catKey = row['category_key'] as String;
-    final String catName = row['category_name'] as String;
+    conceptToGloss[conceptId] ??= row['gloss_en'] as String?;
+    final String? catKey = row['category_key'] as String?;
+    final String? catName = row['category_name'] as String?;
+    if (catKey == null || catName == null) continue;
     // Only keep the lexicographically first key (mimics MIN).
     if (!conceptToCategory.containsKey(conceptId) ||
         catKey.compareTo(conceptToCategory[conceptId]!.$1) < 0) {
@@ -228,9 +242,8 @@ List<PathWord> _queryPathWordsTwoStep({
     }
   }
 
-  // Group lemma rows by id; each lemma may have several concept IDs.
-  // We pick the category of the first concept that has one (sorted by
-  // concept_id ascending from the ORDER BY freq_rank query).
+  // Group lemma rows by id; the first available gloss follows sense rank, and
+  // the category is the lexicographically first one across linked concepts.
   final Map<int, _LemmaAccum> accumMap = {};
   for (final row in lemmaRows) {
     final int id = row['id'] as int;
@@ -248,9 +261,12 @@ List<PathWord> _queryPathWordsTwoStep({
     );
 
     // Try to assign a category from this concept if we don't have one yet.
-    if (conceptId != null && accum.categoryKey == null) {
+    if (conceptId != null) {
+      accum.englishGloss ??= conceptToGloss[conceptId];
       final (String, String)? cat = conceptToCategory[conceptId];
-      if (cat != null) {
+      if (cat != null &&
+          (accum.categoryKey == null ||
+              cat.$1.compareTo(accum.categoryKey!) < 0)) {
         accum.categoryKey = cat.$1;
         accum.categoryName = cat.$2;
       }
@@ -265,6 +281,7 @@ List<PathWord> _queryPathWordsTwoStep({
           pos: a.pos,
           freqRank: a.freqRank,
           reading: a.reading,
+          englishGloss: a.englishGloss,
           categoryKey: a.categoryKey,
           categoryName: a.categoryName,
         ),
@@ -280,6 +297,7 @@ class _LemmaAccum {
     required this.pos,
     required this.freqRank,
     this.reading,
+    this.englishGloss,
   });
 
   final int id;
@@ -287,6 +305,7 @@ class _LemmaAccum {
   final String pos;
   final int freqRank;
   final String? reading;
+  String? englishGloss;
   String? categoryKey;
   String? categoryName;
 }

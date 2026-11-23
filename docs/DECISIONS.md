@@ -200,3 +200,13 @@ here with its date, rationale, and alternatives considered.
 **Alternatives considered:** Showing the gloss on the front — rejected because it defeats active recall. Replacing the existing lesson quiz — rejected because this request only changes the learn-card presentation.
 
 **Follow-up:** PathWord does not currently carry examples or free-form notes, so the back shows only the model's available gloss and category.
+
+## 2026-11-23 — Learning-path card meanings and Japanese display
+
+**Decision:** Populate lesson words with the English gloss of their first sense-ranked linked concept. Show the gloss as the primary card-back content and the category as a secondary chip. Render Japanese headwords through the shared display-mode helpers.
+
+**Rationale:** PathWord already carries concept-linked vocabulary and category data, but its repository did not include `concept.gloss_en`; the card could therefore appear blank except for its category. Reusing the shared Japanese formatter keeps lesson cards consistent with dictionary and translation cards.
+
+**Alternatives considered:** Picking an arbitrary linked sense — rejected in favor of `sense_rank`. Showing romaji regardless of preference — rejected because the setting must govern all Japanese displays.
+
+**Follow-up:** Examples and notes are not present in PathWord and remain out of scope until the path data model includes sourced fields for them.
