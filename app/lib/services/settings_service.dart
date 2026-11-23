@@ -195,8 +195,10 @@ class SettingsService {
   /// Maximum number of cards shown per daily practice session.
   ///
   /// Defaults to [kPracticeCapDefault] (20).
-  int getPracticeCap() =>
-      _prefs.getInt(kPrefPracticeCap) ?? kPracticeCapDefault;
+  int getPracticeCap() {
+    final int? cap = _prefs.getInt(kPrefPracticeCap);
+    return kPracticeCapOptions.contains(cap) ? cap! : kPracticeCapDefault;
+  }
 
   /// Persists [cap].  Should be one of [kPracticeCapOptions].
   Future<void> setPracticeCap(int cap) => _prefs.setInt(kPrefPracticeCap, cap);
@@ -249,8 +251,7 @@ class SettingsService {
   /// Whether the kana chart and trainer are shown even without a Japanese pack.
   ///
   /// Defaults to false (hidden until the user enables it or installs the pack).
-  bool getShowJapaneseLearning() =>
-      _prefs.getBool(kPrefShowJapanese) ?? false;
+  bool getShowJapaneseLearning() => _prefs.getBool(kPrefShowJapanese) ?? false;
 
   /// Persists [show] as the Japanese-learning visibility toggle.
   Future<void> setShowJapaneseLearning(bool show) =>

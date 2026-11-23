@@ -169,7 +169,7 @@ const String kPrefPracticeCap = 'practice_cap';
 const int kPracticeCapDefault = 20;
 
 /// Available cap options shown in Settings.
-const List<int> kPracticeCapOptions = [10, 20, 30, 50];
+const List<int> kPracticeCapOptions = [10, 20, 30];
 
 /// SharedPreferences key for the practice mode string.
 const String kPrefPracticeMode = 'practice_mode';

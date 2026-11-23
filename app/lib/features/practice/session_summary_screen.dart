@@ -31,8 +31,8 @@ class SessionSummaryScreen extends ConsumerWidget {
   /// The completed session state used to display counts.
   final PracticeSessionState state;
 
-  /// Called when the user taps "Done" to reset the completed deck.
-  final VoidCallback onDone;
+  /// Called when the user taps "Done" to load another batch or cycle.
+  final Future<void> Function() onDone;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

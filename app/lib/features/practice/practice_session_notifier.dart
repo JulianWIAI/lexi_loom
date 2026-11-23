@@ -109,6 +109,7 @@ class PracticeSessionNotifier extends AsyncNotifier<PracticeSessionState> {
       items: List.unmodifiable(items),
       mode: mode,
       direction: direction,
+      batchSize: cap,
       allEntries: List.unmodifiable(allEntries),
     );
   }
@@ -265,25 +266,79 @@ class PracticeSessionNotifier extends AsyncNotifier<PracticeSessionState> {
     );
   }
 
-  /// Starts another round using the completed deck and resets session scores.
+  /// Loads the next SRS batch, or starts a new cycle after the pool is exhausted.
   ///
-  /// Each entry keeps its latest persisted SRS state, while answer flags and
-  /// the cursor are cleared for a fresh practice round.
-  void restart() {
+  /// SRS-updated entries are no longer due in the current cycle. When no
+  /// eligible entries remain, the reviewed cycle is replayed in batches.
+  Future<void> restart() async {
     final PracticeSessionState? s = state.asData?.value;
     if (s == null || !s.isComplete || s.items.isEmpty) return;
 
-    final List<SessionItem> resetItems = [
-      for (final SessionItem item in s.items)
-        SessionItem(entry: item.entry, choiceOptions: item.choiceOptions),
-    ];
-    state = AsyncData(
-      s.copyWith(
-        items: List.unmodifiable(resetItems),
-        currentIndex: 0,
-        flipped: false,
-      ),
-    );
+    state = const AsyncLoading<PracticeSessionState>();
+    try {
+      final PracticeSessionArgs args = ref.read(practiceSessionArgsProvider);
+      final VocabRepository repo = ref.read(vocabRepositoryProvider);
+      final settingsSvc = await ref.read(settingsServiceProvider.future);
+      final List<VocabEntry> cycleEntries = List<VocabEntry>.of(s.cycleEntries);
+      List<VocabEntry> nextEntries;
+      bool replayingCycle = s.replayingCycle;
+      int replayOffset = s.replayOffset;
+
+      if (replayingCycle) {
+        final int start = replayOffset >= cycleEntries.length
+            ? 0
+            : replayOffset;
+        nextEntries = cycleEntries.skip(start).take(s.batchSize).toList();
+        replayOffset = start + nextEntries.length;
+      } else {
+        final int debugDays = kDebugMode
+            ? settingsSvc.getDebugClockOffsetDays()
+            : 0;
+        final DateTime now = DateTime.now().add(Duration(days: debugDays));
+        final int endOfTodayMs =
+            DateTime(now.year, now.month, now.day + 1).millisecondsSinceEpoch -
+            1;
+        nextEntries = await repo.findSessionEntries(
+          language: args.listId != null ? null : args.language,
+          category: args.listId != null ? null : args.category,
+          listId: args.listId,
+          cap: s.batchSize,
+          dueBefore: endOfTodayMs,
+        );
+
+        if (nextEntries.isEmpty) {
+          if (cycleEntries.isEmpty) {
+            cycleEntries.addAll(s.items.map((item) => item.entry));
+          }
+          nextEntries = cycleEntries.take(s.batchSize).toList();
+          replayOffset = nextEntries.length;
+          replayingCycle = true;
+        }
+      }
+
+      final List<SessionItem> nextItems = nextEntries
+          .map(
+            (entry) => SessionItem(
+              entry: entry,
+              choiceOptions: s.mode == kPracticeModeChoice
+                  ? _pickChoiceOptions(entry, s.allEntries)
+                  : const [],
+            ),
+          )
+          .toList();
+      state = AsyncData(
+        s.copyWith(
+          items: List.unmodifiable(nextItems),
+          currentIndex: 0,
+          flipped: false,
+          cycleEntries: List.unmodifiable(cycleEntries),
+          replayOffset: replayOffset,
+          replayingCycle: replayingCycle,
+        ),
+      );
+    } catch (error, stackTrace) {
+      state = AsyncError<PracticeSessionState>(error, stackTrace);
+    }
   }
 
   // ── Private helpers ─────────────────────────────────────────────────────────
@@ -326,12 +381,17 @@ class PracticeSessionNotifier extends AsyncNotifier<PracticeSessionState> {
       mastered: mastered,
       entry: currentEntry,
     );
+    final List<VocabEntry> cycleEntries = List<VocabEntry>.of(s.cycleEntries);
+    if (!cycleEntries.any((entry) => entry.id == currentEntry.id)) {
+      cycleEntries.add(currentEntry);
+    }
 
     state = AsyncData(
       s.copyWith(
         items: List.unmodifiable(updatedItems),
         currentIndex: advance ? s.currentIndex + 1 : s.currentIndex,
         flipped: false,
+        cycleEntries: List.unmodifiable(cycleEntries),
       ),
     );
   }

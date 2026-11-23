@@ -191,6 +191,16 @@ here with its date, rationale, and alternatives considered.
 
 **Follow-up:** Reopening Practice creates a fresh route-scoped session and follows the normal due/new selection rules; Done on the completed screen repeats the exact deck immediately.
 
+## 2026-11-23 — Practice batching and cycle replay
+
+**Decision:** Practice sessions use batches of 10, 20, or 30. After a batch, Done loads remaining due/new entries from the selected pool; reviewed entries have their SRS state persisted before leaving the batch. When the pool is exhausted, the session replays its completed cycle in the same batch size. A previously saved cap of 50 falls back to the default of 20.
+
+**Rationale:** Replaying a just-completed batch skips remaining vocabulary, while loading every entry at once defeats the selected batch size. Keeping a cycle snapshot allows a learner to continue through the remaining pool and then repeat the full cycle without weakening SRS eligibility during the active cycle.
+
+**Alternatives considered:** Repeating the exact current batch after every Done — rejected because unreviewed entries are skipped. Resetting SRS dates to make reviewed cards immediately due — rejected because it corrupts the spaced-repetition schedule.
+
+**Follow-up:** Reopening an unfinished route uses the repository's due/new selection and naturally skips cards whose SRS state has moved them out of today's queue.
+
 ## 2026-11-23 — Flippable learning-path cards
 
 **Decision:** The learn-step state tracks the current card's face. The front shows the headword, Japanese reading when applicable, and part of speech; tapping the card reveals its existing English gloss and category when available. Advancing creates the next card face-up. The existing final-card transition to the lesson quiz remains unchanged.

@@ -17,9 +17,13 @@ class PracticeSessionState {
     required this.items,
     required this.mode,
     required this.direction,
+    this.batchSize = kPracticeCapDefault,
     this.currentIndex = 0,
     this.flipped = false,
     this.allEntries = const [],
+    this.cycleEntries = const [],
+    this.replayOffset = 0,
+    this.replayingCycle = false,
   });
 
   /// Ordered list of entries for this session.
@@ -34,6 +38,9 @@ class PracticeSessionState {
   /// Practice direction for this session ([kPracticeDirectionForeignFirst] etc.).
   final String direction;
 
+  /// Maximum number of entries to load in each batch of this session.
+  final int batchSize;
+
   /// Index of the entry currently shown (0-based).
   final int currentIndex;
 
@@ -45,6 +52,15 @@ class PracticeSessionState {
   /// All vocab entries of the session language, used to generate choice
   /// distractors in multiple-choice mode.
   final List<VocabEntry> allEntries;
+
+  /// Unique entries reviewed in the current full cycle, in review order.
+  final List<VocabEntry> cycleEntries;
+
+  /// Next offset to replay from [cycleEntries] after the remaining queue ends.
+  final int replayOffset;
+
+  /// Whether batches are being drawn from the completed cycle instead of SRS.
+  final bool replayingCycle;
 
   // ── Derived getters ──────────────────────────────────────────────────────────
 
@@ -88,12 +104,19 @@ class PracticeSessionState {
     List<SessionItem>? items,
     int? currentIndex,
     bool? flipped,
+    List<VocabEntry>? cycleEntries,
+    int? replayOffset,
+    bool? replayingCycle,
   }) => PracticeSessionState(
     items: items ?? this.items,
     mode: mode,
     direction: direction,
+    batchSize: batchSize,
     currentIndex: currentIndex ?? this.currentIndex,
     flipped: flipped ?? this.flipped,
     allEntries: allEntries,
+    cycleEntries: cycleEntries ?? this.cycleEntries,
+    replayOffset: replayOffset ?? this.replayOffset,
+    replayingCycle: replayingCycle ?? this.replayingCycle,
   );
 }

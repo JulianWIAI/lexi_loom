@@ -55,7 +55,8 @@ class PracticeScreen extends ConsumerWidget {
           return state.isComplete
               ? SessionSummaryScreen(
                   state: state,
-                  onDone: ref.read(practiceSessionProvider.notifier).restart,
+                  onDone: () =>
+                      ref.read(practiceSessionProvider.notifier).restart(),
                 )
               : _SessionBody(state: state);
         },
