@@ -1,6 +1,6 @@
 /// Widget tests for [VocabScreen].
 ///
-/// Covers three scenarios: empty state, language filter chips, and
+/// Covers empty state, language and pair filters, combined overview, and
 /// swipe-to-delete with undo snackbar.
 ///
 /// Heavy providers (PackManager, TTS) are not overridden here — the vocab
@@ -168,14 +168,14 @@ VocabEntry _entry({
 /// Pumps [VocabScreen] inside a localised [MaterialApp] with [repo] injected.
 Future<void> _pumpVocabScreen(
   WidgetTester tester,
-  _ControlledVocabRepo repo,
-) async {
+  _ControlledVocabRepo repo, {
+  FakeVocabListRepository? listRepo,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         vocabRepositoryProvider.overrideWithValue(repo),
-        // Provide an empty list repo so the My Lists chip row stays hidden.
-        ...fakeVocabListRepoOverrides(),
+        vocabListRepositoryTestOverride(listRepo ?? FakeVocabListRepository()),
       ],
       child: const MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -189,6 +189,32 @@ Future<void> _pumpVocabScreen(
   await tester.pump();
   await tester.pump();
 }
+
+/// Fake list repository that returns configured entries for selected lists.
+class _PairListRepository extends FakeVocabListRepository {
+  _PairListRepository(this.entriesByList);
+
+  final Map<int, List<VocabEntry>> entriesByList;
+
+  @override
+  Stream<List<VocabEntry>> watchEntriesForList(int listId) =>
+      Stream.value(entriesByList[listId] ?? const <VocabEntry>[]);
+}
+
+/// Creates a source-to-target translation list for widget tests.
+VocabList _pairList({
+  required int id,
+  required String sourceLanguage,
+  required String targetLanguage,
+}) => VocabList(
+  id: id,
+  name: '→ ${targetLanguage.toUpperCase()}',
+  language: targetLanguage,
+  sourceLanguage: sourceLanguage,
+  createdAt: DateTime(2026, 1, 1),
+  color: null,
+  source: 'translation',
+);
 
 // ---------------------------------------------------------------------------
 // Tests
@@ -249,6 +275,84 @@ void main() {
         expect(find.text('maison'), findsNothing);
       },
     );
+
+    testWidgets('pair chips distinguish the same target by source language', (
+      WidgetTester tester,
+    ) async {
+      final _PairListRepository lists = _PairListRepository({});
+      lists
+        ..addList(_pairList(id: 1, sourceLanguage: 'de', targetLanguage: 'en'))
+        ..addList(_pairList(id: 2, sourceLanguage: 'es', targetLanguage: 'en'));
+
+      await _pumpVocabScreen(
+        tester,
+        _ControlledVocabRepo(
+          entries: [
+            _entry(id: 1, language: 'en', headwordText: 'hello'),
+            _entry(id: 2, language: 'en', headwordText: 'greetings'),
+          ],
+          langCounts: {'en': 2, 'de': 1},
+        ),
+        listRepo: lists,
+      );
+
+      expect(find.text('Deutsch → English'), findsOneWidget);
+      expect(find.text('Español → English'), findsOneWidget);
+    });
+
+    testWidgets('pair selection filters exactly; All restores combined view', (
+      WidgetTester tester,
+    ) async {
+      final VocabEntry germanEnglish = _entry(
+        id: 11,
+        language: 'en',
+        headwordText: 'hello from German',
+      );
+      final VocabEntry spanishEnglish = _entry(
+        id: 12,
+        language: 'en',
+        headwordText: 'hello from Spanish',
+      );
+      final VocabEntry spanishOnly = _entry(
+        id: 13,
+        language: 'es',
+        headwordText: 'casa',
+      );
+      final _PairListRepository lists = _PairListRepository({
+        1: [germanEnglish],
+        2: [spanishEnglish],
+      });
+      lists
+        ..addList(_pairList(id: 1, sourceLanguage: 'de', targetLanguage: 'en'))
+        ..addList(_pairList(id: 2, sourceLanguage: 'es', targetLanguage: 'en'));
+
+      await _pumpVocabScreen(
+        tester,
+        _ControlledVocabRepo(
+          entries: [germanEnglish, spanishEnglish, spanishOnly],
+          langCounts: {'en': 2, 'es': 1},
+        ),
+        listRepo: lists,
+      );
+
+      await tester.tap(find.text('Deutsch → English'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('hello from German'), findsOneWidget);
+      expect(find.text('hello from Spanish'), findsNothing);
+      expect(find.text('casa'), findsNothing);
+      expect(find.text('Total: 1'), findsOneWidget);
+      expect(find.text('Practice (0 due)'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilterChip, 'All'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('hello from German'), findsOneWidget);
+      expect(find.text('hello from Spanish'), findsOneWidget);
+      expect(find.text('casa'), findsOneWidget);
+    });
 
     // ── T3: Swipe-to-delete with undo ─────────────────────────────────────
 

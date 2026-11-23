@@ -312,3 +312,9 @@ here with its date, rationale, and alternatives considered.
 **Rationale:** The existing pair-list schema already supports independent practice by source and target language. Keeping the target word as the headword makes custom entries available to existing vocabulary and practice flows; dedicated nullable columns retain the two optional fields without encoding them into notes.
 **Alternatives considered:** Put word type and example sentence into the free-form note — rejected because they would not remain separately queryable or displayable. Create a separate custom-card table — rejected because it would duplicate vocabulary and spaced-repetition membership behavior.
 **Follow-up:** Existing v9 databases receive the two nullable columns during the v9-to-v10 migration.
+
+## 2026-11-23 — Disambiguate vocabulary language pairs
+
+**Decision:** Vocabulary pair selectors display both source and target language names. Selecting a pair clears stale language/category filters and scopes list contents, statistics, and the practice-start context to that list. The `All` filter continues to show the combined vocabulary overview.
+**Rationale:** Translator lists can share a target while coming from different source languages, so target-only labels are ambiguous. List-scoped statistics must match the cards that will enter practice.
+**Alternatives considered:** Keep target-only labels and rely on list order — rejected because duplicate targets remain indistinguishable. Replace the chips with a nested picker — rejected because explicit source-to-target labels provide the needed context with less navigation.

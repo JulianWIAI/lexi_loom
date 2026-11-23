@@ -25,6 +25,7 @@ import '../../core/constants.dart';
 import '../../data/settings_providers.dart';
 import '../../data/user_database.dart';
 import '../../data/user_database_provider.dart';
+import '../vocab/vocab_list_display_name.dart';
 import '../../l10n/app_localizations.dart';
 import 'practice_session_args.dart';
 
@@ -250,9 +251,9 @@ class _ListSelectorChips extends StatelessWidget {
         ),
         for (final VocabList list in lists)
           _Chip(
-            label: list.name,
+            label: vocabListDisplayName(list),
             selected: selectedListId == list.id,
-            onSelected: (_) => onSelected(list.id, list.name),
+            onSelected: (_) => onSelected(list.id, vocabListDisplayName(list)),
           ),
       ],
     );

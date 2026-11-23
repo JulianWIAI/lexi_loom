@@ -34,6 +34,7 @@ import '../practice/practice_start_sheet.dart';
 import 'add_to_list_sheet.dart';
 import 'new_list_dialog.dart';
 import 'vocab_entry_row.dart';
+import 'vocab_list_display_name.dart';
 
 /// Full-page vocabulary list with language chips, list chips, category filter,
 /// search, and multi-select mode.
@@ -128,7 +129,11 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
       ...langCounts.keys.where((c) => c != 'en'),
     };
 
-    // Stats for the stats row.
+    // List-scoped aggregates come from the already-filtered list entries.
+    final List<VocabEntry> selectedListEntries =
+        entriesAsync.asData?.value ?? const <VocabEntry>[];
+
+    // Stats for the current language/category scope or selected list.
     final VocabStats stats = _filterListId == null
         ? (ref
                   .watch(
@@ -141,7 +146,7 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
                   .asData
                   ?.value ??
               const VocabStats(total: 0, dueToday: 0, mastered: 0))
-        : const VocabStats(total: 0, dueToday: 0, mastered: 0);
+        : _statsForListEntries(selectedListEntries, endOfToday);
 
     // Due count for the Practice FAB label.
     final int dueCount = _filterListId == null
@@ -156,13 +161,10 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
                   .asData
                   ?.value ??
               0)
-        : 0;
+        : stats.dueToday;
 
-    // Total entries — used for enabling multiple-choice mode in the start sheet.
-    // When a list is selected, use the entry count from that list directly.
-    final int totalForSheet = _filterListId == null
-        ? stats.total
-        : (entriesAsync.asData?.value.length ?? 0);
+    // The total controls multiple-choice availability in the start sheet.
+    final int totalForSheet = stats.total;
 
     return Scaffold(
       appBar: AppBar(
@@ -214,7 +216,7 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
       body: Column(
         children: [
           // ── Stats row ───────────────────────────────────────────────────
-          if (stats.total > 0 && _filterListId == null)
+          if (stats.total > 0)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
               child: Row(
@@ -243,7 +245,8 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
                     padding: const EdgeInsets.only(right: 6),
                     child: FilterChip(
                       label: Text(l10n.vocabFilterAll),
-                      selected: _filterLang == null &&
+                      selected:
+                          _filterLang == null &&
                           !_filterMastered &&
                           _filterListId == null,
                       onSelected: (_) => setState(() {
@@ -262,7 +265,8 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
                               ? '${lang.toUpperCase()} (${langCounts[lang]})'
                               : lang.toUpperCase(),
                         ),
-                        selected: _filterLang == lang &&
+                        selected:
+                            _filterLang == lang &&
                             !_filterMastered &&
                             _filterListId == null,
                         onSelected: (_) => setState(() {
@@ -320,14 +324,16 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
                     Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: GestureDetector(
-                        onLongPress: () =>
-                            _showListMenu(context, list),
+                        onLongPress: () => _showListMenu(context, list),
                         child: FilterChip(
-                          label: Text(list.name),
+                          label: Text(vocabListDisplayName(list)),
                           selected: _filterListId == list.id,
                           onSelected: (_) => setState(() {
-                            _filterListId =
-                                _filterListId == list.id ? null : list.id;
+                            _filterListId = _filterListId == list.id
+                                ? null
+                                : list.id;
+                            _filterLang = null;
+                            _filterCategory = null;
                             _filterMastered = false;
                           }),
                         ),
@@ -387,8 +393,8 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
               error: (_, _) => const SizedBox.shrink(),
               data: (entries) {
                 // Apply client-side mastered filter (not relevant for list view).
-                List<VocabEntry> visible = (_filterMastered &&
-                        _filterListId == null)
+                List<VocabEntry> visible =
+                    (_filterMastered && _filterListId == null)
                     ? entries.where((e) => e.masteredAt != null).toList()
                     : entries;
 
@@ -424,9 +430,7 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
                         onTap: () => _toggleSelection(entry.id),
                         child: ColoredBox(
                           color: isSelected
-                              ? Theme.of(ctx)
-                                    .colorScheme
-                                    .primaryContainer
+                              ? Theme.of(ctx).colorScheme.primaryContainer
                                     .withValues(alpha: 0.5)
                               : Colors.transparent,
                           child: VocabEntryRow(entry: entry),
@@ -557,14 +561,24 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
   /// Shows the [PracticeStartSheet] and, if the user confirms, pushes the
   /// practice route with the current filters.
   Future<void> _openStartSheet(BuildContext ctx, int vocabTotal) async {
-    final PracticeSessionArgs? args = await showModalBottomSheet<PracticeSessionArgs>(
-      context: ctx,
-      isScrollControlled: true,
-      builder: (_) => PracticeStartSheet(
-        vocabTotal: vocabTotal,
-        preselectedListId: _filterListId,
-      ),
-    );
+    String? selectedListName;
+    for (final VocabList list
+        in ref.read(_allListsProvider).asData?.value ?? const <VocabList>[]) {
+      if (list.id == _filterListId) {
+        selectedListName = vocabListDisplayName(list);
+        break;
+      }
+    }
+    final PracticeSessionArgs? args =
+        await showModalBottomSheet<PracticeSessionArgs>(
+          context: ctx,
+          isScrollControlled: true,
+          builder: (_) => PracticeStartSheet(
+            vocabTotal: vocabTotal,
+            preselectedListId: _filterListId,
+            preselectedListName: selectedListName,
+          ),
+        );
     if (args != null && ctx.mounted) {
       ctx.pushNamed(
         kRoutePractice,
@@ -621,13 +635,13 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
     // shown or changed in rename mode (availableLanguages stays empty).
     final result = await showDialog<({String name, String language})>(
       context: ctx,
-      builder: (_) => NewListDialog(
-        initialName: list.name,
-        initialLanguage: list.language,
-      ),
+      builder: (_) =>
+          NewListDialog(initialName: list.name, initialLanguage: list.language),
     );
     if (result == null || !ctx.mounted) return;
-    await ref.read(vocabListRepositoryProvider).renameList(list.id, result.name);
+    await ref
+        .read(vocabListRepositoryProvider)
+        .renameList(list.id, result.name);
   }
 
   /// Confirms and deletes [list].
@@ -647,9 +661,7 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
             onPressed: () => Navigator.pop(dialogCtx, true),
             child: Text(
               l10n.vocabListDelete,
-              style: TextStyle(
-                color: Theme.of(dialogCtx).colorScheme.error,
-              ),
+              style: TextStyle(color: Theme.of(dialogCtx).colorScheme.error),
             ),
           ),
         ],
@@ -682,6 +694,21 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
         .createList(result.name, result.language);
   }
 }
+
+/// Computes aggregate practice stats for entries in a selected list.
+VocabStats _statsForListEntries(List<VocabEntry> entries, int dueBefore) =>
+    VocabStats(
+      total: entries.length,
+      dueToday: entries
+          .where(
+            (entry) =>
+                entry.dueAt != null &&
+                entry.dueAt! <= dueBefore &&
+                entry.masteredAt == null,
+          )
+          .length,
+      mastered: entries.where((entry) => entry.masteredAt != null).length,
+    );
 
 // ---------------------------------------------------------------------------
 // Private provider helpers

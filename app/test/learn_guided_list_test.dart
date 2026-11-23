@@ -165,7 +165,7 @@ void main() {
     await tester.tap(find.text('→ Español'));
     await tester.pumpAndSettle();
     final Finder spanishChip = find.ancestor(
-      of: find.text('→ Español').last,
+      of: find.text('Deutsch → Español').last,
       matching: find.byType(ChoiceChip),
     );
     expect(tester.widget<ChoiceChip>(spanishChip).selected, isTrue);
@@ -175,7 +175,7 @@ void main() {
     await tester.tap(find.text('→ English'));
     await tester.pumpAndSettle();
     final Finder englishChip = find.ancestor(
-      of: find.text('→ English').last,
+      of: find.text('Deutsch → English').last,
       matching: find.byType(ChoiceChip),
     );
     expect(tester.widget<ChoiceChip>(englishChip).selected, isTrue);
