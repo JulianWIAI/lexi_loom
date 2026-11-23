@@ -80,93 +80,116 @@ class _MultipleChoiceWidgetState extends State<MultipleChoiceWidget> {
 
     final bool answered = _selectedId != null || widget.item.isAnswered;
 
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Question card
-          Card(
-            color: theme.colorScheme.surfaceContainerHighest,
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                children: [
-                  Text(
-                    questionLabel,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Question card
+                Card(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      children: [
+                        Text(
+                          questionLabel,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          questionText,
+                          style: theme.textTheme.headlineMedium,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                        // Speaker speaks the QUESTION text in its own language.
+                        // Foreign-side button is larger (32 dp) so it's easy to tap
+                        // before reading the options; English side uses the default.
+                        SpeakerButton(
+                          text: questionText,
+                          langCode: foreignFirst ? correct.language : 'en',
+                          iconSize: foreignFirst ? 32 : null,
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    questionText,
-                    style: theme.textTheme.headlineMedium,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  // Speaker speaks the QUESTION text in its own language.
-                  // Foreign-side button is larger (32 dp) so it's easy to tap
-                  // before reading the options; English side uses the default.
-                  SpeakerButton(
-                    text: questionText,
-                    langCode: foreignFirst ? correct.language : 'en',
-                    iconSize: foreignFirst ? 32 : null,
-                  ),
-                ],
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  foreignFirst
+                      ? 'What does this mean?'
+                      : 'How do you say this?',
+                  style: theme.textTheme.titleSmall,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                // Option buttons
+                ...widget.item.choiceOptions.map((option) {
+                  final bool isCorrect = option.id == correct.id;
+                  final bool isSelected = _selectedId == option.id;
+
+                  Color? bg;
+                  Color? fg;
+                  if (answered) {
+                    if (isCorrect) {
+                      bg = theme.colorScheme.primaryContainer;
+                      fg = theme.colorScheme.onPrimaryContainer;
+                    } else if (isSelected && !isCorrect) {
+                      bg = theme.colorScheme.errorContainer;
+                      fg = theme.colorScheme.onErrorContainer;
+                    }
+                  }
+
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: OutlinedButton(
+                      onPressed: answered
+                          ? null
+                          : () {
+                              setState(() => _selectedId = option.id);
+                              widget.onSelect(option.id);
+                            },
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: bg,
+                        foregroundColor: fg,
+                        disabledBackgroundColor: bg,
+                        disabledForegroundColor: fg,
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      child: Text(
+                        optionText(option),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+        ),
+        if (answered)
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: widget.onNext,
+                  child: const Text('Next'),
+                ),
               ),
             ),
           ),
-          const SizedBox(height: 24),
-          Text(
-            foreignFirst ? 'What does this mean?' : 'How do you say this?',
-            style: theme.textTheme.titleSmall,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 16),
-          // Option buttons
-          ...widget.item.choiceOptions.map((option) {
-            final bool isCorrect = option.id == correct.id;
-            final bool isSelected = _selectedId == option.id;
-
-            Color? bg;
-            Color? fg;
-            if (answered) {
-              if (isCorrect) {
-                bg = theme.colorScheme.primaryContainer;
-                fg = theme.colorScheme.onPrimaryContainer;
-              } else if (isSelected && !isCorrect) {
-                bg = theme.colorScheme.errorContainer;
-                fg = theme.colorScheme.onErrorContainer;
-              }
-            }
-
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: OutlinedButton(
-                onPressed: answered
-                    ? null
-                    : () {
-                        setState(() => _selectedId = option.id);
-                        widget.onSelect(option.id);
-                      },
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: bg,
-                  foregroundColor: fg,
-                  disabledBackgroundColor: bg,
-                  disabledForegroundColor: fg,
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                child: Text(optionText(option), textAlign: TextAlign.center),
-              ),
-            );
-          }),
-          const Spacer(),
-          if (answered)
-            FilledButton(onPressed: widget.onNext, child: const Text('Next')),
-          const SizedBox(height: 16),
-        ],
-      ),
+      ],
     );
   }
 }

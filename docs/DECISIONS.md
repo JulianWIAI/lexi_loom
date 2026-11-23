@@ -238,3 +238,11 @@ here with its date, rationale, and alternatives considered.
 **Rationale:** An instance-field read inside the closure implicitly captured `SqliteCategoryRepository`, whose FFI database handles cannot cross isolate boundaries.
 
 **Alternatives considered:** Run the production category query synchronously — rejected because the indexed file-backed query is intentionally offloaded to avoid blocking the UI.
+
+## 2026-11-23 — Multiple-choice quiz layout
+
+**Decision:** Keep multiple-choice prompts and options in a scrollable region, and pin the answer-dependent Next action below it inside the safe area.
+
+**Rationale:** Long definitions and answer feedback can exceed a phone's available height. A scrollable question area prevents overflow while the fixed action remains reachable after either answer.
+
+**Alternatives considered:** Put Next at the end of the scrollable content — rejected because it can remain below the viewport after answering.
