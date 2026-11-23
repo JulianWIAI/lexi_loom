@@ -10,6 +10,8 @@
 /// [PathLessonTile] and [PathUnitTile].
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -37,16 +39,15 @@ abstract final class SaveAsListButton {
     required String defaultName,
     required String language,
     required List<({String headwordText, String englishGloss, int? freqRank})>
-        words,
+    words,
     required String source,
   }) async {
     final String? confirmedName = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _SaveAsListSheet(
-        defaultName: defaultName,
-        wordCount: words.length,
-      ),
+      useSafeArea: true,
+      builder: (_) =>
+          _SaveAsListSheet(defaultName: defaultName, wordCount: words.length),
     );
     if (confirmedName == null || !context.mounted) return;
 
@@ -110,15 +111,21 @@ class _SaveAsListSheet extends StatefulWidget {
 
 class _SaveAsListSheetState extends State<_SaveAsListSheet> {
   late final TextEditingController _controller;
+  final FocusNode _nameFocusNode = FocusNode();
+  final GlobalKey _nameFieldKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
     _controller = TextEditingController(text: widget.defaultName);
+    _nameFocusNode.addListener(_ensureNameFieldVisible);
   }
 
   @override
   void dispose() {
+    _nameFocusNode
+      ..removeListener(_ensureNameFieldVisible)
+      ..dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -126,12 +133,14 @@ class _SaveAsListSheetState extends State<_SaveAsListSheet> {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 24,
-        right: 24,
-        top: 24,
-        bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
+    final MediaQueryData media = MediaQuery.of(context);
+    return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.fromLTRB(
+        24,
+        24,
+        24,
+        media.viewInsets.bottom + media.viewPadding.bottom + 24,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -147,7 +156,12 @@ class _SaveAsListSheetState extends State<_SaveAsListSheet> {
           ),
           const SizedBox(height: 16),
           TextField(
+            key: _nameFieldKey,
             controller: _controller,
+            focusNode: _nameFocusNode,
+            scrollPadding: EdgeInsets.only(
+              bottom: media.viewInsets.bottom + 24,
+            ),
             autofocus: true,
             decoration: const InputDecoration(
               labelText: 'List name',
@@ -165,15 +179,27 @@ class _SaveAsListSheetState extends State<_SaveAsListSheet> {
                 child: const Text('Cancel'),
               ),
               const SizedBox(width: 8),
-              FilledButton(
-                onPressed: _confirm,
-                child: const Text('Save'),
-              ),
+              FilledButton(onPressed: _confirm, child: const Text('Save')),
             ],
           ),
         ],
       ),
     );
+  }
+
+  void _ensureNameFieldVisible() {
+    if (!_nameFocusNode.hasFocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final BuildContext? fieldContext = _nameFieldKey.currentContext;
+      if (!mounted || fieldContext == null) return;
+      unawaited(
+        Scrollable.ensureVisible(
+          fieldContext,
+          alignment: 0.4,
+          duration: const Duration(milliseconds: 150),
+        ),
+      );
+    });
   }
 
   void _confirm() {

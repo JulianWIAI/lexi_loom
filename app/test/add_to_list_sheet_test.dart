@@ -1,4 +1,4 @@
-﻿/// Widget tests for AddToListSheet.
+/// Widget tests for AddToListSheet.
 ///
 /// Verifies:
 ///   1. The sheet renders the title and "Done" button.
@@ -31,9 +31,7 @@ Widget _buildApp({
   SharedPreferences.setMockInitialValues({});
   final repo = listRepo ?? FakeVocabListRepository();
   return ProviderScope(
-    overrides: [
-      vocabListRepositoryTestOverride(repo),
-    ],
+    overrides: [vocabListRepositoryTestOverride(repo)],
     child: MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -59,7 +57,9 @@ Widget _buildApp({
 
 void main() {
   group('AddToListSheet', () {
-    testWidgets('renders title, New list tile, and Done button', (tester) async {
+    testWidgets('renders title, New list tile, and Done button', (
+      tester,
+    ) async {
       await tester.pumpWidget(_buildApp());
       await tester.pumpAndSettle();
 
@@ -114,6 +114,34 @@ void main() {
 
       expect(find.text('Add to list'), findsNothing);
       expect(find.text('Open'), findsOneWidget);
+    });
+
+    testWidgets('new-list input and action remain above the keyboard', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(_buildApp());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('New list'));
+      await tester.pumpAndSettle();
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+      await tester.pumpAndSettle();
+
+      final double keyboardTop = 640 - 280;
+      final Rect inputRect = tester.getRect(find.byType(TextField));
+      final Rect createButtonRect = tester.getRect(
+        find.widgetWithText(TextButton, 'Create'),
+      );
+      expect(inputRect.top, greaterThanOrEqualTo(0));
+      expect(inputRect.bottom, lessThanOrEqualTo(keyboardTop));
+      expect(createButtonRect.bottom, lessThanOrEqualTo(keyboardTop));
+      expect(tester.takeException(), isNull);
     });
   });
 }
