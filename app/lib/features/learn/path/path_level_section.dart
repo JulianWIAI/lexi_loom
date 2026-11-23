@@ -1,7 +1,7 @@
 /// An expandable section showing one level of the structured learning path.
 ///
-/// Uses an [ExpansionTile] with Level 1 expanded by default.  The title shows
-/// the level number and the subtitle shows completed-lesson progress.
+/// Uses collapsed [ExpansionTile]s by default so opening the list view stays
+/// compact.  The title shows the level number and the subtitle shows progress.
 ///
 /// Architecture position: features/learn/path layer — rendered by [PathSection].
 library;
@@ -42,13 +42,13 @@ class PathLevelSection extends StatefulWidget {
 }
 
 class _PathLevelSectionState extends State<PathLevelSection> {
-  /// Level 1 starts expanded; higher levels start collapsed.
+  /// Level sections start collapsed to avoid expanding a long lesson list.
   late bool _initiallyExpanded;
 
   @override
   void initState() {
     super.initState();
-    _initiallyExpanded = widget.level.number == 1;
+    _initiallyExpanded = false;
   }
 
   @override

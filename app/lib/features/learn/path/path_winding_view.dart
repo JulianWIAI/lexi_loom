@@ -69,6 +69,7 @@ class PathWindingView extends StatelessWidget {
     required this.completedLessons,
     required this.language,
     this.pathMode = 'guided',
+    this.previewLessonCount,
   });
 
   /// The structured learning path to render.
@@ -84,10 +85,22 @@ class PathWindingView extends StatelessWidget {
   /// 'free' opens every lesson unconditionally.
   final String pathMode;
 
+  /// Shows this many lessons starting at the active lesson when non-null.
+  ///
+  /// When every lesson is complete, the preview shows the final lessons.
+  final int? previewLessonCount;
+
   @override
   Widget build(BuildContext context) {
-    final List<_PathItem> items =
-        _buildItems(path, completedLessons, language, pathMode);
+    final List<_PathItem> allItems = _buildItems(
+      path,
+      completedLessons,
+      language,
+      pathMode,
+    );
+    final List<_PathItem> items = previewLessonCount == null
+        ? allItems
+        : _buildLessonPreview(allItems, previewLessonCount!);
     if (items.isEmpty) return const SizedBox.shrink();
 
     return LayoutBuilder(
@@ -127,8 +140,9 @@ class PathWindingView extends StatelessWidget {
     // Build per-segment accent colors.  Segment i runs from lesson node i to
     // lesson node i+1; we use the destination node's unit accent color so the
     // thread "arrives" at each node in its own hue.
-    final List<_PositionedLesson> lessonNodes =
-        positioned.whereType<_PositionedLesson>().toList();
+    final List<_PositionedLesson> lessonNodes = positioned
+        .whereType<_PositionedLesson>()
+        .toList();
     final List<Color> segmentColors = [
       for (int i = 0; i < lessonNodes.length - 1; i++)
         lessonNodes[i + 1].item.accentColor,
@@ -154,7 +168,8 @@ class PathWindingView extends StatelessWidget {
             ),
           ),
           // ── Nodes and trophies ────────────────────────────────────────────
-          for (final _PositionedItem p in positioned) _buildPositioned(context, p),
+          for (final _PositionedItem p in positioned)
+            _buildPositioned(context, p),
         ],
       ),
     );
@@ -177,9 +192,7 @@ class PathWindingView extends StatelessWidget {
               : 'Lesson ${p.globalNumber}, ${_stateLabel(p.item.state)}',
           // In guided mode locked lessons cannot be opened until the previous
           // lesson is completed.  onTap becomes null so taps are ignored.
-          onTap: p.item.locked
-              ? null
-              : () => pushLesson(context, p.item.args),
+          onTap: p.item.locked ? null : () => pushLesson(context, p.item.args),
         ),
       );
     }
@@ -189,10 +202,7 @@ class PathWindingView extends StatelessWidget {
         right: 0,
         top: p.y - _kTrophySlotHeight / 2,
         height: _kTrophySlotHeight,
-        child: PathLevelTrophy(
-          level: p.item.level,
-          lit: p.item.lit,
-        ),
+        child: PathLevelTrophy(level: p.item.level, lit: p.item.lit),
       );
     }
     return const SizedBox.shrink();
@@ -208,24 +218,23 @@ class PathWindingView extends StatelessWidget {
   List<_PositionedItem> _layout(List<_PathItem> items, double width) {
     final List<_PositionedItem> result = [];
     double y = _kTopPadding + _kNodeRadius;
-    int lessonCount = 0;
 
     for (final _PathItem item in items) {
       if (item is _LessonItem) {
-        final bool isLeft = lessonCount.isEven;
-        final double left =
-            isLeft ? width * _kLeftFraction : width * _kRightFraction;
+        final bool isLeft = (item.globalNumber - 1).isEven;
+        final double left = isLeft
+            ? width * _kLeftFraction
+            : width * _kRightFraction;
         result.add(
           _PositionedLesson(
             item: item,
             y: y,
             left: left,
             cx: left + _kNodeRadius, // centre x in canvas coordinates
-            globalNumber: lessonCount + 1,
+            globalNumber: item.globalNumber,
           ),
         );
         y += _kNodeSpacing;
-        lessonCount++;
       } else if (item is _TrophyItem) {
         // Trophy sits between the last lesson of one level and the first of
         // the next; use half the spacing above and half below.
@@ -251,6 +260,7 @@ class PathWindingView extends StatelessWidget {
   ) {
     final List<_PathItem> items = [];
     bool nextAssigned = false;
+    int globalLessonNumber = 0;
     // Previous lesson's completion state, used for guided-mode lock check.
     // A lesson is locked when the previous lesson exists and is not done.
     bool previousDone = true;
@@ -264,6 +274,7 @@ class PathWindingView extends StatelessWidget {
             : CategoryAccent.fallback.light;
 
         for (final lesson in unit.lessons) {
+          globalLessonNumber++;
           final LessonKey key = LessonKey(
             language: language,
             level: level.number,
@@ -284,8 +295,7 @@ class PathWindingView extends StatelessWidget {
 
           // Guided mode: lock any lesson whose predecessor is not yet done
           // (and that itself is not done).  Free mode: never lock.
-          final bool locked =
-              pathMode == 'guided' && !done && !previousDone;
+          final bool locked = pathMode == 'guided' && !done && !previousDone;
 
           items.add(
             _LessonItem(
@@ -297,6 +307,7 @@ class PathWindingView extends StatelessWidget {
                 lessonIndex: lesson.index,
                 words: lesson.words,
               ),
+              globalNumber: globalLessonNumber,
               state: state,
               accentColor: accent,
               locked: locked,
@@ -308,8 +319,10 @@ class PathWindingView extends StatelessWidget {
       }
 
       // Determine whether the whole level is complete for the trophy.
-      final int totalInLevel =
-          level.units.fold(0, (s, u) => s + u.lessons.length);
+      final int totalInLevel = level.units.fold(
+        0,
+        (s, u) => s + u.lessons.length,
+      );
       final int doneInLevel = completedLessons
           .where((k) => k.language == language && k.level == level.number)
           .length;
@@ -324,14 +337,33 @@ class PathWindingView extends StatelessWidget {
     return items;
   }
 
+  /// Selects a compact sequence beginning at the next incomplete lesson.
+  ///
+  /// If the path is complete, the preview instead shows its final lessons.
+  static List<_PathItem> _buildLessonPreview(
+    List<_PathItem> items,
+    int lessonCount,
+  ) {
+    final List<_LessonItem> lessons = items.whereType<_LessonItem>().toList();
+    if (lessons.isEmpty || lessonCount <= 0) return const [];
+
+    final int activeIndex = lessons.indexWhere(
+      (lesson) => lesson.state == LessonNodeState.next,
+    );
+    final int startIndex = activeIndex >= 0
+        ? activeIndex
+        : (lessons.length > lessonCount ? lessons.length - lessonCount : 0);
+    return lessons.skip(startIndex).take(lessonCount).toList();
+  }
+
   // ── Helpers ───────────────────────────────────────────────────────────────
 
   /// Returns a short English label for [state] used in semantic strings.
   static String _stateLabel(LessonNodeState state) => switch (state) {
-        LessonNodeState.completed => 'completed',
-        LessonNodeState.next => 'start next',
-        LessonNodeState.notStarted => 'not started',
-      };
+    LessonNodeState.completed => 'completed',
+    LessonNodeState.next => 'start next',
+    LessonNodeState.notStarted => 'not started',
+  };
 }
 
 // ── Private data classes ──────────────────────────────────────────────────────
@@ -343,6 +375,7 @@ sealed class _PathItem {}
 final class _LessonItem extends _PathItem {
   _LessonItem({
     required this.args,
+    required this.globalNumber,
     required this.state,
     required this.accentColor,
     this.locked = false,
@@ -350,6 +383,10 @@ final class _LessonItem extends _PathItem {
   });
 
   final LessonArgs args;
+
+  /// 1-based position within the path, preserved when a preview is sliced.
+  final int globalNumber;
+
   final LessonNodeState state;
   final Color accentColor;
 

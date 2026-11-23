@@ -56,27 +56,18 @@ class _PathSectionState extends ConsumerState<PathSection> {
   /// section header.
   bool _listMode = false;
 
-  /// Which level is currently expanded in winding mode (1-based).
+  /// Which level currently shows its full trail in winding mode (1-based).
   ///
-  /// null means nothing is expanded (all level cards collapsed).
-  /// Set on first build to the level of the first incomplete lesson.
-  /// Tapping a level header toggles it; accordion ensures only one is open.
+  /// null means full trails are collapsed; the active level still shows a
+  /// compact preview.
   int? _expandedLevel;
-
-  /// Set to true once [_expandedLevel] has been initialised from path data.
-  bool _expandedLevelInitialized = false;
-
-  /// Remembers the last expanded level per language across screen rebuilds so
-  /// switching languages and back restores the previous view.
-  static final Map<String, int?> _levelCache = {};
 
   @override
   void didUpdateWidget(PathSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Reset expansion state when the language changes so the new language
-    // defaults to its own current level, not the previous language's.
+    // Keep a newly selected language compact instead of carrying over the
+    // previous language's expanded level.
     if (oldWidget.language != widget.language) {
-      _expandedLevelInitialized = false;
       _expandedLevel = null;
     }
   }
@@ -87,8 +78,7 @@ class _PathSectionState extends ConsumerState<PathSection> {
     final ThemeData theme = Theme.of(context);
 
     final pathAsync = ref.watch(learningPathProvider(widget.language));
-    final completedAsync =
-        ref.watch(completedLessonsProvider(widget.language));
+    final completedAsync = ref.watch(completedLessonsProvider(widget.language));
     final bool packInstalled =
         ref.watch(pathRepositoryProvider(widget.language)) != null;
 
@@ -175,26 +165,16 @@ class _PathSectionState extends ConsumerState<PathSection> {
       );
     }
 
-    final Set<LessonKey> completed =
-        completedAsync.asData?.value ?? const {};
-
-    // Initialise the expanded level once per language after path data arrives.
-    // Uses the cached value for the language, falling back to the level of the
-    // first incomplete lesson (the "current" level on first open).
-    if (!_expandedLevelInitialized) {
-      _expandedLevelInitialized = true;
-      final _FirstIncomplete? first =
-          _findFirstIncomplete(path, completed, widget.language);
-      final int defaultLevel = first?.level ?? path.levels.first.number;
-      _expandedLevel =
-          _levelCache.containsKey(widget.language)
-              ? _levelCache[widget.language]
-              : defaultLevel;
-    }
+    final Set<LessonKey> completed = completedAsync.asData?.value ?? const {};
 
     // Find the first incomplete lesson to route the Continue button to.
-    final _FirstIncomplete? next =
-        _findFirstIncomplete(path, completed, widget.language);
+    final _FirstIncomplete? next = _findFirstIncomplete(
+      path,
+      completed,
+      widget.language,
+    );
+    final int? previewLevel =
+        next?.level ?? (path.levels.isEmpty ? null : path.levels.last.number);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -271,12 +251,6 @@ class _PathSectionState extends ConsumerState<PathSection> {
             onPressed: next == null
                 ? null
                 : () {
-                    // Expand the level that owns the next lesson so the user
-                    // sees its card open when they return from the lesson.
-                    setState(() {
-                      _expandedLevel = next.level;
-                      _levelCache[widget.language] = next.level;
-                    });
                     pushLesson(
                       context,
                       LessonArgs(
@@ -307,9 +281,8 @@ class _PathSectionState extends ConsumerState<PathSection> {
             ),
           )
         else
-          // Winding visual: one collapsible card per level.
-          // Only the current (or last-viewed) level is expanded; tapping a
-          // header toggles it and collapses any other open level (accordion).
+          // Winding visual: one collapsible card per level.  New paths show a
+          // compact preview; tapping a header opens its full trail.
           for (final PathLevel level in path.levels)
             _buildLevelWindingCard(
               context,
@@ -318,6 +291,8 @@ class _PathSectionState extends ConsumerState<PathSection> {
               path,
               completed,
               pathMode,
+              showPreview:
+                  _expandedLevel == null && level.number == previewLevel,
             ),
       ],
     );
@@ -335,14 +310,15 @@ class _PathSectionState extends ConsumerState<PathSection> {
     PathLevel level,
     LearningPath path,
     Set<LessonKey> completed,
-    String pathMode,
-  ) {
-    final int totalLessons =
-        level.units.fold(0, (s, u) => s + u.lessons.length);
+    String pathMode, {
+    required bool showPreview,
+  }) {
+    final int totalLessons = level.units.fold(
+      0,
+      (s, u) => s + u.lessons.length,
+    );
     final int doneLessons = completed
-        .where(
-          (k) => k.language == widget.language && k.level == level.number,
-        )
+        .where((k) => k.language == widget.language && k.level == level.number)
         .length;
     final bool isExpanded = _expandedLevel == level.number;
     final bool levelDone = totalLessons > 0 && doneLessons >= totalLessons;
@@ -354,11 +330,11 @@ class _PathSectionState extends ConsumerState<PathSection> {
       children: [
         // ── Tappable header row ──────────────────────────────────────────
         InkWell(
+          key: ValueKey<String>('path-level-header-${level.number}'),
           onTap: () {
             final int? next = isExpanded ? null : level.number;
             setState(() {
               _expandedLevel = next;
-              _levelCache[widget.language] = next;
             });
           },
           child: Padding(
@@ -430,6 +406,17 @@ class _PathSectionState extends ConsumerState<PathSection> {
               completedLessons: completed,
               language: widget.language,
               pathMode: pathMode,
+            ),
+          ),
+        if (showPreview)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: PathWindingView(
+              path: LearningPath(language: path.language, levels: [level]),
+              completedLessons: completed,
+              language: widget.language,
+              pathMode: pathMode,
+              previewLessonCount: 4,
             ),
           ),
         const Divider(indent: 16, endIndent: 16, height: 1),
