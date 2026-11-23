@@ -780,16 +780,31 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
             String? code,
           ) {
             if (code != null) {
-              final String newTarget = _autoDetectSource && code == _fromLang
-                  ? _fallbackTargetFor(_fromLang, _fromLang)
-                  : code;
+              final String previousSource = _fromLang;
+              final String previousTarget = _toLang;
+              String newSource = previousSource;
+              String newTarget = code;
+              if (code == previousSource) {
+                if (_autoDetectSource) {
+                  newTarget = _fallbackTargetFor(
+                    previousSource,
+                    previousTarget,
+                  );
+                } else {
+                  newSource = previousTarget == code
+                      ? _fallbackTargetFor(previousSource, previousTarget)
+                      : previousTarget;
+                }
+              }
               setState(() {
+                _fromLang = newSource;
                 _toLang = newTarget;
                 _missingModelLanguages = null;
                 _modelCheckFailed = false;
                 _modelDownloadFailed = false;
                 _modelDownloadTimedOut = false;
                 _modelDownloadUnverified = false;
+                _sourceVoiceAvailable = null;
                 _targetVoiceAvailable = null;
                 _output = null;
                 _outputReading = null;

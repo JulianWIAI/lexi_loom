@@ -272,6 +272,78 @@ void main() {
     });
   });
 
+  group('Target language collision guard', () {
+    testWidgets('selecting the explicit source as target swaps languages', (
+      tester,
+    ) async {
+      await _pumpTranslate(tester);
+      await _selectSourceLanguage(tester, 'Deutsch', search: 'de');
+
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey<String>('language-picker-target')),
+          matching: find.text('English'),
+        ),
+        findsOneWidget,
+      );
+
+      await _selectTargetLanguage(tester, 'Deutsch', search: 'de');
+
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey<String>('language-picker-source')),
+          matching: find.text('English'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey<String>('language-picker-target')),
+          matching: find.text('Deutsch'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Auto-detect remains active and avoids a matching target', (
+      tester,
+    ) async {
+      final LanguageIdentificationService identifier =
+          LanguageIdentificationService.forTesting(
+            identifyPossibleLanguages: (String text) async => [
+              (languageTag: 'de', confidence: 0.97),
+            ],
+          );
+      addTearDown(identifier.close);
+
+      await _pumpTranslate(tester, languageIdentificationService: identifier);
+      await _selectAutoSource(tester);
+      await tester.enterText(find.byType(TextField), 'Guten Morgen');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+      await _selectTargetLanguage(tester, 'Deutsch', search: 'de');
+
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey<String>('language-picker-source')),
+          matching: find.text('Auto-detect'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey<String>('language-picker-target')),
+          matching: find.text('English'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(ActionChip, 'Detected: Deutsch'),
+        findsOneWidget,
+      );
+    });
+  });
+
   group('Japanese Translate support', () {
     testWidgets('source selector accepts romaji and converts it to kana', (
       tester,
