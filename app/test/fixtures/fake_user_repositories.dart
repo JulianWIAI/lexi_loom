@@ -42,6 +42,21 @@ List<dynamic> fakeUserRepoOverrides() {
   ];
 }
 
+/// Returns a repository override that reports vocab additions to [onAdd].
+///
+/// Use this when a widget test verifies saved entry fields without opening a
+/// Drift database.
+dynamic vocabRepositoryTestOverride({
+  required Future<void> Function(
+    String language,
+    String headwordText,
+    String englishGloss,
+  )
+  onAdd,
+}) => vocabRepositoryProvider.overrideWithValue(
+  _FakeVocabRepository(onAdd: onAdd),
+);
+
 /// Returns a Riverpod override for [vocabListRepositoryProvider] backed by a
 /// no-op fake that returns empty streams and ignores writes.
 ///
@@ -86,9 +101,7 @@ class FakeVocabListRepository implements VocabListRepository {
 
   @override
   Stream<List<VocabList>> watchListsForLanguage(String language) =>
-      Stream.value(
-        _lists.where((l) => l.language == language).toList(),
-      );
+      Stream.value(_lists.where((l) => l.language == language).toList());
 
   @override
   Future<void> renameList(int id, String name) async {}
@@ -97,7 +110,8 @@ class FakeVocabListRepository implements VocabListRepository {
   Future<void> recolorList(int id, String? color) async {}
 
   @override
-  Future<void> deleteList(int id) async => _lists.removeWhere((l) => l.id == id);
+  Future<void> deleteList(int id) async =>
+      _lists.removeWhere((l) => l.id == id);
 
   @override
   Future<void> addEntryToList(int listId, int entryId) async {}
@@ -106,14 +120,14 @@ class FakeVocabListRepository implements VocabListRepository {
   Future<void> removeEntryFromList(int listId, int entryId) async {}
 
   @override
-  Stream<List<VocabList>> watchLists() => Stream.value(List.unmodifiable(_lists));
+  Stream<List<VocabList>> watchLists() =>
+      Stream.value(List.unmodifiable(_lists));
 
   @override
   Stream<List<int>> watchListIdsForEntry(int entryId) => Stream.value([]);
 
   @override
-  Stream<List<VocabEntry>> watchEntriesForList(int listId) =>
-      Stream.value([]);
+  Stream<List<VocabEntry>> watchEntriesForList(int listId) => Stream.value([]);
 
   @override
   Future<VocabListExport> exportList(int listId) async {
@@ -127,7 +141,7 @@ class FakeVocabListRepository implements VocabListRepository {
     required String language,
     required String source,
     required List<({String headwordText, String englishGloss, int? freqRank})>
-        words,
+    words,
   }) async {
     final existing = _lists.where(
       (l) => l.name == name && l.language == language,
@@ -150,6 +164,15 @@ class FakeVocabListRepository implements VocabListRepository {
 /// avoiding any Drift [QueryStream] subscription and therefore avoiding the
 /// pending-timer teardown issue in widget tests.
 class _FakeVocabRepository implements VocabRepository {
+  _FakeVocabRepository({this.onAdd});
+
+  final Future<void> Function(
+    String language,
+    String headwordText,
+    String englishGloss,
+  )?
+  onAdd;
+
   @override
   Stream<List<VocabEntry>> watchAll({String? language, String? category}) =>
       const Stream.empty();
@@ -175,7 +198,9 @@ class _FakeVocabRepository implements VocabRepository {
     String? senseLabel,
     String? categoryName,
     String? note,
-  }) async {}
+  }) async {
+    await onAdd?.call(language, headwordText, englishGloss);
+  }
 
   @override
   Future<void> removeById(int id) async {}

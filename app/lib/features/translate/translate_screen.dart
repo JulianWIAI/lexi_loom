@@ -105,6 +105,10 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
   /// Kana reading for an exact Japanese output lemma, when present in the pack.
   String? _outputReading;
 
+  /// Input text that produced [_output], preventing stale results from being
+  /// saved against a subsequently edited source field.
+  String? _translatedSourceText;
+
   /// True while a translation or model-download call is in progress.
   bool _busy = false;
 
@@ -389,6 +393,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
       _busy = true;
       _output = null;
       _outputReading = null;
+      _translatedSourceText = null;
     });
     try {
       // ML Kit accepts Japanese kana and kanji, but not reliably romanized
@@ -414,6 +419,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
       setState(() {
         _output = result;
         _outputReading = reading;
+        _translatedSourceText = text;
       });
       ref
           .read(translationHistoryProvider.notifier)
@@ -1126,14 +1132,9 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
           )
         : null;
 
-    // Show "Add to vocabulary" only when the source language is non-English and
-    // the input looks like a single headword (at most one internal space).
     final String sourceText = _textController.text.trim();
     final bool showAddVocab =
-        _fromLang != 'en' &&
-        sourceText.isNotEmpty &&
-        !sourceText.contains('  ') &&
-        sourceText.split(' ').length <= 3;
+        sourceText.isNotEmpty && sourceText == _translatedSourceText;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1189,38 +1190,84 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
             ),
             // Slow toggle also shown here so it is reachable near the output.
             _SlowToggle(value: slowTts),
-            // Add the source word to vocabulary.  Only shown when the source
-            // language is non-English and the input is a short phrase/word.
-            if (showAddVocab)
-              Tooltip(
-                message: 'Add "$sourceText" to vocabulary',
-                child: IconButton(
-                  icon: const Icon(Icons.bookmark_add_outlined),
-                  onPressed: () => _addSourceToVocab(sourceText, output),
-                ),
-              ),
           ],
         ),
+        if (showAddVocab) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  key: const ValueKey<String>('translate-add-to-vocabulary'),
+                  icon: const Icon(Icons.bookmark_add_outlined),
+                  label: Text(l10n.vocabAddButton),
+                  onPressed: () => _addTranslationToVocab(
+                    sourceText: sourceText,
+                    translatedText: output,
+                    destination: 'target',
+                  ),
+                ),
+              ),
+              PopupMenuButton<String>(
+                key: const ValueKey<String>('translate-vocab-options'),
+                tooltip: l10n.vocabAddButton,
+                onSelected: (String destination) {
+                  _addTranslationToVocab(
+                    sourceText: sourceText,
+                    translatedText: output,
+                    destination: destination,
+                  );
+                },
+                itemBuilder: (BuildContext context) => [
+                  PopupMenuItem<String>(
+                    value: 'source',
+                    child: Text(
+                      '${l10n.translateSourceLang}: '
+                      '${_languageName(_fromLang)}',
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }
 
-  /// Saves [sourceText] (in [_fromLang]) to the vocabulary list.
+  /// Saves a translation with its translated headword and source-side meaning.
   ///
-  /// Uses the translation [translatedText] as the English gloss when the target
-  /// language is English; otherwise leaves the gloss empty.
-  Future<void> _addSourceToVocab(
-    String sourceText,
-    String translatedText,
-  ) async {
-    final String gloss = _toLang == 'en' ? translatedText : '';
-    await ref
-        .read(vocabRepositoryProvider)
-        .add(
-          language: _fromLang,
-          headwordText: sourceText,
-          englishGloss: gloss,
-        );
+  /// The main action targets the selected target language. The overflow menu
+  /// can instead save the source-side word, which is useful when translating
+  /// into a language that is not the learner's current vocabulary language.
+  Future<void> _addTranslationToVocab({
+    required String sourceText,
+    required String translatedText,
+    required String destination,
+  }) async {
+    final bool saveToTarget = destination == 'target';
+    final String language = saveToTarget ? _toLang : _fromLang;
+    final String headword = saveToTarget
+        ? translatedText
+        : (_fromLang == 'ja' ? romajiToKana(sourceText) : sourceText);
+    final String gloss = saveToTarget ? sourceText : translatedText;
+    try {
+      await ref
+          .read(vocabRepositoryProvider)
+          .add(language: language, headwordText: headword, englishGloss: gloss);
+    } catch (error, stackTrace) {
+      debugPrint('Could not save translation to vocabulary: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.errorGeneric),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     if (!mounted) return;
     final AppLocalizations l10n = AppLocalizations.of(context)!;
     ScaffoldMessenger.of(context).clearSnackBars();
@@ -1233,7 +1280,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
           label: l10n.vocabUndo,
           onPressed: () => ref
               .read(vocabRepositoryProvider)
-              .removeByKey(_fromLang, sourceText, gloss),
+              .removeByKey(language, headword, gloss),
         ),
       ),
     );

@@ -274,3 +274,19 @@ here with its date, rationale, and alternatives considered.
 **Alternatives considered:** Detect every keystroke — rejected because it wastes work and can update mid-composition. Guessing Japanese from romaji — rejected because Latin-script romaji is ambiguous across the supported languages.
 
 **Follow-up:** Verify device-side ML Kit behavior on Android, especially low-confidence text and romanized Japanese; use the detected chip or source dropdown for manual correction.
+
+## 2026-11-23 - Compact learning-path preview
+
+**Decision:** Keep level trails collapsed by default and show up to four lessons, beginning at the next incomplete lesson, in the active level. The level header expands or collapses the full trail; Continue opens the next lesson without changing the preview state.
+
+**Rationale:** A compact preview keeps the Learn tab usable on phone screens while retaining immediate access to the full path and the active lesson.
+
+**Alternatives considered:** Expand the current level by default - rejected because long trails dominate the tab. Expand the level as a side effect of Continue - rejected because navigation does not require changing the user's view state.
+
+## 2026-11-23 - Translator vocabulary destination
+
+**Decision:** The Translate result's primary save action stores the translation as a vocabulary entry in the target language, with the source text as its back-side meaning. A nearby menu offers saving the source-side entry instead. Japanese entries store canonical text and use the shared Japanese reading/display behavior.
+
+**Rationale:** The translated word is the default front of a useful vocabulary card, and the source text supplies its reverse side without requiring an extra lookup or guessed meaning.
+
+**Alternatives considered:** Save only non-English source words - rejected because it cannot add the just-translated target word. Store formatted Japanese display text - rejected because settings-dependent presentation should not become persistent vocabulary data.
