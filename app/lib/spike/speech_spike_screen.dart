@@ -30,7 +30,7 @@ import '../services/platform_speech_recognition_service.dart';
 import '../services/speech_recognition_service.dart';
 import '../services/vosk_plugin_adapter.dart';
 import '../services/vosk_speech_controller.dart';
-import 'kana_to_romaji.dart';
+import '../core/kana_to_romaji.dart';
 
 // ---------------------------------------------------------------------------
 // Constants

@@ -9,7 +9,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:lexi_loom/spike/kana_to_romaji.dart';
+import 'package:lexi_loom/core/kana_to_romaji.dart';
 
 void main() {
   group('kanaToRomaji — basic hiragana', () {

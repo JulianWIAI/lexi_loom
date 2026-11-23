@@ -14,10 +14,13 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants.dart';
+import '../../core/kana_to_romaji.dart';
 import '../../data/models/sense_group.dart';
 import '../../data/models/translation.dart';
+import '../../data/settings_providers.dart';
 import 'example_tile.dart';
 import 'speaker_button.dart';
 
@@ -74,9 +77,9 @@ String? japaneseDisplaySubtitle({
 
 /// Displays translations and an example sentence for one target language.
 ///
-/// Extends [StatefulWidget] to track the [_expanded] state that controls
-/// whether all translations are visible or only the first [_kMaxVisibleTranslations].
-class LanguageCard extends StatefulWidget {
+/// Extends [ConsumerStatefulWidget] to track the [_expanded] state and to
+/// watch [japaneseDisplayProvider] for rendering Japanese translation readings.
+class LanguageCard extends ConsumerStatefulWidget {
   /// Creates a language card.
   ///
   /// [langCode] is the BCP-47 code of the target language.
@@ -102,10 +105,10 @@ class LanguageCard extends StatefulWidget {
   final String dictLang;
 
   @override
-  State<LanguageCard> createState() => _LanguageCardState();
+  ConsumerState<LanguageCard> createState() => _LanguageCardState();
 }
 
-class _LanguageCardState extends State<LanguageCard> {
+class _LanguageCardState extends ConsumerState<LanguageCard> {
   /// Whether all translations are shown; starts collapsed.
   bool _expanded = false;
 
@@ -217,29 +220,17 @@ class _LanguageCardState extends State<LanguageCard> {
         : translations;
     final int hiddenCount = translations.length - visible.length;
 
+    // Japanese display mode: only relevant when this card's language is 'ja'.
+    final String jaMode = widget.langCode == 'ja'
+        ? (ref.watch(japaneseDisplayProvider).asData?.value ??
+              kJapaneseDisplayKanaRomaji)
+        : '';
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final Translation t in visible)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Text(
-                  t.article != null
-                      ? '${t.article} ${t.lemmaText}'
-                      : t.lemmaText,
-                  style: textTheme.titleMedium,
-                  semanticsLabel: 'Translation: ${t.lemmaText}',
-                ),
-              ),
-              SpeakerButton(
-                text: t.lemmaText,
-                langCode: widget.langCode,
-                semanticsLabel: 'Speak ${t.lemmaText}',
-              ),
-            ],
-          ),
+          _buildTranslationRow(context, t, textTheme, colors, jaMode),
 
         // Expander row: "Show N more" or "Show fewer".
         if (hasMore)
@@ -256,6 +247,72 @@ class _LanguageCardState extends State<LanguageCard> {
               style: textTheme.labelSmall,
             ),
           ),
+      ],
+    );
+  }
+
+  /// Builds a single translation row, with Japanese kana/romaji reading when
+  /// [widget.langCode] is 'ja' and [jaMode] is non-empty.
+  Widget _buildTranslationRow(
+    BuildContext context,
+    Translation t,
+    TextTheme textTheme,
+    ColorScheme colors,
+    String jaMode,
+  ) {
+    final String displayText;
+    final String? readingSubtitle;
+
+    if (widget.langCode == 'ja' && t.reading != null) {
+      // Compute romaji from kana (pack may not store it on the translation row).
+      final String romaji = kanaToRomaji(t.reading!);
+      displayText = japaneseDisplayText(
+        text: t.lemmaText,
+        reading: t.reading,
+        romaji: romaji,
+        displayMode: jaMode,
+      );
+      readingSubtitle = japaneseDisplaySubtitle(
+        text: t.lemmaText,
+        reading: t.reading,
+        romaji: romaji,
+        displayMode: jaMode,
+      );
+    } else {
+      displayText = t.article != null ? '${t.article} ${t.lemmaText}' : t.lemmaText;
+      readingSubtitle = null;
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                displayText,
+                style: textTheme.titleMedium,
+                semanticsLabel: 'Translation: ${t.lemmaText}',
+              ),
+              if (readingSubtitle != null && readingSubtitle.isNotEmpty)
+                Text(
+                  readingSubtitle,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        SpeakerButton(
+          // TTS speaks the kana reading for Japanese (better than kanji).
+          text: (widget.langCode == 'ja' && t.reading != null)
+              ? t.reading!
+              : t.lemmaText,
+          langCode: widget.langCode,
+          semanticsLabel: 'Speak ${t.lemmaText}',
+        ),
       ],
     );
   }

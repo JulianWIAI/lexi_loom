@@ -11,10 +11,13 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/constants.dart';
 import '../../core/empty_view.dart';
 import '../../core/error_view.dart';
+import '../../core/kana_to_romaji.dart';
 import '../../data/models/sense_group.dart';
 import '../../data/models/word_detail.dart';
+import '../../data/settings_providers.dart';
 import '../../data/user_database.dart';
 import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
@@ -22,6 +25,7 @@ import '../compare/compare_entry.dart';
 import '../compare/compare_tray_notifier.dart';
 import '../vocab/add_to_list_sheet.dart';
 import '../vocab/add_vocab_button.dart';
+import 'language_card.dart';
 import 'pos_section_widget.dart';
 import 'related_words_section.dart';
 import 'speaker_button.dart';
@@ -116,15 +120,67 @@ class _WordDetailScaffoldState extends ConsumerState<_WordDetailScaffold> {
     final String firstGloss = firstGroup?.englishGlossLabel ?? '';
     final String? firstSenseDefinition = firstGroup?.label;
 
+    // Japanese display: derive reading and romaji from the first lemma row.
+    final String? jaReading = widget.detail.posSections.isNotEmpty
+        ? widget.detail.posSections.first.lemmaRow.reading
+        : null;
+    final String? jaRomaji = widget.detail.posSections.isNotEmpty
+        ? (widget.detail.posSections.first.lemmaRow.romaji ??
+            (jaReading != null ? kanaToRomaji(jaReading) : null))
+        : null;
+    final String jaDisplayMode = widget.detail.dictLang == 'ja'
+        ? (ref.watch(japaneseDisplayProvider).asData?.value ??
+              kJapaneseDisplayKanaRomaji)
+        : '';
+
+    final Widget appBarTitle;
+    if (widget.detail.dictLang == 'ja' && jaReading != null) {
+      // Show kanji headword with kana/romaji reading below, per display mode.
+      final String primary = japaneseDisplayText(
+        text: widget.detail.text,
+        reading: jaReading,
+        romaji: jaRomaji,
+        displayMode: jaDisplayMode,
+      );
+      final String? subtitle = japaneseDisplaySubtitle(
+        text: widget.detail.text,
+        reading: jaReading,
+        romaji: jaRomaji,
+        displayMode: jaDisplayMode,
+      );
+      appBarTitle = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            primary,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              fontFamily: 'Fraunces',
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          if (subtitle != null && subtitle.isNotEmpty)
+            Text(
+              subtitle,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+        ],
+      );
+    } else {
+      appBarTitle = Text(
+        widget.detail.text,
+        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+          fontFamily: 'Fraunces',
+          fontWeight: FontWeight.w700,
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          widget.detail.text,
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-            fontFamily: 'Fraunces',
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        title: appBarTitle,
         actions: [
           // Add-to-vocabulary button — only shown for non-English headwords.
           // English is the pivot/gloss language; saving English words to the
