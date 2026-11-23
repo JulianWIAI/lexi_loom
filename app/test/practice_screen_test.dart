@@ -154,23 +154,27 @@ class _FakeVocabRepo implements VocabRepository {
 // ---------------------------------------------------------------------------
 
 /// Returns a minimal [VocabEntry] suitable for practice tests.
-VocabEntry _entry(int id, {String headword = 'Wort', String gloss = 'word'}) =>
-    VocabEntry(
-      id: id,
-      language: 'de',
-      headwordText: headword,
-      lemmaId: null,
-      englishGloss: gloss,
-      senseLabel: null,
-      categoryName: null,
-      addedAt: DateTime(2026, 1, 1),
-      note: null,
-      box: 0,
-      streak: 0,
-      dueAt: null,
-      lastReviewedAt: null,
-      masteredAt: null,
-    );
+VocabEntry _entry(
+  int id, {
+  String headword = 'Wort',
+  String gloss = 'word',
+  String language = 'de',
+}) => VocabEntry(
+  id: id,
+  language: language,
+  headwordText: headword,
+  lemmaId: null,
+  englishGloss: gloss,
+  senseLabel: null,
+  categoryName: null,
+  addedAt: DateTime(2026, 1, 1),
+  note: null,
+  box: 0,
+  streak: 0,
+  dueAt: null,
+  lastReviewedAt: null,
+  masteredAt: null,
+);
 
 /// Pumps [PracticeScreen] inside a localised [MaterialApp] with the given
 /// [repo] injected.
@@ -183,11 +187,12 @@ Future<_FakeVocabRepo> _pump(
   List<VocabEntry> sessionEntries = const [],
   List<VocabEntry>? allEntries,
   String practiceMode = kPracticeModeFlashcard,
+  String practiceDirection = kPracticeDirectionForeignFirst,
 }) async {
   // Set up mock prefs before the provider reads them.
   SharedPreferences.setMockInitialValues({
     kPrefPracticeMode: practiceMode,
-    kPrefPracticeDirection: kPracticeDirectionForeignFirst,
+    kPrefPracticeDirection: practiceDirection,
     kPrefPracticeCap: kPracticeCapDefault,
   });
 
@@ -348,5 +353,67 @@ void main() {
       expect(restarted.wrongCount, 0);
       expect(restarted.currentItem!.isAnswered, isFalse);
     });
+
+    testWidgets(
+      'typing handles a long prompt, wrong-answer feedback, and next question',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        final String longDefinition = List<String>.generate(
+          14,
+          (int index) =>
+              'Definition detail ${index + 1}: a longer explanation used to '
+              'test wrapping and vertical scrolling in the typing question.',
+        ).join('\n');
+
+        await _pump(
+          tester,
+          sessionEntries: [
+            _entry(
+              101,
+              headword: 'appel',
+              gloss: longDefinition,
+              language: 'nl',
+            ),
+            _entry(102, headword: 'boom', gloss: 'tree', language: 'nl'),
+          ],
+          practiceMode: kPracticeModeTyping,
+          practiceDirection: kPracticeDirectionEnFirst,
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Translate to NL:'), findsOneWidget);
+
+        await tester.enterText(find.byType(TextField), 'incorrect answer');
+        await tester.tap(find.widgetWithText(FilledButton, 'Check'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Incorrect'), findsOneWidget);
+        expect(find.text('Expected: appel'), findsOneWidget);
+        expect(find.widgetWithText(FilledButton, 'Next'), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Next'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('2 / 2'), findsOneWidget);
+        expect(find.text('tree'), findsOneWidget);
+
+        await tester.enterText(find.byType(TextField), 'boom');
+        await tester.tap(find.widgetWithText(FilledButton, 'Check'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Correct!'), findsOneWidget);
+        await tester.tap(find.widgetWithText(FilledButton, 'Next'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Session Complete'), findsOneWidget);
+      },
+    );
   });
 }

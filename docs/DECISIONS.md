@@ -181,6 +181,16 @@ here with its date, rationale, and alternatives considered.
 
 **Follow-up:** Verify model readiness and offline behavior on Android with actual ML Kit downloads; widget tests use a fake service.
 
+## 2026-11-23 — Scrollable typing practice questions
+
+**Decision:** Typing-practice prompts, input, and answer feedback share a scrollable region. The Check/Next action stays in a safe-area footer so it remains reachable for long prompts and feedback.
+
+**Rationale:** Long definitions and incorrect-answer feedback can exceed a phone's available height. Scrolling avoids vertical overflow without truncating learner content, while a fixed footer keeps progression available.
+
+**Alternatives considered:** Clamping the prompt or expected-answer text — rejected because it hides vocabulary context. Keeping all controls in a single non-scrollable column — rejected because tall content can overflow.
+
+**Follow-up:** Validate long prompts and wrong-answer progression at phone-sized layouts in the widget test; verify on device.
+
 ## 2026-11-23 — Repeating practice rounds
 
 **Decision:** Practice route scopes its notifier per navigation push. The summary screen's Done action resets the completed deck to card 1 with fresh answer flags and zeroed counts; it retains each entry's latest saved SRS state. The AppBar back button remains the exit path.

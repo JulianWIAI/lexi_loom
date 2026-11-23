@@ -117,111 +117,129 @@ class _TypingWidgetState extends State<TypingWidget> {
       expectedText = entry.headwordText;
     }
 
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Prompt card
-          Card(
-            color: theme.colorScheme.surfaceContainerHighest,
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                children: [
-                  Text(
-                    promptLabel,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    promptText,
-                    style: theme.textTheme.headlineMedium,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  // Speaker speaks the PROMPT text in its language.
-                  // Foreign-side button is larger (32 dp); English side uses
-                  // the default icon size.
-                  SpeakerButton(
-                    text: promptText,
-                    langCode: foreignFirst ? entry.language : 'en',
-                    iconSize: foreignFirst ? 32 : null,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          // Text input
-          TextField(
-            controller: _ctrl,
-            focusNode: _focus,
-            enabled: !answered,
-            decoration: InputDecoration(
-              hintText: 'Type your answer',
-              border: const OutlineInputBorder(),
-              filled: answered,
-              fillColor: feedbackColor?.withValues(alpha: 0.3),
-            ),
-            textInputAction: TextInputAction.done,
-            onSubmitted: answered ? null : (_) => _submit(),
-            autofocus: true,
-          ),
-          const SizedBox(height: 16),
-          // Feedback row (shown after submission)
-          if (answered) ...[
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: feedbackColor,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          feedbackLabel,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: theme.colorScheme.onSurface,
-                            fontWeight: FontWeight.bold,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Prompt card
+                Card(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      children: [
+                        Text(
+                          promptLabel,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
-                      ),
-                      // Speaker reveals the correct foreign pronunciation.
-                      // Always foreign-side → 32 dp.
-                      SpeakerButton(
-                        text: entry.headwordText,
-                        langCode: entry.language,
-                        iconSize: 32,
-                      ),
-                    ],
-                  ),
-                  if (answer != SessionAnswer.correct)
-                    Text(
-                      'Expected: $expectedText',
-                      style: theme.textTheme.bodyMedium,
+                        const SizedBox(height: 8),
+                        Text(
+                          promptText,
+                          style: theme.textTheme.headlineMedium,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                        // Speaker speaks the PROMPT text in its language.
+                        // Foreign-side button is larger (32 dp); English side
+                        // uses the default icon size.
+                        SpeakerButton(
+                          text: promptText,
+                          langCode: foreignFirst ? entry.language : 'en',
+                          iconSize: foreignFirst ? 32 : null,
+                        ),
+                      ],
                     ),
-                ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+                // Text input
+                TextField(
+                  controller: _ctrl,
+                  focusNode: _focus,
+                  enabled: !answered,
+                  decoration: InputDecoration(
+                    hintText: 'Type your answer',
+                    border: const OutlineInputBorder(),
+                    filled: answered,
+                    fillColor: feedbackColor?.withValues(alpha: 0.3),
+                  ),
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: answered ? null : (_) => _submit(),
+                  autofocus: true,
+                ),
+                const SizedBox(height: 16),
+                // Feedback row (shown after submission)
+                if (answered)
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: feedbackColor,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                feedbackLabel,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  color: theme.colorScheme.onSurface,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            // Speaker reveals the correct foreign pronunciation.
+                            SpeakerButton(
+                              text: entry.headwordText,
+                              langCode: entry.language,
+                              iconSize: 32,
+                            ),
+                          ],
+                        ),
+                        if (answer != SessionAnswer.correct)
+                          Text(
+                            'Expected: $expectedText',
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: answered ? widget.onNext : _submit,
+                child: Text(answered ? 'Next' : 'Check'),
               ),
             ),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: widget.onNext, child: const Text('Next')),
-          ] else
-            FilledButton(onPressed: _submit, child: const Text('Check')),
-        ],
-      ),
+          ),
+        ),
+      ],
     );
   }
 
   void _submit() {
     final typed = _ctrl.text.trim();
     if (typed.isEmpty) return;
+    _focus.unfocus();
     widget.onSubmit(typed);
   }
 }
