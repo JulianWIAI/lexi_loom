@@ -13,6 +13,8 @@ import '../../../data/repositories/path_progress_repository.dart';
 import 'path_lesson.dart';
 import 'path_lesson_tile.dart';
 import 'path_unit.dart';
+import 'path_word.dart';
+import 'save_as_list_button.dart';
 
 /// Displays one [PathUnit] as a labelled group of [PathLessonTile]s.
 class PathUnitTile extends StatelessWidget {
@@ -41,6 +43,21 @@ class PathUnitTile extends StatelessWidget {
   /// 'guided' locks sequential lessons; 'free' opens everything.
   final String pathMode;
 
+  /// Builds the one-line preview shown below the unit name.
+  ///
+  /// Shows word count then the first three word texts from the unit's first
+  /// lesson (sorted by freq_rank, so the most common words appear first).
+  /// Falls back to "Words 1–N" for the special Basics and Everyday units
+  /// that do not have meaningful category names.
+  String _unitPreview(PathUnit unit) {
+    final int total = unit.wordCount;
+    if (unit.lessons.isEmpty) return '$total words';
+    final List<PathWord> sample = unit.lessons.first.words.take(3).toList();
+    if (sample.isEmpty) return '$total words';
+    final String preview = sample.map((w) => w.text).join(', ');
+    return '$total words · $preview';
+  }
+
   /// Returns whether [indexInUnit] should be locked in guided mode.
   ///
   /// A lesson is locked when the previous same-unit lesson is not yet done.
@@ -68,13 +85,58 @@ class PathUnitTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Unit name shown as a subtle section heading.
-          Text(
-            unit.name,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              letterSpacing: 0.4,
-            ),
+          // Unit name with word-count preview and save-as-list icon button.
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      unit.name,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                    if (unit.lessons.isNotEmpty)
+                      Text(
+                        _unitPreview(unit),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant.withValues(
+                            alpha: 0.7,
+                          ),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                  ],
+                ),
+              ),
+              // Saves all words in this unit (across all lessons) as a list.
+              IconButton(
+                icon: const Icon(Icons.playlist_add_outlined),
+                iconSize: 18,
+                tooltip: 'Save unit as study list',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => SaveAsListButton.showSaveDialog(
+                  context: context,
+                  defaultName: unit.name,
+                  language: language,
+                  words: unit.lessons
+                      .expand((l) => l.words)
+                      .map(
+                        (w) => (
+                          headwordText: w.text,
+                          englishGloss: w.englishGloss ?? '',
+                          freqRank: w.freqRank as int?,
+                        ),
+                      )
+                      .toList(),
+                  source: 'path',
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 4),
           // Wrap lets lesson tiles flow onto multiple rows on narrow screens.

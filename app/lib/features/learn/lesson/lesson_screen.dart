@@ -23,6 +23,7 @@ import 'lesson_flow_state.dart';
 import 'lesson_learn_step.dart';
 import 'lesson_quiz_step.dart';
 import 'lesson_summary_step.dart';
+import '../path/path_lesson.dart';
 
 /// Full-screen container for the lesson flow.
 class LessonScreen extends ConsumerWidget {
@@ -51,14 +52,26 @@ class LessonScreen extends ConsumerWidget {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(
-            switch (flowState) {
-              LessonLearning() =>
-                '${args.unitName} · Lesson ${args.lessonIndex + 1}',
-              LessonQuizzing() => 'Quiz',
-              LessonSummary() => 'Summary',
-            },
-          ),
+          // During the learn step show the unit name + a compact word-list
+          // description so the user knows which words are in this lesson before
+          // starting the quiz.
+          title: switch (flowState) {
+            LessonLearning() => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('${args.unitName} · Lesson ${args.lessonIndex + 1}'),
+                Text(
+                  PathLesson.descriptionFor(args.unitName, args.words),
+                  style: Theme.of(context).textTheme.bodySmall,
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                ),
+              ],
+            ),
+            LessonQuizzing() => const Text('Quiz'),
+            LessonSummary() => const Text('Summary'),
+          },
         ),
         body: switch (flowState) {
           LessonLearning s => LessonLearnStep(state: s),

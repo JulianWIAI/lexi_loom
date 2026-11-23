@@ -12,10 +12,11 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../core/router.dart';
 import '../../../data/repositories/vocab_list_repository.dart';
 import '../../../data/user_database_provider.dart';
-import 'path_word.dart';
 
 /// Static utilities for saving path content as a study list.
 abstract final class SaveAsListButton {
@@ -24,14 +25,19 @@ abstract final class SaveAsListButton {
   /// [defaultName] pre-fills the list name input.
   /// [language] is the BCP-47 code of the dictionary language.
   /// [source] is 'path' or 'category'.
+  /// [words] is a list of word records accepted directly by [VocabListRepository.createListFromWords].
   ///
   /// Uses [ProviderScope.containerOf] to read the [vocabListRepositoryProvider]
   /// without requiring a [WidgetRef] from the caller.
+  ///
+  /// When a list with the same name already exists the SnackBar shows an "Open"
+  /// action that navigates to the Learn tab where the list is visible.
   static Future<void> showSaveDialog({
     required BuildContext context,
     required String defaultName,
     required String language,
-    required List<PathWord> words,
+    required List<({String headwordText, String englishGloss, int? freqRank})>
+        words,
     required String source,
   }) async {
     final String? confirmedName = await showModalBottomSheet<String>(
@@ -50,37 +56,39 @@ abstract final class SaveAsListButton {
       listen: false,
     ).read(vocabListRepositoryProvider);
 
-    final wordRecords = words
-        .map(
-          (w) => (
-            headwordText: w.text,
-            englishGloss: w.englishGloss ?? '',
-            freqRank: w.freqRank as int?,
-          ),
-        )
-        .toList();
-
     final result = await repo.createListFromWords(
       name: confirmedName,
       language: language,
       source: source,
-      words: wordRecords,
+      words: words,
     );
 
     if (!context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     messenger.clearSnackBars();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          result.alreadyExisted
-              ? '"$confirmedName" is already saved'
-              : 'Saved as "$confirmedName"',
+
+    if (result.alreadyExisted) {
+      // List already exists: offer to open the Learn tab where it is visible.
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('"$confirmedName" is already saved'),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 4),
+          action: SnackBarAction(
+            label: 'Open',
+            onPressed: () => GoRouter.of(context).goNamed(kRouteLearn),
+          ),
         ),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 3),
-      ),
-    );
+      );
+    } else {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Saved as "$confirmedName"'),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
   }
 }
 

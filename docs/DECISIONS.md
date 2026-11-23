@@ -112,3 +112,51 @@ here with its date, rationale, and alternatives considered.
 - LearnScreen, SettingsScreen (D3 cards), PracticeScreen (all modes), SessionSummaryScreen,
   BrowseScreen, ExploreScreen, CategoriesScreen, HistoryScreen, KanaChartScreen,
   KanaTrainerScreen, VocabScreen, AboutScreen
+
+---
+
+## 2026-11-22 — Round 18b: completion of missing Round 18 items
+
+**Decision:** Implemented all items identified as NOT DONE in the Round 18b audit.
+
+**0a Translate tab — history as cards:** `_buildHistory` now wraps each `ListTile` in a `Card(color: surfaceContainerHighest)` matching the language-picker and output-box style on the same screen.
+
+**0a Word detail — add-to-list button:** `_AddToListButton` added to the AppBar alongside `AddVocabButton`. On tap it calls `vocabRepository.findByWord`; if no entry exists it auto-adds one, then opens `AddToListSheet`. This covers the "add already-saved word to a different list" case that `AddVocabButton` alone does not.
+
+**0b Widget test:** `app_shell_segmentedbar_test.dart` verifies that the three segmented-bar labels (Explore, Browse, History) render without RenderFlex overflow at 360 × 800 dp with a 1.3× outer text scale. Tests the `TextScaler.noScaling` pattern directly rather than via the full `AppShell` + GoRouter stack (which caused `pumpAndSettle` hangs in the test runner).
+
+**1c Lesson descriptions — start screen:** `LessonScreen` AppBar now shows a two-line title during the learn step: the unit name + lesson number on line 1, and `PathLesson.descriptionFor(args.unitName, args.words)` on line 2 (`bodySmall`, single-line ellipsis). Quiz and Summary steps retain their single-line titles.
+
+**2a Save unit as list:** `PathUnitTile` now has a compact `playlist_add_outlined` `IconButton` next to the unit name heading. Tapping it calls `SaveAsListButton.showSaveDialog` with all words from all lessons in the unit.
+
+**2b Save category as list:** `CategoryDetailScreen` watches `categoryHeadwordsProvider` to obtain the headword list and renders a `playlist_add_outlined` AppBar action when headwords are loaded and `dictLang != 'en'`.
+
+**2c "Already saved — open" action:** `SaveAsListButton.showSaveDialog` now shows an "Open" `SnackBarAction` when `result.alreadyExisted == true`. The action calls `GoRouter.of(context).goNamed(kRouteLearn)` to navigate to the Learn tab where the list is visible.
+
+**Save-as-list API change:** `SaveAsListButton.showSaveDialog` `words` parameter changed from `List<PathWord>` to `List<({String headwordText, String englishGloss, int? freqRank})>` — the same record type accepted by `VocabListRepository.createListFromWords`. Callers (`PathLessonTile`, `PathUnitTile`, `CategoryDetailScreen`) now do the conversion themselves.
+
+**Two-way sync tests:** Three tests added to `vocab_repository_test.dart` (group "markLearned — two-way sync"). They use a real in-memory `UserDatabase` to verify: (1) `markLearned` increments `watchLearnedCountInBand`; (2) `markLearned` increments `watchLearnedCountInList` when the entry is in the list; (3) `markLearned` on a word not in the list leaves the list count at 0. These tests also uncovered a bug in `DriftVocabRepository.markLearned`: the `insertOnConflictUpdate(ON CONFLICT("id"))` path conflicts with the unique-triple constraint when the row already exists. Fixed by switching the first step to `InsertMode.insertOrIgnore` (creates the row only if absent; UPDATE in the second step then sets `learned_at` unconditionally).
+
+**Test totals:** 773 pass, 2 pre-existing failures in `translate_tts_test.dart` (unrelated to this round).
+
+**Alternatives considered:** A list-detail screen for the "Open" action — rejected; no such screen exists yet and navigating to the Learn tab is sufficient. Full GoRouter + AppShell for the segmented-bar test — rejected after a 10-minute test timeout; the pattern-level test is equivalent and far faster.
+
+---
+
+## 2026-11-22 — Round 18c: visual fixes from phone screenshots
+
+**Decision:** Implemented six visual fix items. Rule: tokens/components only, no new hardcoded colors in widget code.
+
+**Item 1 — Path nodes locked state:** `PathLessonNode.locked == true` now sets the center child to ONLY a lock icon using the `notStarted` muted body/ring colors. The old `Opacity(0.45) + Stack` overlay is removed — it caused the lesson number to bleed through, creating visual ambiguity. `path_lesson_node_test.dart` now has 5 widget tests covering all four states (completed/next/notStarted/locked, plus locked-next). The T6 test in `path_winding_view_test.dart` is updated to use `pathMode: 'free'` since in guided mode lesson 2 is correctly locked and shows only the lock icon — the test premise "not-started shows number" only holds when no lessons are locked.
+
+**Item 2 — Path content:** `PathLevelSection` title now appends the descriptive name from `kPathLevelNames` (e.g. "Level 1 — First Steps"). `PathUnitTile` shows a one-line preview below the unit name: word count + first three word texts from the first lesson (e.g. "14 words · bank, house, door").
+
+**Item 3 — Guided/Free toggle:** Already done in Round 18 — the Free segment already had `Icons.lock_open_outlined`. No change.
+
+**Item 4 — Learn tab:** `_LearnTile` and `_ListCard` are now wrapped in `Card(color: surfaceContainerHighest)` matching `JapaneseSectionCard`. The Guided Lists section is always shown (not hidden when empty); empty state shows the string `learnGuidedListsEmpty`. `AppBarTheme(surfaceTintColor: Colors.transparent)` added to both light and dark `ThemeData` so AppBars do not pick up a tinted elevation color on scroll.
+
+**Item 5 — Word card:** Six named language accent color constants (`kLangDE` saffron, `kLangES` vermilion, `kLangFR` cobalt, `kLangIT` plum, `kLangNL` sky, `kLangJA` sakura) added to `app_colors.dart`. The map `kLanguageAccentColorValues` added to `constants.dart`. `LanguageCard` left-strip now uses the per-language accent color (falls back to `primaryContainer` for 'en'). A one-line sense label (muted, italic, ellipsis) is shown next to the language badge. Compare and add-to-list AppBar buttons moved to a `PopupMenuButton` overflow menu; the AppBar keeps only the bookmark (AddVocabButton) and speaker buttons. The `_AddToListButton` widget class is replaced by the top-level `_openAddToListSheet` function called from both the button and the popup handler.
+
+**Item 6 — Translate:** Source input field is now wrapped in `Card(color: surfaceContainerHighest)` with a borderless `TextField` inside, matching the language-picker and output cards. Golden files for `LearnScreen` and `PathWindingView` regenerated to match the new visuals.
+
+**Test totals:** 778 pass, 2 pre-existing failures in `translate_tts_test.dart` (unrelated to this round).

@@ -15,10 +15,12 @@ import '../../core/empty_view.dart';
 import '../../core/error_view.dart';
 import '../../data/models/sense_group.dart';
 import '../../data/models/word_detail.dart';
+import '../../data/user_database.dart';
 import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../compare/compare_entry.dart';
 import '../compare/compare_tray_notifier.dart';
+import '../vocab/add_to_list_sheet.dart';
 import '../vocab/add_vocab_button.dart';
 import 'pos_section_widget.dart';
 import 'related_words_section.dart';
@@ -124,39 +126,6 @@ class _WordDetailScaffoldState extends ConsumerState<_WordDetailScaffold> {
           ),
         ),
         actions: [
-          // Compare button: adds this word to the compare tray.
-          // Icon changes to indicate whether the word is already in the tray.
-          Tooltip(
-            message: inTray
-                ? 'Remove from compare'
-                : tray.isFull
-                ? 'Compare tray full (${tray.entries.length} words)'
-                : 'Add to compare',
-            child: IconButton(
-              icon: Icon(
-                inTray ? Icons.compare_arrows : Icons.add_chart_outlined,
-              ),
-              onPressed: inTray
-                  ? () => ref
-                        .read(compareTrayProvider.notifier)
-                        .remove(
-                          CompareEntry(
-                            text: widget.detail.text,
-                            dictLang: widget.detail.dictLang,
-                          ),
-                        )
-                  : tray.isFull
-                  ? null
-                  : () => ref
-                        .read(compareTrayProvider.notifier)
-                        .add(
-                          CompareEntry(
-                            text: widget.detail.text,
-                            dictLang: widget.detail.dictLang,
-                          ),
-                        ),
-            ),
-          ),
           // Add-to-vocabulary button — only shown for non-English headwords.
           // English is the pivot/gloss language; saving English words to the
           // vocabulary list is not useful for a language learner.
@@ -176,6 +145,46 @@ class _WordDetailScaffoldState extends ConsumerState<_WordDetailScaffold> {
             langCode: widget.detail.dictLang,
             semanticsLabel: 'Speak headword',
           ),
+          // "More" overflow menu: compare and add-to-list actions that are used
+          // less frequently go here to keep the AppBar uncluttered.
+          PopupMenuButton<_WordDetailMenuAction>(
+            tooltip: 'More options',
+            onSelected: (action) => _handleMenuAction(action, ref, context),
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: inTray
+                    ? _WordDetailMenuAction.removeFromCompare
+                    : _WordDetailMenuAction.addToCompare,
+                enabled: !tray.isFull || inTray,
+                child: Row(
+                  children: [
+                    Icon(inTray
+                        ? Icons.compare_arrows
+                        : Icons.add_chart_outlined),
+                    const SizedBox(width: 12),
+                    Text(
+                      inTray
+                          ? 'Remove from compare'
+                          : tray.isFull
+                          ? 'Compare tray full'
+                          : 'Add to compare',
+                    ),
+                  ],
+                ),
+              ),
+              if (widget.detail.dictLang != 'en')
+                const PopupMenuItem(
+                  value: _WordDetailMenuAction.addToList,
+                  child: Row(
+                    children: [
+                      Icon(Icons.playlist_add_outlined),
+                      SizedBox(width: 12),
+                      Text('Add to list'),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
       body: widget.detail.posSections.isEmpty
@@ -187,6 +196,56 @@ class _WordDetailScaffoldState extends ConsumerState<_WordDetailScaffold> {
           : _WordDetailBody(detail: widget.detail),
     );
   }
+
+  /// Dispatches [PopupMenuButton] selection from the AppBar overflow menu.
+  Future<void> _handleMenuAction(
+    _WordDetailMenuAction action,
+    WidgetRef ref,
+    BuildContext context,
+  ) async {
+    switch (action) {
+      case _WordDetailMenuAction.addToCompare:
+        ref.read(compareTrayProvider.notifier).add(
+          CompareEntry(
+            text: widget.detail.text,
+            dictLang: widget.detail.dictLang,
+          ),
+        );
+      case _WordDetailMenuAction.removeFromCompare:
+        ref.read(compareTrayProvider.notifier).remove(
+          CompareEntry(
+            text: widget.detail.text,
+            dictLang: widget.detail.dictLang,
+          ),
+        );
+      case _WordDetailMenuAction.addToList:
+        final String gloss =
+            widget.detail.posSections.isNotEmpty &&
+                    widget.detail.posSections.first.senseGroups.isNotEmpty
+                ? (widget.detail.posSections.first.senseGroups.first
+                        .englishGlossLabel)
+                : '';
+        await _openAddToListSheet(
+          context,
+          ref,
+          language: widget.detail.dictLang,
+          headwordText: widget.detail.text,
+          englishGloss: gloss,
+        );
+    }
+  }
+}
+
+/// Actions available in the word detail AppBar overflow menu.
+enum _WordDetailMenuAction {
+  /// Add this word to the compare tray.
+  addToCompare,
+
+  /// Remove this word from the compare tray.
+  removeFromCompare,
+
+  /// Open the add-to-list sheet for this word.
+  addToList,
 }
 
 /// Scrollable body listing all [PosSection]s for the headword.
@@ -230,6 +289,39 @@ class _WordDetailBody extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Ensures [headwordText] is in the vocabulary then opens [AddToListSheet].
+///
+/// Shared by [_AddToListButton] (AppBar icon) and [_handleMenuAction]
+/// (overflow menu) so the two entry points have identical behaviour.
+Future<void> _openAddToListSheet(
+  BuildContext context,
+  WidgetRef ref, {
+  required String language,
+  required String headwordText,
+  required String englishGloss,
+}) async {
+  final vocabRepo = ref.read(vocabRepositoryProvider);
+  List<VocabEntry> entries = await vocabRepo.findByWord(language, headwordText);
+  if (entries.isEmpty) {
+    // Auto-add so the sheet always has an entry to assign to lists.
+    await vocabRepo.add(
+      language: language,
+      headwordText: headwordText,
+      englishGloss: englishGloss,
+    );
+    entries = await vocabRepo.findByWord(language, headwordText);
+  }
+  if (entries.isEmpty || !context.mounted) return;
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) => AddToListSheet(
+      entryIds: entries.map((e) => e.id).toList(),
+      language: language,
+    ),
+  );
 }
 
 /// Horizontal rule with a POS label in the center, shown between POS sections

@@ -248,6 +248,20 @@ const Map<int, String> kPathLevelNames = {
   6: 'Fluency',
 };
 
+/// Per-language accent colors for [LanguageCard] left-strip decorations.
+///
+/// Keys are BCP-47 language codes.  Missing keys (e.g. 'en') fall back to
+/// [ColorScheme.primaryContainer] in the widget so the English card stays
+/// neutral-emerald consistent with the app's primary color.
+const Map<String, int> kLanguageAccentColorValues = {
+  'de': 0xFFD4870A, // saffron
+  'es': 0xFFCC3528, // vermilion
+  'fr': 0xFF2457A0, // cobalt
+  'it': 0xFF7B3FA0, // plum
+  'nl': 0xFF3380BB, // sky blue
+  'ja': 0xFFCE6A88, // sakura
+};
+
 /// POS tags that classify a word as a grammar / function word.
 ///
 /// Words whose sole POS is one of these go into the Basics unit of Level 1

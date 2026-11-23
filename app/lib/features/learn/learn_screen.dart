@@ -147,10 +147,23 @@ class LearnScreen extends ConsumerWidget {
               ),
           ],
 
-          // ── Guided Lists ──────────────────────────────────────────────────
-          if (guidedLists.isNotEmpty) ...[
-            const Divider(indent: 16, endIndent: 16),
-            _SectionHeader(label: l10n.learnGuidedLists, theme: theme),
+          // ── Guided Lists ─────────────────────────────────────────────────
+          // Always show the section header (even when empty) so users know
+          // that saving a path unit creates guided lists here.
+          const Divider(indent: 16, endIndent: 16),
+          _SectionHeader(label: l10n.learnGuidedLists, theme: theme),
+          if (guidedLists.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Text(
+                l10n.learnGuidedListsEmpty,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            )
+          else
             for (final VocabList list in guidedLists)
               _ListCard(
                 list: list,
@@ -160,7 +173,6 @@ class LearnScreen extends ConsumerWidget {
                   list,
                 ),
               ),
-          ],
 
           const Divider(indent: 16, endIndent: 16),
 
@@ -245,6 +257,8 @@ class _SectionHeader extends StatelessWidget {
 
 /// Card for a custom vocab list in the My Lists / Guided Lists section.
 ///
+/// Wrapped in [Card] with [surfaceContainerHighest] background, consistent
+/// with [JapaneseSectionCard] and other content cards on the Learn tab.
 /// Shows the list name, word count, and how many words have been learned.
 /// Tapping opens the practice start sheet with this list pre-selected.
 class _ListCard extends ConsumerWidget {
@@ -256,6 +270,7 @@ class _ListCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final ThemeData theme = Theme.of(context);
     final int wordCount = ref
             .watch(_listEntryCountProvider((listId: list.id)))
             .asData
@@ -267,24 +282,31 @@ class _ListCard extends ConsumerWidget {
             ?.value ??
         0;
 
-    return ListTile(
-      leading: Icon(
-        Icons.list_alt_outlined,
-        color: Theme.of(context).colorScheme.primary,
+    return Card(
+      color: theme.colorScheme.surfaceContainerHighest,
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      child: ListTile(
+        leading: Icon(
+          Icons.list_alt_outlined,
+          color: theme.colorScheme.primary,
+        ),
+        title: Text(list.name),
+        subtitle: Text(
+          learnedCount > 0
+              ? l10n.learnListProgress(learnedCount, wordCount)
+              : l10n.learnListWords(wordCount),
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
       ),
-      title: Text(list.name),
-      subtitle: Text(
-        learnedCount > 0
-            ? l10n.learnListProgress(learnedCount, wordCount)
-            : l10n.learnListWords(wordCount),
-      ),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: onTap,
     );
   }
 }
 
-/// A single tappable row in the Learn screen.
+/// A single tappable row in the Learn screen, wrapped in a Card.
+///
+/// Card background matches [surfaceContainerHighest] for visual consistency
+/// with [_ListCard] and [JapaneseSectionCard] on the same screen.
 class _LearnTile extends StatelessWidget {
   const _LearnTile({
     required this.icon,
@@ -301,12 +323,16 @@ class _LearnTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    return ListTile(
-      leading: Icon(icon, color: theme.colorScheme.primary),
-      title: Text(title),
-      subtitle: Text(subtitle),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: onTap,
+    return Card(
+      color: theme.colorScheme.surfaceContainerHighest,
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      child: ListTile(
+        leading: Icon(icon, color: theme.colorScheme.primary),
+        title: Text(title),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
+      ),
     );
   }
 }

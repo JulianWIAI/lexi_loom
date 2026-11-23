@@ -216,11 +216,12 @@ class DriftVocabRepository implements VocabRepository {
     int? freqRank,
   }) async {
     final int now = DateTime.now().millisecondsSinceEpoch;
-    // insertOnConflictUpdate uses the primary key, not the unique constraint,
-    // so we follow with an explicit UPDATE keyed by the unique triple. The
-    // first call creates the row if absent; the second guarantees learned_at
-    // and freq_rank are set whether the row is new or existing.
-    await _db.into(_db.vocabEntries).insertOnConflictUpdate(
+    // Two-step upsert: INSERT OR IGNORE creates the row when it does not yet
+    // exist without touching a row that is already present (the unique triple
+    // constraint would fire before the PK conflict with insertOnConflictUpdate,
+    // causing a UNIQUE constraint error).  The subsequent UPDATE then sets
+    // learned_at and freq_rank on whichever row owns the triple.
+    await _db.into(_db.vocabEntries).insert(
           VocabEntriesCompanion.insert(
             language: language,
             headwordText: headwordText,
@@ -228,6 +229,7 @@ class DriftVocabRepository implements VocabRepository {
             freqRank: Value(freqRank),
             learnedAt: Value(now),
           ),
+          mode: InsertMode.insertOrIgnore,
         );
     await (_db.update(_db.vocabEntries)
           ..where((e) =>

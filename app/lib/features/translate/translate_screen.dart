@@ -593,43 +593,56 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
   }
 
   /// Text field for the source text, with a mic button in the trailing slot.
+  ///
+  /// Wrapped in a [Card] with [surfaceContainerHighest] background so the input
+  /// area reads as the same surface family as the language-picker and output cards.
   Widget _buildSourceInput(AppLocalizations l10n, bool micEnabled) {
-    return TextField(
-      controller: _textController,
-      maxLines: 4,
-      minLines: 2,
-      decoration: InputDecoration(
-        hintText: l10n.translateInputHint,
-        border: const OutlineInputBorder(),
-        // Mic button — shows OFFLINE/ONLINE badge while listening.
-        suffixIcon: _micListening
-            ? Badge(
-                label: Text(
-                  _activeMicEngine == SpeechEngine.vosk
-                      ? l10n.micListeningOffline
-                      : l10n.micListeningOnline,
-                  style: const TextStyle(fontSize: 9),
-                ),
-                child: IconButton(
-                  icon: Icon(
-                    Icons.mic_none,
-                    color: Theme.of(context).colorScheme.primary,
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    return Card(
+      color: colors.surfaceContainerHighest,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        child: TextField(
+          controller: _textController,
+          maxLines: 4,
+          minLines: 2,
+          decoration: InputDecoration(
+            hintText: l10n.translateInputHint,
+            // Remove the default border — the Card provides the visual boundary.
+            border: InputBorder.none,
+            contentPadding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+            // Mic button — shows OFFLINE/ONLINE badge while listening.
+            suffixIcon: _micListening
+                ? Badge(
+                    label: Text(
+                      _activeMicEngine == SpeechEngine.vosk
+                          ? l10n.micListeningOffline
+                          : l10n.micListeningOnline,
+                      style: const TextStyle(fontSize: 9),
+                    ),
+                    child: IconButton(
+                      icon: Icon(
+                        Icons.mic_none,
+                        color: colors.primary,
+                      ),
+                      tooltip: 'Stop listening',
+                      onPressed: _stopListening,
+                    ),
+                  )
+                : Tooltip(
+                    message: micEnabled
+                        ? l10n.translateMicInput
+                        : l10n.micUnavailableHint,
+                    child: IconButton(
+                      icon: Icon(micEnabled ? Icons.mic : Icons.mic_off),
+                      onPressed: micEnabled ? _startListening : null,
+                    ),
                   ),
-                  tooltip: 'Stop listening',
-                  onPressed: _stopListening,
-                ),
-              )
-            : Tooltip(
-                message: micEnabled
-                    ? l10n.translateMicInput
-                    : l10n.micUnavailableHint,
-                child: IconButton(
-                  icon: Icon(micEnabled ? Icons.mic : Icons.mic_off),
-                  onPressed: micEnabled ? _startListening : null,
-                ),
-              ),
+          ),
+          textInputAction: TextInputAction.newline,
+        ),
       ),
-      textInputAction: TextInputAction.newline,
     );
   }
 
@@ -824,16 +837,22 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
           )
         else ...[
           for (final TranslationEntry e in recent)
-            ListTile(
-              dense: true,
-              title: Text(
-                '${e.fromLang} → ${e.toLang}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              subtitle: Text(
-                '${e.sourceText} → ${e.translatedText}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+            // Card-wrapped tile matches the surfaceContainerHighest style used
+            // by the language pickers and output box on the same screen.
+            Card(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 2),
+              child: ListTile(
+                dense: true,
+                title: Text(
+                  '${e.fromLang} → ${e.toLang}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                subtitle: Text(
+                  '${e.sourceText} → ${e.translatedText}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
           Align(

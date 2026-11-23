@@ -8,6 +8,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../../core/constants.dart';
 import '../../../data/repositories/path_progress_repository.dart';
 import '../../../l10n/app_localizations.dart';
 import 'path_level.dart';
@@ -70,7 +71,10 @@ class _PathLevelSectionState extends State<PathLevelSection> {
       // Clamp progress badge to totalLessons in case the path was regenerated
       // with fewer lessons than the stored progress count.
       title: Text(
-        l10n.learnPathLevel(widget.level.number),
+        // Append the descriptive level name so users see e.g.
+        // "Level 1 — First Steps" instead of a bare number.
+        '${l10n.learnPathLevel(widget.level.number)} — '
+        '${kPathLevelNames[widget.level.number] ?? ''}',
         style: theme.textTheme.titleSmall,
       ),
       subtitle: Text(

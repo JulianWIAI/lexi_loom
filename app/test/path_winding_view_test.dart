@@ -92,6 +92,7 @@ Future<void> _pumpWindingView(
   String language = 'de',
   double textScaleFactor = 1.0,
   Brightness brightness = Brightness.light,
+  String pathMode = 'guided',
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -116,6 +117,7 @@ Future<void> _pumpWindingView(
                 path: path,
                 completedLessons: completed,
                 language: language,
+                pathMode: pathMode,
               ),
             ),
           ),
@@ -189,9 +191,11 @@ void main() {
 
     testWidgets('T6 — not-started lessons show their lesson number',
         (tester) async {
-      // With nothing completed, lessons 2–4 are not-started.
-      // Lesson number 2 (global) should appear as text.
-      await _pumpWindingView(tester, path: fixturePath);
+      // Use 'free' mode so no lessons are locked — in guided mode with nothing
+      // completed all lessons except the first are locked and show a lock icon
+      // instead of their number.  'free' mode disables locking so we can verify
+      // that not-started nodes render the number text correctly.
+      await _pumpWindingView(tester, path: fixturePath, pathMode: 'free');
       // Find the text widget inside a not-started node showing '2'.
       expect(find.text('2'), findsOneWidget);
     });

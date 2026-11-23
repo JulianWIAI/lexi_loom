@@ -1808,6 +1808,12 @@ abstract class AppLocalizations {
   /// **'Guided Lists'**
   String get learnGuidedLists;
 
+  /// Empty-state hint shown under the Guided Lists header when no guided lists exist yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a unit or category from the path to see it here.'**
+  String get learnGuidedListsEmpty;
+
   /// Progress subtitle on a vocab-list card showing how many words have been learned.
   ///
   /// In en, this message translates to:

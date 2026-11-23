@@ -81,6 +81,10 @@ abstract final class AppTheme {
       textTheme: AppTypography.textTheme(
         ThemeData(useMaterial3: true, colorScheme: cs).textTheme,
       ),
+      // Disable the Material 3 tinted-elevation effect on AppBars so the bar
+      // stays the same cream color whether or not the user has scrolled.
+      // Individual AppBars in feature screens do not need a surfaceTint override.
+      appBarTheme: const AppBarTheme(surfaceTintColor: Colors.transparent),
       extensions: const <ThemeExtension<dynamic>>[AppColorExtension.light],
     );
   }
@@ -133,6 +137,7 @@ abstract final class AppTheme {
       textTheme: AppTypography.textTheme(
         ThemeData(useMaterial3: true, colorScheme: cs).textTheme,
       ),
+      appBarTheme: const AppBarTheme(surfaceTintColor: Colors.transparent),
       extensions: const <ThemeExtension<dynamic>>[AppColorExtension.dark],
     );
   }

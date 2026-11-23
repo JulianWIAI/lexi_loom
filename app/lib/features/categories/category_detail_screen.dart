@@ -25,6 +25,7 @@ import '../../data/models/headword.dart';
 import '../../data/settings_providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../browse/headword_tile.dart';
+import '../learn/path/save_as_list_button.dart';
 import '../word_detail/word_detail_args.dart';
 import 'category_detail_args.dart';
 
@@ -47,8 +48,49 @@ class CategoryDetailScreen extends ConsumerWidget {
     final bool coreOnly =
         ref.watch(vocabModeProvider).asData?.value == kVocabModeCore;
 
+    // Also watch headwords here so the AppBar action can pass them to the
+    // save-as-list dialog without a separate provider subscription.
+    final headwordsAsync = ref.watch(
+      categoryHeadwordsProvider(
+        CategoryHeadwordsArgs(
+          categoryId: args.categoryId,
+          coreOnly: coreOnly,
+          dictLang: args.dictLang,
+        ),
+      ),
+    );
+    final List<Headword> headwords = headwordsAsync.asData?.value ?? [];
+
     return Scaffold(
-      appBar: AppBar(title: Text(args.categoryName)),
+      appBar: AppBar(
+        title: Text(args.categoryName),
+        actions: [
+          // Save all headwords in this category as a study list.
+          // Hidden for English (English is the pivot/gloss language, not studied).
+          if (headwords.isNotEmpty && args.dictLang != 'en')
+            Tooltip(
+              message: 'Save category as study list',
+              child: IconButton(
+                icon: const Icon(Icons.playlist_add_outlined),
+                onPressed: () => SaveAsListButton.showSaveDialog(
+                  context: context,
+                  defaultName: args.categoryName,
+                  language: args.dictLang,
+                  words: headwords
+                      .map(
+                        (h) => (
+                          headwordText: h.text,
+                          englishGloss: '',
+                          freqRank: h.freqRank,
+                        ),
+                      )
+                      .toList(),
+                  source: 'category',
+                ),
+              ),
+            ),
+        ],
+      ),
       body: _CategoryHeadwordList(
         args: args,
         coreOnly: coreOnly,

@@ -982,6 +982,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get learnGuidedLists => 'Guided Lists';
 
   @override
+  String get learnGuidedListsEmpty =>
+      'Save a unit or category from the path to see it here.';
+
+  @override
   String learnListProgress(int learned, int total) {
     return '$learned / $total learned';
   }

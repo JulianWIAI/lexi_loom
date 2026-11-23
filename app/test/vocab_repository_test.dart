@@ -14,6 +14,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' as raw_sqlite;
 
+import 'package:lexi_loom/data/repositories/drift_vocab_list_repository.dart';
 import 'package:lexi_loom/data/repositories/drift_vocab_repository.dart';
 import 'package:lexi_loom/data/repositories/vocab_repository.dart';
 import 'package:lexi_loom/data/user_database.dart';
@@ -333,4 +334,112 @@ void main() {
       rawDb.close();
     },
   );
+
+  // ---------------------------------------------------------------------------
+  // Two-way sync: markLearned drives both band and list counters
+  // ---------------------------------------------------------------------------
+  //
+  // Both [watchLearnedCountInBand] and [watchLearnedCountInList] read the same
+  // [learned_at] column in [vocab_entries].  These tests verify that a single
+  // [markLearned] call makes both counters increment — the "two-way sync" is
+  // architectural (one source of truth), not a separate sync mechanism.
+
+  group('markLearned — two-way sync with band and list counters', () {
+    late DriftVocabRepository vocab;
+    late DriftVocabListRepository lists;
+    late UserDatabase db;
+
+    setUp(() {
+      db = UserDatabase.forTesting(NativeDatabase.memory());
+      vocab = DriftVocabRepository(db);
+      lists = DriftVocabListRepository(db);
+    });
+
+    tearDown(() => db.close());
+
+    test('markLearned increments watchLearnedCountInBand', () async {
+      // Add a word with a known freq_rank so it falls in band 1–500.
+      await vocab.add(
+        language: 'de',
+        headwordText: 'Hand',
+        englishGloss: 'hand',
+      );
+
+      // Before marking: count is 0.
+      expect(await vocab.watchLearnedCountInBand('de', 1, 500).first, 0);
+
+      // Mark learned with a rank inside the band.
+      await vocab.markLearned(
+        language: 'de',
+        headwordText: 'Hand',
+        englishGloss: 'hand',
+        freqRank: 100,
+      );
+
+      // After marking: count is 1.
+      expect(await vocab.watchLearnedCountInBand('de', 1, 500).first, 1);
+    });
+
+    test('markLearned increments watchLearnedCountInList', () async {
+      // Add a word to vocabulary.
+      await vocab.add(
+        language: 'de',
+        headwordText: 'Wasser',
+        englishGloss: 'water',
+      );
+      final entries = await vocab.findByWord('de', 'Wasser');
+      expect(entries, hasLength(1));
+      final int entryId = entries.first.id;
+
+      // Create a list and add the entry to it.
+      final int listId = await lists.createList('Test List', 'de');
+      await lists.addEntryToList(listId, entryId);
+
+      // Before marking: count is 0.
+      expect(await vocab.watchLearnedCountInList(listId).first, 0);
+
+      // Mark learned via the same (language, headwordText, englishGloss) triple
+      // that links back to the vocab_entry through the unique constraint.
+      await vocab.markLearned(
+        language: 'de',
+        headwordText: 'Wasser',
+        englishGloss: 'water',
+      );
+
+      // The same learned_at column now makes the list counter reflect the update.
+      expect(await vocab.watchLearnedCountInList(listId).first, 1);
+    });
+
+    test('markLearned on a word not in the list does not change list count',
+        () async {
+      await vocab.add(
+        language: 'de',
+        headwordText: 'Brot',
+        englishGloss: 'bread',
+      );
+      await vocab.add(
+        language: 'de',
+        headwordText: 'Milch',
+        englishGloss: 'milk',
+      );
+
+      final milchEntries = await vocab.findByWord('de', 'Milch');
+      final int milchId = milchEntries.first.id;
+
+      // List contains only Milch.
+      final int listId = await lists.createList('Food', 'de');
+      await lists.addEntryToList(listId, milchId);
+
+      // Mark Brot (not in the list) as learned.
+      await vocab.markLearned(
+        language: 'de',
+        headwordText: 'Brot',
+        englishGloss: 'bread',
+        freqRank: 200,
+      );
+
+      // List counter stays 0 because Brot is not a list member.
+      expect(await vocab.watchLearnedCountInList(listId).first, 0);
+    });
+  });
 }

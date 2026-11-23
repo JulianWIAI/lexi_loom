@@ -1157,6 +1157,8 @@
 
   "learnGuidedLists": "Guided Lists",
   "@learnGuidedLists": {"description": "Section header on the Learn tab for lists created by the learning path (source ≠ 'user')."},
+  "learnGuidedListsEmpty": "Save a unit or category from the path to see it here.",
+  "@learnGuidedListsEmpty": {"description": "Empty-state hint shown under the Guided Lists header when no guided lists exist yet."},
 
   "learnListProgress": "{learned} / {total} learned",
   "@learnListProgress": {

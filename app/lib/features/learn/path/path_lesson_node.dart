@@ -1,11 +1,14 @@
 /// Circular node widget representing one lesson in the winding path view.
 ///
-/// Three visual states are supported, determined by [LessonNodeState]:
+/// Four visual states are supported:
 ///   - [LessonNodeState.completed]: accent-coloured fill, check-mark icon,
 ///     full progress ring.
 ///   - [LessonNodeState.next]: accent-coloured fill, play icon, pulsing
 ///     scale animation.  Respects [MediaQueryData.disableAnimations].
 ///   - [LessonNodeState.notStarted]: grey surface fill, lesson number, no ring.
+///   - locked ([PathLessonNode.locked] == true): muted grey surface fill with
+///     ONLY a lock icon — no lesson number is shown, since the content is
+///     inaccessible until the predecessor is completed.
 ///
 /// The outer diameter is [kPathNodeSize].  A [CircularProgressIndicator] ring
 /// (strokeWidth 3.5 dp) sits at the perimeter; the inner circle is
@@ -65,9 +68,9 @@ class PathLessonNode extends StatefulWidget {
   /// Called when the user taps the node.
   final VoidCallback? onTap;
 
-  /// When true the node is drawn dimmed with a lock icon overlay and taps
-  /// are disabled.  Used in guided mode for lessons whose predecessor is
-  /// not yet complete.
+  /// When true the node shows only a lock icon (muted grey) and taps are
+  /// disabled.  The lesson number is hidden to make clear that the content
+  /// is inaccessible until the predecessor is completed.
   final bool locked;
 
   /// Optional tooltip text shown on long-press/hover.  Used to surface the
@@ -139,38 +142,52 @@ class _PathLessonNodeState extends State<PathLessonNode>
     final Widget centerChild;
     final double ringValue; // progress ring fill fraction (0.0 or 1.0)
 
-    switch (widget.state) {
-      case LessonNodeState.completed:
-        ringColor = widget.accentColor;
-        bodyColor = widget.accentColor;
-        ringValue = 1.0;
-        centerChild = const Icon(
-          Icons.check_rounded,
-          size: 22,
-          color: Colors.white,
-          semanticLabel: null,
-        );
-      case LessonNodeState.next:
-        ringColor = widget.accentColor;
-        bodyColor = widget.accentColor;
-        ringValue = 0.0; // ring track visible but not filled
-        centerChild = const Icon(
-          Icons.play_arrow_rounded,
-          size: 24,
-          color: Colors.white,
-          semanticLabel: null,
-        );
-      case LessonNodeState.notStarted:
-        ringColor = theme.colorScheme.outlineVariant;
-        bodyColor = theme.colorScheme.surfaceContainerHigh;
-        ringValue = 0.0;
-        centerChild = Text(
-          '${widget.lessonNumber}',
-          style: theme.textTheme.labelLarge?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-            fontWeight: FontWeight.w700,
-          ),
-        );
+    // Locked state overrides all visual state: show only a lock icon on a
+    // muted surface so the user clearly sees the lesson is inaccessible.
+    if (widget.locked) {
+      ringColor = theme.colorScheme.outlineVariant;
+      bodyColor = theme.colorScheme.surfaceContainerHigh;
+      ringValue = 0.0;
+      centerChild = Icon(
+        Icons.lock_outline,
+        size: 18,
+        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.55),
+        semanticLabel: null,
+      );
+    } else {
+      switch (widget.state) {
+        case LessonNodeState.completed:
+          ringColor = widget.accentColor;
+          bodyColor = widget.accentColor;
+          ringValue = 1.0;
+          centerChild = const Icon(
+            Icons.check_rounded,
+            size: 22,
+            color: Colors.white,
+            semanticLabel: null,
+          );
+        case LessonNodeState.next:
+          ringColor = widget.accentColor;
+          bodyColor = widget.accentColor;
+          ringValue = 0.0; // ring track visible but not filled
+          centerChild = const Icon(
+            Icons.play_arrow_rounded,
+            size: 24,
+            color: Colors.white,
+            semanticLabel: null,
+          );
+        case LessonNodeState.notStarted:
+          ringColor = theme.colorScheme.outlineVariant;
+          bodyColor = theme.colorScheme.surfaceContainerHigh;
+          ringValue = 0.0;
+          centerChild = Text(
+            '${widget.lessonNumber}',
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w700,
+            ),
+          );
+      }
     }
 
     Widget node = SizedBox(
@@ -225,23 +242,9 @@ class _PathLessonNodeState extends State<PathLessonNode>
     );
 
     // Wrap in a ScaleTransition for the pulsing "next" animation.
+    // Locked nodes never pulse regardless of their underlying state.
     if (widget.state == LessonNodeState.next && !widget.locked) {
       node = ScaleTransition(scale: _scale, child: node);
-    }
-
-    // Locked state: dim the whole node and overlay a small lock icon so the
-    // user sees that the lesson will unlock once the predecessor is done.
-    if (widget.locked) {
-      node = Opacity(
-        opacity: 0.45,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            node,
-            const Icon(Icons.lock_outline, size: 14, color: Colors.black54),
-          ],
-        ),
-      );
     }
 
     // When a tooltip is provided, wrap so the description is discoverable.

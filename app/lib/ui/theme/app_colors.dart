@@ -162,6 +162,33 @@ const Color darkOnSurfaceVariant = darkInkMuted;
 /// Outline / divider on dark surfaces.
 const Color darkOutline = Color(0xFF6B6B63);
 
+// ── Per-language accent colors ────────────────────────────────────────────────
+// Used as the 3 dp left-strip accent on [LanguageCard] so each language's card
+// is immediately recognisable by color.  One flat color per language works in
+// both light and dark mode as an accent strip against the surfaceContainerHighest
+// card background.
+
+/// German accent — saffron / amber.
+const Color kLangDE = Color(0xFFD4870A);
+
+/// Spanish accent — vermilion.
+const Color kLangES = Color(0xFFCC3528);
+
+/// French accent — cobalt blue.
+const Color kLangFR = Color(0xFF2457A0);
+
+/// Italian accent — plum.
+const Color kLangIT = Color(0xFF7B3FA0);
+
+/// Dutch accent — sky blue.
+const Color kLangNL = Color(0xFF3380BB);
+
+/// Japanese accent — sakura.
+const Color kLangJA = Color(0xFFCE6A88);
+
+// English uses the primaryContainer token from ColorScheme (neutral/emerald),
+// so no separate constant is needed.
+
 // ── Semantic tokens ───────────────────────────────────────────────────────────
 
 /// Green check colour for the "correct" feedback state (both themes).
