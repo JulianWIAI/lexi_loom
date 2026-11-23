@@ -26,6 +26,8 @@ import 'package:lexi_loom/core/constants.dart';
 import 'package:lexi_loom/data/lemma_repository_provider.dart';
 import 'package:lexi_loom/features/translate/translate_screen.dart';
 import 'package:lexi_loom/l10n/app_localizations.dart';
+import 'package:lexi_loom/services/language_identification_service.dart';
+import 'package:lexi_loom/services/language_identification_service_provider.dart';
 import 'package:lexi_loom/services/tts_provider.dart';
 import 'package:lexi_loom/services/translation_service_provider.dart';
 
@@ -42,6 +44,7 @@ Future<FakeTtsService> _pumpTranslate(
   WidgetTester tester, {
   Set<String>? availableLanguages,
   FakeTranslationService? translationService,
+  LanguageIdentificationService? languageIdentificationService,
   String? japaneseDisplayMode,
 }) async {
   final Map<String, Object> initialValues = {};
@@ -60,6 +63,9 @@ Future<FakeTtsService> _pumpTranslate(
       overrides: [
         ttsProvider.overrideWithValue(tts),
         translationServiceProvider.overrideWithValue(svc),
+        languageIdentificationServiceProvider.overrideWithValue(
+          languageIdentificationService,
+        ),
         headwordReadingProvider((text: '猫', langCode: 'ja'))
             .overrideWith((ref) async => 'ねこ'),
       ],
@@ -291,6 +297,169 @@ void main() {
       expect(find.text('cat'), findsOneWidget);
     });
 
+    group('Automatic source-language detection', () {
+      testWidgets('shows a detected-language chip after typing', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        final LanguageIdentificationService identifier =
+            LanguageIdentificationService.forTesting(
+              identifyPossibleLanguages: (String text) async => [
+                (languageTag: 'de-DE', confidence: 0.97),
+              ],
+            );
+        addTearDown(identifier.close);
+
+        await _pumpTranslate(tester, languageIdentificationService: identifier);
+        await _selectAutoSource(tester);
+        await tester.enterText(find.byType(TextField), 'Guten Morgen');
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle(const Duration(seconds: 3));
+
+        expect(
+          find.widgetWithText(ActionChip, 'Detected: Deutsch'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('short input keeps the last resolved source language', (
+        tester,
+      ) async {
+        final LanguageIdentificationService identifier =
+            LanguageIdentificationService.forTesting(
+              identifyPossibleLanguages: (String text) async => [
+                (languageTag: 'de', confidence: 0.97),
+              ],
+            );
+        addTearDown(identifier.close);
+        final FakeTranslationService translationService =
+            FakeTranslationService();
+
+        await _pumpTranslate(
+          tester,
+          languageIdentificationService: identifier,
+          translationService: translationService,
+        );
+        await _selectAutoSource(tester);
+        await tester.enterText(find.byType(TextField), 'Guten Morgen');
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle(const Duration(seconds: 3));
+
+        await tester.enterText(find.byType(TextField), 'hi');
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle(const Duration(seconds: 3));
+        expect(
+          find.widgetWithText(ActionChip, 'Detected: Deutsch'),
+          findsNothing,
+        );
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Translate'));
+        await tester.pumpAndSettle(const Duration(seconds: 3));
+        expect(translationService.lastFrom, 'de');
+      });
+
+      testWidgets('changes a matching target and swaps resolved languages', (
+        tester,
+      ) async {
+        final LanguageIdentificationService identifier =
+            LanguageIdentificationService.forTesting(
+              identifyPossibleLanguages: (String text) async => [
+                (languageTag: 'de', confidence: 0.97),
+              ],
+            );
+        addTearDown(identifier.close);
+        final FakeTranslationService translationService =
+            FakeTranslationService();
+
+        await _pumpTranslate(
+          tester,
+          languageIdentificationService: identifier,
+          translationService: translationService,
+        );
+        await _selectAutoSource(tester);
+        await tester.enterText(find.byType(TextField), 'Guten Morgen');
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle(const Duration(seconds: 3));
+
+        List<DropdownButton<String>> dropdowns = tester
+            .widgetList<DropdownButton<String>>(
+              find.byType(DropdownButton<String>),
+            )
+            .toList();
+        expect(dropdowns.first.value, 'auto');
+        expect(dropdowns.last.value, 'en');
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Translate'));
+        await tester.pumpAndSettle(const Duration(seconds: 3));
+        expect(translationService.lastFrom, 'de');
+        expect(translationService.lastTo, 'en');
+
+        await tester.tap(find.byTooltip('Swap languages'));
+        await tester.pumpAndSettle();
+
+        dropdowns = tester
+            .widgetList<DropdownButton<String>>(
+              find.byType(DropdownButton<String>),
+            )
+            .toList();
+        expect(dropdowns.first.value, 'en');
+        expect(dropdowns.last.value, 'de');
+        expect(
+          find.widgetWithText(ActionChip, 'Detected: Deutsch'),
+          findsNothing,
+        );
+      });
+
+      testWidgets('tapping the detected chip locks a manual source', (
+        tester,
+      ) async {
+        int detectorCalls = 0;
+        final LanguageIdentificationService identifier =
+            LanguageIdentificationService.forTesting(
+              identifyPossibleLanguages: (String text) async {
+                detectorCalls++;
+                return [(languageTag: 'de', confidence: 0.97)];
+              },
+            );
+        addTearDown(identifier.close);
+
+        await _pumpTranslate(tester, languageIdentificationService: identifier);
+        await _selectAutoSource(tester);
+        await tester.enterText(find.byType(TextField), 'Guten Morgen');
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle(const Duration(seconds: 3));
+
+        await tester.tap(find.widgetWithText(ActionChip, 'Detected: Deutsch'));
+        await tester.pumpAndSettle();
+
+        final List<DropdownButton<String>> dropdowns = tester
+            .widgetList<DropdownButton<String>>(
+              find.byType(DropdownButton<String>),
+            )
+            .toList();
+        expect(dropdowns.first.value, 'de');
+        expect(find.byType(ActionChip), findsNothing);
+
+        await tester.enterText(find.byType(TextField), 'Bonjour tout le monde');
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle(const Duration(seconds: 3));
+        expect(detectorCalls, 1);
+        expect(
+          tester
+              .widgetList<DropdownButton<String>>(
+                find.byType(DropdownButton<String>),
+              )
+              .first
+              .value,
+          'de',
+        );
+      });
+    });
+
     testWidgets('target selector displays Japanese output with its reading', (
       tester,
     ) async {
@@ -453,5 +622,13 @@ Future<void> _selectJapaneseTarget(WidgetTester tester) async {
   await tester.tap(dropdowns.last);
   await tester.pumpAndSettle();
   await tester.tap(find.text('日本語'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _selectAutoSource(WidgetTester tester) async {
+  final Finder dropdowns = find.byType(DropdownButton<String>);
+  await tester.tap(dropdowns.first);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Auto-detect'));
   await tester.pumpAndSettle();
 }

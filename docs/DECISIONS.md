@@ -264,3 +264,13 @@ here with its date, rationale, and alternatives considered.
 **Rationale:** Translation models can be large, so users should explicitly choose whether they may consume mobile data. Download errors and timeouts show actionable retry guidance without exposing raw platform exception text.
 
 **Alternatives considered:** Always allow cellular downloads — rejected because it can consume data unexpectedly. Block cellular use without an opt-in — rejected because the user needs a clear way to choose.
+
+## 2026-11-23 — Automatic translator source detection
+
+**Decision:** Add ML Kit language identification for the seven supported translator languages. Auto-detect is selectable from the source dropdown; Kana/kanji resolve to Japanese directly, while short, weak, undetermined, or unsupported results retain the last resolved source. The detected-language chip locks the current result as a manual choice. If source and target would match, the target moves to the previous source when possible, otherwise English (or German when the source is English).
+
+**Rationale:** Identification remains on-device and debounced so typing does not block the UI. Japanese script checks avoid misclassifying kana/kanji, while the confidence threshold and explicit override reduce errors for ambiguous text and romaji.
+
+**Alternatives considered:** Detect every keystroke — rejected because it wastes work and can update mid-composition. Guessing Japanese from romaji — rejected because Latin-script romaji is ambiguous across the supported languages.
+
+**Follow-up:** Verify device-side ML Kit behavior on Android, especially low-confidence text and romanized Japanese; use the detected chip or source dropdown for manual correction.

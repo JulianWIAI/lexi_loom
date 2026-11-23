@@ -476,6 +476,18 @@ abstract class AppLocalizations {
   /// **'Source language'**
   String get translateSourceLang;
 
+  /// Source-language option that detects the language of the input text.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-detect'**
+  String get translateAutoDetect;
+
+  /// Action chip showing the automatically detected source language; tapping it locks that language as the manual source.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected: {language}'**
+  String translateDetectedLanguage(String language);
+
   /// Dropdown label for target language picker.
   ///
   /// In en, this message translates to:

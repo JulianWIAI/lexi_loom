@@ -87,6 +87,9 @@ dependencies:
   # explicit declaration to import it directly.
   timezone: ^0.9.4
 
+  # On-device language identification for automatic source selection.
+  google_mlkit_language_id: ^1.0.3
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

@@ -36,6 +36,7 @@ import '../../data/models/translation_entry.dart';
 import '../../data/settings_providers.dart';
 import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
+import '../../services/language_identification_service_provider.dart';
 import '../../services/speech_engine_selector.dart';
 import '../../services/speech_model_manager_provider.dart';
 import '../../services/tts_provider.dart';
@@ -61,6 +62,7 @@ const List<_LangOption> _kLanguages = [
 
 /// Number of history entries shown in the expansion tile.
 const int _kHistoryDisplayCount = 5;
+const String _kAutoDetectSource = 'auto';
 
 // ── Screen widget ─────────────────────────────────────────────────────────────
 
@@ -81,11 +83,23 @@ class TranslateScreen extends ConsumerStatefulWidget {
 class _TranslateScreenState extends ConsumerState<TranslateScreen> {
   static const Duration _modelCheckTimeout = Duration(seconds: 20);
   static const Duration _modelDownloadTimeout = Duration(minutes: 2);
+  static const Duration _languageDetectionDelay = Duration(milliseconds: 350);
 
   // ── Language state ─────────────────────────────────────────────────────────
 
-  /// Currently selected source language BCP-47 code.
+  /// Last resolved source language, used for both manual and auto-detected input.
   String _fromLang = 'en';
+
+  /// Whether the source picker currently delegates language choice to ML Kit.
+  bool _autoDetectSource = false;
+
+  /// Most recent successful language result, displayed as a manual-override chip.
+  String? _detectedFromLang;
+
+  /// Debounce timer and revision guard for asynchronous language requests.
+  Timer? _languageDetectionTimer;
+  int _languageDetectionRevision = 0;
+  String _lastObservedSourceText = '';
 
   /// Currently selected target language BCP-47 code.
   String _toLang = 'de';
@@ -169,6 +183,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
   @override
   void initState() {
     super.initState();
+    _textController.addListener(_onSourceTextChanged);
     // Save the TTS service reference now so dispose() can call stop() safely.
     // ref.read() is valid in initState but forbidden in dispose().
     _tts = ref.read(ttsProvider);
@@ -181,6 +196,8 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
 
   @override
   void dispose() {
+    _languageDetectionTimer?.cancel();
+    _languageDetectionRevision++;
     // Stop TTS so audio does not continue after leaving the screen.
     _tts.stop();
     _voskPartialSub?.cancel();
@@ -191,6 +208,91 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
+
+  /// Debounces automatic source-language identification as input changes.
+  void _onSourceTextChanged({bool force = false}) {
+    final String text = _textController.text;
+    if (!force && text == _lastObservedSourceText) return;
+    _lastObservedSourceText = text;
+    _languageDetectionTimer?.cancel();
+    final int revision = ++_languageDetectionRevision;
+    if (!_autoDetectSource) return;
+    if (_detectedFromLang != null) {
+      setState(() => _detectedFromLang = null);
+    }
+    if (text.trim().runes.length < 3) return;
+
+    _languageDetectionTimer = Timer(_languageDetectionDelay, () {
+      unawaited(_detectSourceLanguage(text, revision));
+    });
+  }
+
+  /// Resolves [text] and retains the last source when the result is unusable.
+  Future<void> _detectSourceLanguage(String text, int revision) async {
+    final service = ref.read(languageIdentificationServiceProvider);
+    if (service == null) return;
+
+    try {
+      final String? detected = await service.identifyLanguage(text);
+      if (!mounted ||
+          revision != _languageDetectionRevision ||
+          !_autoDetectSource ||
+          detected == null) {
+        return;
+      }
+
+      final String previousSource = _fromLang;
+      final bool sourceChanged = detected != _fromLang;
+      final bool targetChanged = _toLang == detected;
+      final bool pairChanged = sourceChanged || targetChanged;
+      setState(() {
+        _detectedFromLang = detected;
+        _fromLang = detected;
+        if (targetChanged) {
+          _toLang = _fallbackTargetFor(detected, previousSource);
+        }
+        if (pairChanged) {
+          _missingModelLanguages = null;
+          _modelCheckFailed = false;
+          _modelDownloadFailed = false;
+          _modelDownloadTimedOut = false;
+          _modelDownloadUnverified = false;
+          _sourceVoiceAvailable = null;
+          _targetVoiceAvailable = null;
+          _output = null;
+          _outputReading = null;
+        }
+      });
+
+      if (pairChanged) {
+        _checkModels();
+        _checkVoices();
+      }
+    } catch (error) {
+      // Detection is optional: keep the previous source and allow manual choice.
+      debugPrint('Could not identify translation source language: $error');
+    }
+  }
+
+  /// Chooses a different target when it would otherwise match the source.
+  String _fallbackTargetFor(String source, String previousSource) {
+    if (previousSource != source) return previousSource;
+    return source == 'en' ? 'de' : 'en';
+  }
+
+  /// Locks the most recently detected source as an explicit manual selection.
+  void _useDetectedSource() {
+    final String? detected = _detectedFromLang;
+    if (detected == null) return;
+
+    _languageDetectionTimer?.cancel();
+    _languageDetectionRevision++;
+    setState(() {
+      _fromLang = detected;
+      _autoDetectSource = false;
+      _detectedFromLang = null;
+    });
+  }
 
   /// Checks the installed-model status for both languages in the current pair.
   ///
@@ -232,10 +334,12 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
 
   /// Checks TTS voice availability for both [_fromLang] and [_toLang].
   Future<void> _checkVoices() async {
+    final String source = _fromLang;
+    final String target = _toLang;
     final tts = ref.read(ttsProvider);
-    final bool srcOk = await tts.isLanguageAvailable(_fromLang);
-    final bool tgtOk = await tts.isLanguageAvailable(_toLang);
-    if (!mounted) return;
+    final bool srcOk = await tts.isLanguageAvailable(source);
+    final bool tgtOk = await tts.isLanguageAvailable(target);
+    if (!mounted || source != _fromLang || target != _toLang) return;
     setState(() {
       _sourceVoiceAvailable = srcOk;
       _targetVoiceAvailable = tgtOk;
@@ -262,10 +366,14 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
 
   /// Swaps [_fromLang] and [_toLang] and re-checks the model and voices.
   void _swap() {
+    _languageDetectionTimer?.cancel();
+    _languageDetectionRevision++;
     setState(() {
       final String tmp = _fromLang;
       _fromLang = _toLang;
       _toLang = tmp;
+      _autoDetectSource = false;
+      _detectedFromLang = null;
       _missingModelLanguages = null;
       _modelCheckFailed = false;
       _modelDownloadFailed = false;
@@ -363,10 +471,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
       );
       for (final String language in missing) {
         await svc
-            .ensureModel(
-              language,
-              allowCellularDownload: allowCellularDownload,
-            )
+            .ensureModel(language, allowCellularDownload: allowCellularDownload)
             .timeout(_modelDownloadTimeout);
       }
     } catch (error) {
@@ -620,14 +725,35 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
   /// Row with source picker, swap button, and target picker.
   Widget _buildLanguagePickers(AppLocalizations l10n) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: _buildLangDropdown(_fromLang, l10n.translateSourceLang, (
-            String? code,
-          ) {
-            if (code != null) {
+          child: _buildLangDropdown(
+            _autoDetectSource ? _kAutoDetectSource : _fromLang,
+            l10n.translateSourceLang,
+            (String? code) {
+              if (code == null) return;
+              _languageDetectionTimer?.cancel();
+              _languageDetectionRevision++;
+              if (code == _kAutoDetectSource) {
+                setState(() {
+                  _autoDetectSource = true;
+                  _detectedFromLang = null;
+                  _output = null;
+                  _outputReading = null;
+                });
+                _onSourceTextChanged(force: true);
+                return;
+              }
+
+              final String newTarget = _toLang == code
+                  ? _fallbackTargetFor(code, _fromLang)
+                  : _toLang;
               setState(() {
+                _autoDetectSource = false;
+                _detectedFromLang = null;
                 _fromLang = code;
+                _toLang = newTarget;
                 _missingModelLanguages = null;
                 _modelCheckFailed = false;
                 _modelDownloadFailed = false;
@@ -639,8 +765,16 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
               });
               _checkModels();
               _checkVoices();
-            }
-          }),
+            },
+            autoDetectLabel: l10n.translateAutoDetect,
+            detectedLanguageLabel:
+                _autoDetectSource && _detectedFromLang != null
+                ? l10n.translateDetectedLanguage(
+                    _languageName(_detectedFromLang!),
+                  )
+                : null,
+            onDetectedLanguageTap: _useDetectedSource,
+          ),
         ),
         Semantics(
           label: 'Swap languages',
@@ -655,8 +789,11 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
             String? code,
           ) {
             if (code != null) {
+              final String newTarget = _autoDetectSource && code == _fromLang
+                  ? _fallbackTargetFor(_fromLang, _fromLang)
+                  : code;
               setState(() {
-                _toLang = code;
+                _toLang = newTarget;
                 _missingModelLanguages = null;
                 _modelCheckFailed = false;
                 _modelDownloadFailed = false;
@@ -679,8 +816,11 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
   Widget _buildLangDropdown(
     String selected,
     String label,
-    ValueChanged<String?> onChanged,
-  ) {
+    ValueChanged<String?> onChanged, {
+    String? autoDetectLabel,
+    String? detectedLanguageLabel,
+    VoidCallback? onDetectedLanguageTap,
+  }) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme colors = theme.colorScheme;
     // Card-wrapped picker: gives the dropdown a visible surface so it reads as
@@ -704,6 +844,11 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
               isExpanded: true,
               underline: const SizedBox.shrink(),
               items: [
+                if (autoDetectLabel != null)
+                  DropdownMenuItem<String>(
+                    value: _kAutoDetectSource,
+                    child: Text(autoDetectLabel),
+                  ),
                 for (final _LangOption opt in _kLanguages)
                   DropdownMenuItem<String>(
                     value: opt.code,
@@ -712,11 +857,23 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
               ],
               onChanged: onChanged,
             ),
+            if (detectedLanguageLabel != null)
+              ActionChip(
+                label: Text(
+                  detectedLanguageLabel,
+                  style: theme.textTheme.labelSmall,
+                ),
+                onPressed: onDetectedLanguageTap,
+              ),
           ],
         ),
       ),
     );
   }
+
+  /// Returns the display name for a supported language code.
+  String _languageName(String code) =>
+      _kLanguages.firstWhere((option) => option.code == code).name;
 
   /// Text field for the source text, with a mic button in the trailing slot.
   ///

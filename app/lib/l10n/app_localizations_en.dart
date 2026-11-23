@@ -213,6 +213,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get translateSourceLang => 'Source language';
 
   @override
+  String get translateAutoDetect => 'Auto-detect';
+
+  @override
+  String translateDetectedLanguage(String language) {
+    return 'Detected: $language';
+  }
+
+  @override
   String get translateTargetLang => 'Target language';
 
   @override

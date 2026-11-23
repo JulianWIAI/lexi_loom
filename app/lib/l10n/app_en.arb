@@ -320,6 +320,17 @@
   "translateSourceLang": "Source language",
   "@translateSourceLang": {"description": "Dropdown label for source language picker."},
 
+  "translateAutoDetect": "Auto-detect",
+  "@translateAutoDetect": {"description": "Source-language option that detects the language of the input text."},
+
+  "translateDetectedLanguage": "Detected: {language}",
+  "@translateDetectedLanguage": {
+    "description": "Action chip showing the automatically detected source language; tapping it locks that language as the manual source.",
+    "placeholders": {
+      "language": {"type": "String"}
+    }
+  },
+
   "translateTargetLang": "Target language",
   "@translateTargetLang": {"description": "Dropdown label for target language picker."},
 
