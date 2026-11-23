@@ -165,6 +165,12 @@ class _CategoryHeadwordListState extends ConsumerState<_CategoryHeadwordList> {
       );
     }
 
+    // Japanese display mode: watched only for Japanese packs.
+    final String? jaMode = widget.args.dictLang == 'ja'
+        ? (ref.watch(japaneseDisplayProvider).asData?.value ??
+              kJapaneseDisplayKanaRomaji)
+        : null;
+
     final int visible = min(_visibleCount, headwords.length);
     final int remaining = headwords.length - visible;
     // Add one extra item slot for the "Show more" button when list is paged.
@@ -187,6 +193,7 @@ class _CategoryHeadwordListState extends ConsumerState<_CategoryHeadwordList> {
         return HeadwordTile(
           headword: hw,
           dictLang: widget.args.dictLang,
+          japaneseDisplayMode: jaMode,
           onTap: () => context.pushNamed(
             kRouteWordDetail,
             extra: WordDetailArgs(

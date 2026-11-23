@@ -10,25 +10,31 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:lexi_loom/data/models/headword.dart';
 import 'package:lexi_loom/features/browse/headword_tile.dart';
 
-/// Returns a simple [HeadwordTile] inside a [MaterialApp] for use in tests.
+/// Returns a simple [HeadwordTile] inside a [ProviderScope]+[MaterialApp] for use in tests.
+///
+/// [HeadwordTile] is a [ConsumerStatefulWidget] and must be wrapped in a
+/// [ProviderScope] so that [japaneseDisplayProvider] is available.
 Widget _buildTile({required VoidCallback onTap, String text = 'hand'}) {
-  return MaterialApp(
-    home: Builder(
-      builder: (ctx) => Scaffold(
-        body: HeadwordTile(
-          headword: Headword(
-            text: text,
-            textSort: text,
-            isCore: true,
-            posList: const ['noun'],
+  return ProviderScope(
+    child: MaterialApp(
+      home: Builder(
+        builder: (ctx) => Scaffold(
+          body: HeadwordTile(
+            headword: Headword(
+              text: text,
+              textSort: text,
+              isCore: true,
+              posList: const ['noun'],
+            ),
+            dictLang: 'en',
+            onTap: onTap,
           ),
-          dictLang: 'en',
-          onTap: onTap,
         ),
       ),
     ),

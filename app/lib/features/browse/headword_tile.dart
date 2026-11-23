@@ -16,8 +16,10 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../core/kana_to_romaji.dart';
 import '../../data/models/headword.dart';
 import '../../ui/theme/app_typography.dart';
+import '../word_detail/language_card.dart';
 import '../word_detail/speaker_button.dart';
 
 // ── Headword status enum ──────────────────────────────────────────────────────
@@ -52,6 +54,10 @@ class HeadwordTile extends StatefulWidget {
   /// [onSwipeAdd] is called when the user swipes right on the tile (add to
   ///   vocabulary action).  Pass null to disable the swipe gesture.
   /// [status] is the vocabulary status shown as a small indicator dot.
+  /// [japaneseDisplayMode] is the [kJapaneseDisplay*] constant for the current
+  ///   Japanese display setting; pass null for non-Japanese languages.  When
+  ///   set for a Japanese headword with a [Headword.reading], a kana/romaji
+  ///   subtitle is shown below the main text.
   const HeadwordTile({
     super.key,
     required this.headword,
@@ -59,6 +65,7 @@ class HeadwordTile extends StatefulWidget {
     required this.onTap,
     this.onSwipeAdd,
     this.status = HeadwordStatus.none,
+    this.japaneseDisplayMode,
   });
 
   /// The headword to display.
@@ -77,6 +84,9 @@ class HeadwordTile extends StatefulWidget {
 
   /// Vocabulary status shown as a small colour indicator.
   final HeadwordStatus status;
+
+  /// Japanese display mode constant; null for non-Japanese languages.
+  final String? japaneseDisplayMode;
 
   @override
   State<HeadwordTile> createState() => _HeadwordTileState();
@@ -123,6 +133,22 @@ class _HeadwordTileState extends State<HeadwordTile> {
         widget.headword.posList.isNotEmpty ? widget.headword.posList.first : '';
     final int? rank = widget.headword.freqRank;
 
+    // Japanese reading subtitle: shown when dictLang is 'ja' and the headword
+    // has a kana reading in the pack.  The display mode is passed in from the
+    // parent (BrowseScreen/CategoryDetailScreen) via japaneseDisplayMode.
+    String? jaReadingLine;
+    if (widget.dictLang == 'ja' &&
+        widget.headword.reading != null &&
+        widget.japaneseDisplayMode != null) {
+      final String romaji = kanaToRomaji(widget.headword.reading!);
+      jaReadingLine = japaneseDisplaySubtitle(
+        text: widget.headword.text,
+        reading: widget.headword.reading,
+        romaji: romaji,
+        displayMode: widget.japaneseDisplayMode!,
+      );
+    }
+
     return Semantics(
       label: widget.headword.posList.length > 1
           ? '${widget.headword.text}, ${widget.headword.posList.join(', ')}'
@@ -153,6 +179,14 @@ class _HeadwordTileState extends State<HeadwordTile> {
                         fontWeight: FontWeight.w500,
                       ),
                     ),
+                    // Reading subtitle for Japanese (kana / romaji per setting).
+                    if (jaReadingLine != null && jaReadingLine.isNotEmpty)
+                      Text(
+                        jaReadingLine,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
                     const SizedBox(height: 2),
                     Row(
                       children: [

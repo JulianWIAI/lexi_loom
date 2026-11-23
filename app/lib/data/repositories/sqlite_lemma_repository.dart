@@ -43,7 +43,7 @@ class SqliteLemmaRepository implements LemmaRepository {
 
     final ResultSet rows = _packDb.select(
       '''
-      SELECT text, text_sort, pos, freq_rank, is_core
+      SELECT text, text_sort, pos, freq_rank, is_core, reading
       FROM lemma
       WHERE (:coreOnly = 0 OR is_core = 1)
         AND (:afterKey IS NULL OR text_sort > :afterKey)
@@ -166,7 +166,7 @@ class SqliteLemmaRepository implements LemmaRepository {
     // matches the stored unaccented form 'ban'.
     final ResultSet rows = _packDb.select(
       '''
-      SELECT l.text, l.text_sort, l.pos, l.freq_rank, l.is_core
+      SELECT l.text, l.text_sort, l.pos, l.freq_rank, l.is_core, l.reading
       FROM lemma l
       JOIN lemma_fts f ON f.rowid = l.id
       WHERE (:coreOnly = 0 OR l.is_core = 1)
@@ -254,7 +254,7 @@ class SqliteLemmaRepository implements LemmaRepository {
     // (most frequent) row comes first.
     final ResultSet rows = _packDb.select(
       '''
-      SELECT text, text_sort, pos, freq_rank, is_core
+      SELECT text, text_sort, pos, freq_rank, is_core, reading
       FROM lemma
       WHERE is_core = 1
         AND lower(text) = ?
@@ -282,7 +282,7 @@ class SqliteLemmaRepository implements LemmaRepository {
     // idx_lemma_freq covers the WHERE freq_rank BETWEEN ? AND ? range scan.
     final ResultSet rows = _packDb.select(
       '''
-      SELECT text, text_sort, pos, freq_rank, is_core
+      SELECT text, text_sort, pos, freq_rank, is_core, reading
       FROM lemma
       WHERE freq_rank >= ? AND freq_rank <= ?
       ORDER BY freq_rank ASC, text_sort ASC
@@ -351,6 +351,7 @@ class SqliteLemmaRepository implements LemmaRepository {
     String currentTextSort = '';
     bool currentIsCore = false;
     int? currentFreqRank;
+    String? currentReading;
     final List<String> currentPosList = [];
 
     void flush() {
@@ -365,9 +366,11 @@ class SqliteLemmaRepository implements LemmaRepository {
           isCore: currentIsCore,
           posList: sortedPos,
           freqRank: currentFreqRank,
+          reading: currentReading,
         ),
       );
       currentPosList.clear();
+      currentReading = null;
     }
 
     for (final Row row in rows) {
@@ -379,6 +382,8 @@ class SqliteLemmaRepository implements LemmaRepository {
       final String pos = (row['pos'] as String?) ?? '';
       final int? freqRank = row['freq_rank'] as int?;
       final bool isCore = (row['is_core'] as int?) == 1;
+      // reading is only set for Japanese packs; null for all others.
+      final String? reading = row['reading'] as String?;
 
       if (key != currentKey) {
         // Starting a new headword group — flush the previous one first.
@@ -388,6 +393,7 @@ class SqliteLemmaRepository implements LemmaRepository {
         currentTextSort = textSort;
         currentFreqRank = freqRank;
         currentIsCore = isCore;
+        currentReading = reading;
         if (pos.isNotEmpty) currentPosList.add(pos);
       } else {
         // Same headword, different POS row — accumulate POS only.

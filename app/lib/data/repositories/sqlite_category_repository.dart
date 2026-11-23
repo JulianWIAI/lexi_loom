@@ -215,10 +215,10 @@ List<Headword> _queryCategoryHeadwordsAttached({
   // appears at most once per headword in pos_list.
   final String sql =
       '''
-    SELECT l.text, l.text_sort, l.is_core,
+    SELECT l.text, l.text_sort, l.is_core, l.reading,
            GROUP_CONCAT(pos, ',') AS pos_list
     FROM (
-      SELECT DISTINCT l.text, l.text_sort, l.is_core, l.pos
+      SELECT DISTINCT l.text, l.text_sort, l.is_core, l.pos, l.reading
       FROM   base_db.concept_category cc
       JOIN   lemma_concept lc ON lc.concept_id = cc.concept_id
       JOIN   lemma l          ON l.id = lc.lemma_id
@@ -247,6 +247,7 @@ List<Headword> _parseHeadwordRows(ResultSet rows) {
       textSort: row['text_sort'] as String,
       isCore: (row['is_core'] as int) == 1,
       posList: posList,
+      reading: row['reading'] as String?,
     );
   }).toList();
 }
@@ -281,10 +282,10 @@ List<Headword> _queryCategoryHeadwordsTwoStep({
 
   final String sql =
       '''
-    SELECT l.text, l.text_sort, l.is_core,
+    SELECT l.text, l.text_sort, l.is_core, l.reading,
            GROUP_CONCAT(pos, ',') AS pos_list
     FROM (
-      SELECT DISTINCT l.text, l.text_sort, l.is_core, l.pos
+      SELECT DISTINCT l.text, l.text_sort, l.is_core, l.pos, l.reading
       FROM   lemma l
       JOIN   lemma_concept lc ON lc.lemma_id = l.id
       WHERE  lc.concept_id IN ($placeholders)

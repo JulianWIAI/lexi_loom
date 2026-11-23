@@ -783,6 +783,12 @@ class _PagedList extends ConsumerWidget {
       );
     }
 
+    // Japanese display mode: watched only for Japanese packs.
+    final String? jaMode = dictLang == 'ja'
+        ? (ref.watch(japaneseDisplayProvider).asData?.value ??
+              kJapaneseDisplayKanaRomaji)
+        : null;
+
     // Build an augmented list that inserts a header whenever the first letter
     // of text_sort changes.  This gives visible section breaks in the list.
     final List<_ListItem> items = [];
@@ -816,6 +822,7 @@ class _PagedList extends ConsumerWidget {
               headword: headword,
               dictLang: dictLang,
               status: _status(headword),
+              japaneseDisplayMode: jaMode,
               // push (not go) so browse state is kept when user presses Back.
               onTap: () => ctx.pushNamed(
                 kRouteWordDetail,
@@ -899,6 +906,12 @@ class _SearchResultsList extends ConsumerWidget {
       return const Center(child: CircularProgressIndicator());
     }
 
+    // Japanese display mode: watched only for Japanese packs.
+    final String? jaMode = dictLang == 'ja'
+        ? (ref.watch(japaneseDisplayProvider).asData?.value ??
+              kJapaneseDisplayKanaRomaji)
+        : null;
+
     // Run headword and form searches in parallel; combine into _SearchPair.
     final Future<_SearchPair> combined =
         Future.wait([
@@ -970,6 +983,7 @@ class _SearchResultsList extends ConsumerWidget {
             return HeadwordTile(
               headword: hw,
               dictLang: dictLang,
+              japaneseDisplayMode: jaMode,
               onTap: () => context.pushNamed(
                 kRouteWordDetail,
                 extra: WordDetailArgs(text: hw.text, dictLang: dictLang),

@@ -25,12 +25,15 @@ class Headword {
   /// headword (e.g. ['noun', 'verb']).
   /// [freqRank] is the corpus frequency rank (1 = most frequent); null when
   /// not available.
+  /// [reading] is the kana reading for Japanese headwords; null for all other
+  /// languages.
   const Headword({
     required this.text,
     required this.textSort,
     required this.isCore,
     required this.posList,
     this.freqRank,
+    this.reading,
   });
 
   /// The canonical display form of the word (e.g. 'bank').
@@ -53,6 +56,9 @@ class Headword {
   /// Null when the pack does not provide frequency data.  Used by the Browse
   /// screen to render frequency dot indicators (§ D2 richer A-Z rows).
   final int? freqRank;
+
+  /// Kana reading for Japanese headwords; null for all other languages.
+  final String? reading;
 
   @override
   bool operator ==(Object other) =>
