@@ -21,6 +21,10 @@ A personal-use app for a language learner: fast, fully **offline** vocabulary lo
 | nl | Dutch | Latin | nl-NL |
 | it | Italian | Latin | it-IT |
 | ja | Japanese | Kana/Kanji | ja-JP |
+| zh | Chinese | Han | zh-CN |
+| ko | Korean | Hangul | ko-KR |
+| vi | Vietnamese | Latin | vi-VN |
+| ru | Russian | Cyrillic | ru-RU |
 
 - English is the default UI language and default dictionary language.
 - Japanese is **designed for from day one** (schema, search, fonts) but its data ships after the Latin-script languages (Phase 2).
@@ -148,7 +152,7 @@ Verify and state in the commit summary that: each new class/module has its own f
 
 SQLite throughout. Words in different languages are linked through shared **concepts** (senses), not pairwise, so there are N links per concept instead of N-squared. A polysemous word ("bank") has several concepts, each with its own translations.
 
-**Current schema version: 2.** The app must read `meta.schema_version` before opening any pack and refuse files it does not understand. Full changelog in `docs/SCHEMA_HISTORY.md`.
+**Current schema version: 3.** The app must read `meta.schema_version` before opening any pack and refuse files it does not understand. Full changelog in `docs/SCHEMA_HISTORY.md`.
 
 ### 5.1 `base.db` (always present, shared concept ID space)
 
@@ -177,8 +181,8 @@ CREATE TABLE lemma(
   text TEXT NOT NULL,               -- display form
   text_sort TEXT NOT NULL,          -- collation key for A-Z ordering
   text_unaccented TEXT NOT NULL,    -- lowercased, diacritics stripped, for search
-  reading TEXT,                     -- ja: kana reading; others NULL
-  romaji TEXT,                      -- ja only
+  reading TEXT,                     -- Native or source-attested phonetic reading
+  romaji TEXT,                      -- Latin lookup form; column name retained for schema compatibility
   ipa TEXT,
   pos TEXT,
   gender TEXT,                      -- m/f/n/c or NULL
@@ -215,6 +219,11 @@ Rules:
 - Each example row is chosen by quality, not just existence (see section 6 rule 7). The word detail screen shows the example's translation in the dictionary language when `example_translation` has one, otherwise only the sentence.
 - A pack contains only its own language's rows. Cross-language lookup happens in the repository layer: take the `concept_id`s of the tapped lemma, then query each selected target pack's `lemma_concept` by `concept_id`.
 - Japanese: default tokenizer does not segment Japanese, so search `text`/`reading`/`romaji` with prefix `LIKE` plus the FTS prefix index. Browsing order is gojuon by `reading`, not A-Z (`sort_mode = 'gojuon'`).
+- Chinese: `reading` is source-attested Mandarin Pinyin with tone marks; `romaji` is the tone-free ASCII search form (`ü` normalizes to `u`). Browse uses one canonical `text_sort` based on Pinyin when present, with native text as the fallback.
+- Korean: `reading` is Hangul (including a Wiktextract Hangeul reading for Hanja entries); `romaji` is deterministic Revised-Romanization-style Latin text. Browse uses the reading-derived canonical `text_sort`, independent of display mode.
+- Vietnamese: `reading` keeps the native accented spelling; `romaji` is its lowercase, diacritic-free lookup form (`đ` becomes `d`). Display `text` is never changed.
+- Russian: `reading` keeps Cyrillic spelling with acute stress marks removed; `romaji` uses one consistent Cyrillic-to-Latin transliteration, including `ё` → `yo`. Display `text` is never changed.
+- `text_sort` is built once from the canonical reading or native spelling and is not recalculated when the UI switches between Native, Latin, or Both display modes.
 - Examples need not exist in every language. Show one example per lemma where available and hide the row otherwise. Never fabricate sentences.
 
 ### 5.3 `user.db` (drift)

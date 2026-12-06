@@ -30,7 +30,10 @@ from pipeline.entry_utils import stable_entry_key
 # Languages we build packs for.  Only translation targets in this set get
 # pending_link rows, so adding a language here and rebuilding base.db is the
 # only change needed before running build-pack for that language.
-_TARGET_LANGS: set[str] = {'en', 'de', 'es', 'fr', 'nl', 'it', 'ja'}
+_TARGET_LANGS: set[str] = {
+    'en', 'de', 'es', 'fr', 'nl', 'it', 'ja',
+    'zh', 'ko', 'vi', 'ru',
+}
 
 # Language metadata rows inserted into base.db.
 _LANGUAGE_ROWS: list[dict] = [
@@ -62,6 +65,22 @@ _LANGUAGE_ROWS: list[dict] = [
     {
         "code": "ja", "name_en": "Japanese", "name_native": "日本語",
         "script": "Kana", "tts_locale": "ja-JP", "sort_mode": "gojuon",
+    },
+    {
+        "code": "zh", "name_en": "Chinese", "name_native": "中文",
+        "script": "Han", "tts_locale": "zh-CN", "sort_mode": "alpha",
+    },
+    {
+        "code": "ko", "name_en": "Korean", "name_native": "한국어",
+        "script": "Hangul", "tts_locale": "ko-KR", "sort_mode": "alpha",
+    },
+    {
+        "code": "vi", "name_en": "Vietnamese", "name_native": "Tiếng Việt",
+        "script": "Latin", "tts_locale": "vi-VN", "sort_mode": "alpha",
+    },
+    {
+        "code": "ru", "name_en": "Russian", "name_native": "Русский",
+        "script": "Cyrillic", "tts_locale": "ru-RU", "sort_mode": "alpha",
     },
 ]
 

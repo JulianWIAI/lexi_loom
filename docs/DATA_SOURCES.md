@@ -19,6 +19,10 @@ Attribution text in the last column must appear in the app's About/Licenses scre
 | hermitdave/FrequencyWords (NL) | `raw/freq_nl.txt` | https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/nl/nl_50k.txt | 2018 release | CC BY-SA 4.0 | (covered by FrequencyWords attribution above) |
 | hermitdave/FrequencyWords (IT) | `raw/freq_it.txt` | https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/it/it_50k.txt | 2018 release | CC BY-SA 4.0 | (covered by FrequencyWords attribution above) |
 | Vosk small speech models (zh, vi, ru) | Downloaded at runtime to the app documents directory | https://alphacephei.com/vosk/models | Catalog checked 2026-11-24 | Apache 2.0 | "Vosk speech-recognition models; individual model licenses are listed in the official catalog." |
+| hermitdave/FrequencyWords (ZH-CN) | `raw/freq_zh_cn.txt` | https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/zh_cn/zh_cn_50k.txt | 2018 release | License unverified in the repository | "Word frequency data from hermitdave/FrequencyWords (OpenSubtitles), subject to source-license verification before redistribution." |
+| hermitdave/FrequencyWords (KO) | `raw/freq_ko.txt` | https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ko/ko_50k.txt | 2018 release | License unverified in the repository | "Word frequency data from hermitdave/FrequencyWords (OpenSubtitles), subject to source-license verification before redistribution." |
+| hermitdave/FrequencyWords (VI) | `raw/freq_vi.txt` | https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/vi/vi_50k.txt | 2018 release | License unverified in the repository | "Word frequency data from hermitdave/FrequencyWords (OpenSubtitles), subject to source-license verification before redistribution." |
+| hermitdave/FrequencyWords (RU) | `raw/freq_ru.txt` | https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ru/ru_50k.txt | 2018 release | License unverified in the repository | "Word frequency data from hermitdave/FrequencyWords (OpenSubtitles), subject to source-license verification before redistribution." |
 
 ---
 
@@ -43,6 +47,12 @@ Attribution text in the last column must appear in the app's About/Licenses scre
 
 ## Notes
 
+- Chinese Pinyin and Korean Hangeul readings are taken from Wiktextract
+  pronunciation data where available. Pinyin tones are preserved in `reading`
+  and removed only in the ASCII lookup form. Vietnamese's lookup form is a
+  normalized spelling of native Latin text, not a separately sourced
+  pronunciation. Korean and Russian transliteration is deterministic
+  orthographic conversion, not new dictionary content.
 - Phase 2 will add JMdict / KANJIDIC (Japanese): licensed under the EDRDG
   licence, requires attribution and a note that the files are the property
   of the Electronic Dictionary Research and Development Group.

@@ -318,3 +318,26 @@ here with its date, rationale, and alternatives considered.
 **Decision:** Vocabulary pair selectors display both source and target language names. Selecting a pair clears stale language/category filters and scopes list contents, statistics, and the practice-start context to that list. The `All` filter continues to show the combined vocabulary overview.
 **Rationale:** Translator lists can share a target while coming from different source languages, so target-only labels are ambiguous. List-scoped statistics must match the cards that will enter practice.
 **Alternatives considered:** Keep target-only labels and rely on list order — rejected because duplicate targets remain indistinguishable. Replace the chips with a nested picker — rejected because explicit source-to-target labels provide the needed context with less navigation.
+---
+
+## 2026-11-24 — Add Chinese, Korean, Vietnamese, and Russian packs
+
+**Decision:** Extend the existing schema-v3 pipeline without a schema or dependency change. Register `zh`, `ko`, `vi`, and `ru` in `base.db`, build them from the all-languages Kaikki/Wiktextract dump and the corresponding hermitdave frequency files, add Tatoeba 639-3 language codes, and include them in validation and showcase language lists.
+
+**Rationale:** The existing lemma columns, shared-concept pending links, Unicode normalization, FTS5 prefix index, inflected-form filter, and generic article/gender extraction are sufficient for these scripts. Chinese uses `zh-CN` and a Simplified-first policy; Traditional forms remain display fallbacks when no Simplified source form is available. Russian maps ё to e only in search/sort keys, preserving ё in display text and applying ё/е equivalence only for lookup. Vietnamese already maps `đ` explicitly and strips tone marks in `text_unaccented`; Korean and Chinese remain source-script text with Unicode lowercasing and no invented romanization. No new sort mode is needed: all four use lexicographic Unicode sort keys through `sort_mode='alpha'`.
+
+**Alternatives considered:** Adding new script sort modes or a Chinese conversion dependency was rejected because it would either invent transformation behavior or add an unstated dependency. A separate Traditional Chinese pack was rejected because the requested `zh` pack is not yet separately scoped and the available source strategy does not establish a verified zh-CN/zh-TW split.
+
+**Follow-up:** Fetch the four frequency files and verify whether the all-languages Wiktextract source contains sufficient `zh`, `ko`, `vi`, and `ru` entries and translations. Run builds and manual review; weak direct pair coverage must remain visible rather than being filled by guesses.
+
+---
+
+## 2026-11-24 — Populate v3 reading and Latin lookup columns
+
+**Decision:** Keep the schema-v3 `reading` and `romaji` columns. Store Mandarin Pinyin with tone marks in Chinese `reading` and a tone-free ASCII form in `romaji`; use Hangul readings and deterministic Revised-Romanization-style output for Korean; preserve Vietnamese native spelling in `reading` and use the diacritic-free form in `romaji`; preserve Russian Cyrillic (without acute stress marks) in `reading` and apply one consistent Cyrillic-to-Latin transliteration, including `ё` → `yo`.
+
+**Rationale:** These values improve Latin-script lookup without changing native display text, adding a package, or changing the v3 schema. Chinese readings are populated only when Mandarin Pinyin is explicitly identified in Wiktextract pronunciation data. Korean Hanja readings likewise require a Wiktextract Hangeul pronunciation. Non-Latin entries under the Vietnamese code and missing source readings remain NULL rather than being guessed. A fixed Russian transliteration avoids mixing conventions from individual Wiktionary forms.
+
+**Alternatives considered:** Generating Pinyin from Han characters with a local transliteration package was rejected for this task because it would add an unapproved dependency and can select the wrong pronunciation for polyphonic characters. Using mixed Russian source transliteration forms was rejected because their conventions can differ from one another. Sorting by the selected display form was rejected because it would shift paging and letter indexing when the display mode changes.
+
+**Follow-up:** The language and v3 column contracts in `CLAUDE.md` now describe these semantics. Keep a single build ID across the regenerated packs and `base_app.db`; inspect the per-language coverage after rebuilding, especially entries with no source-backed Chinese or Korean reading.

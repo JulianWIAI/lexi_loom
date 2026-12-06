@@ -161,8 +161,8 @@ def create_pack_db(conn: sqlite3.Connection) -> None:
             text            TEXT NOT NULL,     -- display form, e.g. 'Bank'
             text_sort       TEXT NOT NULL,     -- collation key, e.g. 'bank' (de: 'bank')
             text_unaccented TEXT NOT NULL,     -- search key, e.g. 'bank'
-            reading         TEXT,              -- Japanese kana reading; NULL for Latin scripts
-            romaji          TEXT,              -- Japanese romanisation; NULL for Latin scripts
+            reading         TEXT,              -- Native or source-attested phonetic reading
+            romaji          TEXT,              -- Latin lookup form; name retained for schema compatibility
             ipa             TEXT,              -- IPA pronunciation, e.g. '/bæŋk/'
             pos             TEXT,              -- part of speech, e.g. 'noun'
             gender          TEXT,              -- m/f/n/c or NULL

@@ -48,6 +48,10 @@ from pipeline.form_of_detector import is_form_of, is_first_sense_primary
 from pipeline.frequency_loader import load_frequency_file
 from pipeline.normalizer import text_sort, text_unaccented
 from pipeline.romaji_converter import extract_reading, extract_romaji
+from pipeline.script_romanizer import (
+    extract_reading as extract_script_reading,
+    extract_romanization as extract_script_romanization,
+)
 from pipeline.tatoeba_index import TatoebaIndex
 
 # Number of distinct headwords marked is_core per language.
@@ -84,6 +88,10 @@ _DUMP_FILE: dict[str, str] = {
     'nl': 'kaikki_en.jsonl.gz',
     'it': 'kaikki_en.jsonl.gz',
     'ja': 'kaikki_en.jsonl.gz',
+    'zh': 'kaikki_en.jsonl.gz',
+    'ko': 'kaikki_en.jsonl.gz',
+    'vi': 'kaikki_en.jsonl.gz',
+    'ru': 'kaikki_en.jsonl.gz',
 }
 
 # Frequency file for each language (hermitdave/FrequencyWords).
@@ -98,6 +106,10 @@ _FREQ_FILE: dict[str, str] = {
     # Top entries are single-kana particles; usable at the word level after
     # those are filtered by entry-level POS/content checks.
     'ja': 'freq_ja.txt',
+    'zh': 'freq_zh_cn.txt',
+    'ko': 'freq_ko.txt',
+    'vi': 'freq_vi.txt',
+    'ru': 'freq_ru.txt',
 }
 
 # Map language code to the article derived from each gender tag.
@@ -1549,8 +1561,8 @@ def run_build_pack(
             gender_code, article = _extract_gender(entry)
             freq_rank = freq_map.get(word.lower())
 
-            # Extract kana reading and romaji for Japanese; both are NULL for
-            # all other languages (Latin-script packs never populate these).
+            # Keep each language's reading and romanization tied to its source
+            # script so native, Latin, and combined UI modes share one sort key.
             if lang_code == 'ja':
                 reading = extract_reading(entry)
                 romaji = extract_romaji(entry, reading)
@@ -1560,6 +1572,11 @@ def run_build_pack(
                 # FTS search key: hiragana reading for kana-based lookup; fall
                 # back to the word string (kana headwords are their own reading).
                 t_unaccented = reading if reading else word.lower()
+            elif lang_code in {'zh', 'ko', 'vi', 'ru'}:
+                reading = extract_script_reading(entry, lang_code)
+                romaji = extract_script_romanization(lang_code, reading)
+                t_sort = text_sort(word, lang_code, reading=reading)
+                t_unaccented = text_unaccented(word)
             else:
                 reading = None
                 romaji = None
@@ -1870,7 +1887,8 @@ def run_build_pack(
             links_path = raw_dir / 'tatoeba_links.csv'
             if sentences_path.exists() and links_path.exists():
                 tatoeba.load(sentences_path, links_path,
-                             [lang_code, 'en', 'de', 'es', 'fr', 'nl', 'it'])
+                             [lang_code, 'en', 'de', 'es', 'fr', 'nl', 'it',
+                              'zh', 'ko', 'vi', 'ru'])
             else:
                 print("  Tatoeba files not found — skipping example sentences.")
                 tatoeba = None
@@ -1955,7 +1973,14 @@ def run_build_pack(
         if missing:
             print(f"  WARNING: {len(missing)} top-300 string(s) have no headword in pack:")
             for m in missing[:20]:
-                print(f"    {m}")
+                # Windows console encodings may not implement every Unicode
+                # script.  Backslashreplace keeps diagnostics useful without
+                # aborting a valid database build.
+                safe_m = m.encode(sys.stdout.encoding or 'utf-8', errors='backslashreplace').decode(
+                    sys.stdout.encoding or 'utf-8',
+                    errors='replace',
+                )
+                print(f"    {safe_m}")
         else:
             print("  Top-300 coverage: all present.")
 

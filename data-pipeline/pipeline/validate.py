@@ -26,7 +26,10 @@ import sys
 from pathlib import Path
 
 # Languages to validate (must match packs present in out/).
-_PACK_LANGS: list[str] = ['en', 'de', 'es', 'fr', 'nl', 'it', 'ja']
+_PACK_LANGS: list[str] = [
+    'en', 'de', 'es', 'fr', 'nl', 'it', 'ja',
+    'zh', 'ko', 'vi', 'ru',
+]
 
 # Minimum acceptable pair coverage percentage before a warning is printed.
 _PAIR_COVERAGE_WARN_THRESHOLD: float = 70.0
@@ -705,6 +708,12 @@ def run_validate(out_dir: Path) -> None:
     Args:
         out_dir: Directory containing base.db and pack_*.db files.
     """
+    # Windows PowerShell and batch consoles commonly use cp1252, which cannot
+    # encode Japanese, Korean, Chinese, Vietnamese, or Russian review text.
+    # Configure UTF-8 for reporting so linguistic characters never abort validation.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
+
     errors: list[str] = []
 
     # --- Validate base.db -------------------------------------------------

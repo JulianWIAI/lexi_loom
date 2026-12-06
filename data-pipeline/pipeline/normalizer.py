@@ -31,6 +31,10 @@ _NONDECOMPOSABLE: dict[str, str] = {
     # Dutch IJ ligature (U+0132/U+0133): NFD does not split these into I+J.
     # Rare in Wiktextract but present in some ISO 8859-1 era data.
     'Ĳ': 'ij', 'ĳ': 'ij',
+    # Russian ё/Ё are separate letters in Wiktextract display text.  Search
+    # normalization treats them as e because ё/е are commonly interchangeable
+    # in Russian text, while the display lemma keeps the source orthography.
+    'ё': 'е', 'Ё': 'Е',
 }
 
 # Pre-build a translation table (ordinal → str) so it is computed once at
@@ -103,6 +107,11 @@ def text_sort(text: str, lang_code: str, reading: str | None = None) -> str:
     diacritic-stripping so that the Browse list follows the DIN 5007 Variant 1
     convention (ä between az and b, ö between oz and p, ü between uz and v).
 
+    For Chinese and Korean (lang_code == 'zh' or 'ko'), an available native
+    reading is used as the canonical sort basis; otherwise the display text is
+    the fallback. This keeps Hanja and Han entries beside their pronunciations
+    without making sort order depend on the selected display mode.
+
     For Japanese (lang_code == 'ja'), gojuon order is used: the hiragana
     reading is the sort key (katakana converted to hiragana so loanwords sort
     alongside their native equivalents).  Falls back to the display text when
@@ -114,7 +123,7 @@ def text_sort(text: str, lang_code: str, reading: str | None = None) -> str:
     Args:
         text:       Display form of the lemma, e.g. "Überzeugung".
         lang_code:  BCP-47 language code, e.g. 'de', 'en', 'es', 'ja'.
-        reading:    Kana reading (Japanese only); None for all other languages.
+        reading:    Native or phonetic reading when available; otherwise None.
 
     Returns:
         Lowercase string suitable for lexicographic ORDER BY in SQLite.
@@ -142,4 +151,11 @@ def text_sort(text: str, lang_code: str, reading: str | None = None) -> str:
         from pipeline.romaji_converter import katakana_to_hiragana  # local import avoids circular dep
         base = reading if reading else text
         return katakana_to_hiragana(base)
+    if lang_code in {'zh', 'ko'}:
+        # Source-attested Pinyin and Hangeul readings provide canonical order
+        # for entries whose display form alone is not phonetically sortable.
+        base = reading if reading else text
+        if lang_code == 'zh':
+            base = base.replace('-', ' ')
+        return text_unaccented(base)
     return text_unaccented(text)

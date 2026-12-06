@@ -94,6 +94,26 @@ _DOWNLOADS: list[tuple[str, str, str]] = [
         "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2016/ja/ja_50k.txt",
         "JA frequency list (hermitdave)",
     ),
+    (
+        "freq_zh_cn.txt",
+        "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/zh_cn/zh_cn_50k.txt",
+        "ZH-CN frequency list (hermitdave)",
+    ),
+    (
+        "freq_ko.txt",
+        "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ko/ko_50k.txt",
+        "KO frequency list (hermitdave)",
+    ),
+    (
+        "freq_vi.txt",
+        "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/vi/vi_50k.txt",
+        "VI frequency list (hermitdave)",
+    ),
+    (
+        "freq_ru.txt",
+        "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ru/ru_50k.txt",
+        "RU frequency list (hermitdave)",
+    ),
 ]
 
 # Chunk size for streaming downloads (8 MB per read).

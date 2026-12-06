@@ -28,7 +28,10 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 
 # Languages included in the showcase.
-_SHOWCASE_LANGS: list[str] = ["en", "de", "es", "fr", "it", "nl", "ja"]
+_SHOWCASE_LANGS: list[str] = [
+    "en", "de", "es", "fr", "it", "nl", "ja",
+    "zh", "ko", "vi", "ru",
+]
 
 # Android device defaults (can be overridden from CLI).
 _DEFAULT_DEVICE_ID: str = "ALDEVB2927000281"
@@ -48,6 +51,10 @@ _SIZE_BUDGET_MB: dict[str, float] = {
     "pack_it.db":  40.0,
     "pack_nl.db":  40.0,
     "pack_ja.db":  40.0,
+    "pack_zh.db":  40.0,
+    "pack_ko.db":  40.0,
+    "pack_vi.db":  40.0,
+    "pack_ru.db":  40.0,
 }
 
 
@@ -313,7 +320,7 @@ Build: {build_id}
 Platform: Windows 11, PowerShell, adb
 Device: Honor TFY-LX1, Android 13, adb id {device_id}
 
-This guide installs all seven language packs ({', '.join(_SHOWCASE_LANGS)}) into the
+This guide installs all {len(_SHOWCASE_LANGS)} language packs ({', '.join(_SHOWCASE_LANGS)}) into the
 debug sideload folder of a **debug APK** (`flutter run --debug` or `flutter install`).
 Release APKs do not scan the debug folder — sideloading only works for debug builds.
 
@@ -400,12 +407,12 @@ only supported path for this build.
 # List files in the debug folder
 adb -s {device_id} shell run-as {_APP_ID} ls -lh {_ANDROID_DEBUG_DIR}
 
-# Expected output: 8 .db files totalling {total_mb:.0f} MB
-# base_app.db  pack_de.db  pack_en.db  pack_es.db  pack_fr.db  pack_it.db  pack_ja.db  pack_nl.db
+# Expected output: {len(_SHOWCASE_LANGS) + 1} .db files totalling {total_mb:.0f} MB
+# {'  '.join(['base_app.db'] + [f'pack_{lang}.db' for lang in _SHOWCASE_LANGS])}
 ```
 
 The Settings screen does not show a separate "packs installed" indicator for sideloaded
-packs, but the dictionary-language selector will list all seven languages.
+packs, but the dictionary-language selector will list all {len(_SHOWCASE_LANGS)} languages.
 
 ---
 

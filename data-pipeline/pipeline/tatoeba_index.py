@@ -30,6 +30,10 @@ LANG_TO_TATOEBA: dict[str, str] = {
     'nl': 'nld',
     'it': 'ita',
     'ja': 'jpn',
+    'zh': 'zho',
+    'ko': 'kor',
+    'vi': 'vie',
+    'ru': 'rus',
 }
 
 # Minimum and maximum sentence length in characters for initial sentence loading.

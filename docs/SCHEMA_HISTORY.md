@@ -176,6 +176,13 @@ need to handle this change.
 
 ### pack_`<lang>`.db — changes from v2
 
+The v3 `lemma.reading` and `lemma.romaji` columns retain their existing shape.
+They now support language-specific lookup values: Japanese kana/Hepburn,
+source-attested Mandarin Pinyin/tone-free Pinyin, Korean Hangul/Latin
+romanization, Vietnamese native/diacritic-free spellings, and Russian
+Cyrillic/Latin transliteration. This is a data-contract clarification, not a
+schema-version change; unavailable source readings remain NULL.
+
 **1. `form_index` table added** (new in v3)
 
 Stores inflected and variant forms of core lemmas for app-side morphological
