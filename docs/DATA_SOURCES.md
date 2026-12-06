@@ -9,7 +9,7 @@ Attribution text in the last column must appear in the app's About/Licenses scre
 
 | Source | Local filename | URL | Version / Date fetched | License | Attribution text required |
 |--------|---------------|-----|------------------------|---------|--------------------------|
-| Kaikki.org / Wiktextract (all languages via EN Wiktionary) | `raw/kaikki_en.jsonl.gz` | https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz | Fetched 2026-11-18 | CC BY-SA 4.0 / GFDL | "Dictionary data from Wiktionary (en.wiktionary.org) via Kaikki.org, licensed under CC BY-SA 4.0." |
+| Kaikki.org / Wiktextract (all languages via EN Wiktionary) | `raw/kaikki_en.jsonl.gz` | https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz | Fetched 2026-11-18 | CC BY-SA 4.0 | "Dictionary data from Wiktionary (en.wiktionary.org) via Kaikki.org, licensed under CC BY-SA 4.0." Note: Wikimedia Foundation relicensed all wikis from CC BY-SA 3.0 to CC BY-SA 4.0 in June 2024; data fetched after that date is 4.0. |
 | Tatoeba sentences | `raw/tatoeba_sentences.csv` | https://downloads.tatoeba.org/exports/sentences.csv | Fetched 2026-11-18 | CC BY 2.0 FR | "Example sentences from Tatoeba (tatoeba.org), licensed under CC BY 2.0 FR." |
 | Tatoeba translation links | `raw/tatoeba_links.csv` | https://downloads.tatoeba.org/exports/links.csv | Fetched 2026-11-18 | CC BY 2.0 FR | (covered by Tatoeba attribution above) |
 | hermitdave/FrequencyWords (EN) | `raw/freq_en.txt` | https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt | 2018 release | CC BY-SA 4.0 | "Word frequency data from hermitdave/FrequencyWords (OpenSubtitles), licensed under CC BY-SA 4.0." |
@@ -18,6 +18,7 @@ Attribution text in the last column must appear in the app's About/Licenses scre
 | hermitdave/FrequencyWords (FR) | `raw/freq_fr.txt` | https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/fr/fr_50k.txt | 2018 release | CC BY-SA 4.0 | (covered by FrequencyWords attribution above) |
 | hermitdave/FrequencyWords (NL) | `raw/freq_nl.txt` | https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/nl/nl_50k.txt | 2018 release | CC BY-SA 4.0 | (covered by FrequencyWords attribution above) |
 | hermitdave/FrequencyWords (IT) | `raw/freq_it.txt` | https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/it/it_50k.txt | 2018 release | CC BY-SA 4.0 | (covered by FrequencyWords attribution above) |
+| Vosk small speech models (zh, vi, ru) | Downloaded at runtime to the app documents directory | https://alphacephei.com/vosk/models | Catalog checked 2026-11-24 | Apache 2.0 | "Vosk speech-recognition models; individual model licenses are listed in the official catalog." |
 
 ---
 
@@ -47,3 +48,8 @@ Attribution text in the last column must appear in the app's About/Licenses scre
   of the Electronic Dictionary Research and Development Group.
 - Re-verify exact filenames and URLs before each major rebuild, as Kaikki.org
   may rename files when Wiktextract is updated.
+- The Vosk small Chinese (`vosk-model-small-cn-0.22`), Vietnamese
+  (`vosk-model-small-vn-0.4`), and Russian (`vosk-model-small-ru-0.22`) models
+  are listed as Apache 2.0 in the official catalog. No Korean model was listed
+  when checked; the app therefore displays Korean as unavailable rather than
+  exposing an unverified download.

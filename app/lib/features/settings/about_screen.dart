@@ -55,10 +55,7 @@ class AboutScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                Text(
-                  kAppName,
-                  style: theme.textTheme.headlineSmall,
-                ),
+                Text(kAppName, style: theme.textTheme.headlineSmall),
                 const SizedBox(height: 4),
                 Text(
                   l10n.aboutVersion(kAppVersion),
@@ -87,6 +84,13 @@ class AboutScreen extends StatelessWidget {
             leading: const Icon(Icons.format_quote_outlined),
             title: Text(l10n.aboutTatoebaLabel),
             subtitle: Text(l10n.aboutTatoebaDetail),
+          ),
+
+          // FrequencyWords — used for vocabulary frequency rankings in the packs
+          ListTile(
+            leading: const Icon(Icons.bar_chart_outlined),
+            title: Text(l10n.aboutFrequencyLabel),
+            subtitle: Text(l10n.aboutFrequencyDetail),
           ),
 
           const Divider(indent: 16, endIndent: 16),

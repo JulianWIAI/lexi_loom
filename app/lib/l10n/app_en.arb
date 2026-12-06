@@ -295,6 +295,75 @@
     "description": "Tooltip for the reset button on the speech rate slider."
   },
 
+  "speechModelsTitle": "Speech models",
+  "@speechModelsTitle": {
+    "description": "App bar title for the offline speech-model manager."
+  },
+
+  "speechModelsSubtitle": "Download offline speech models",
+  "@speechModelsSubtitle": {
+    "description": "Settings hint for the offline speech-model manager."
+  },
+
+  "speechModelNoOffline": "No offline model available",
+  "@speechModelNoOffline": {
+    "description": "Status for a language without a verified downloadable offline recognition model."
+  },
+
+  "speechModelNotDownloaded": "~{size} · not downloaded",
+  "@speechModelNotDownloaded": {
+    "description": "Status showing an available speech model's approximate size.",
+    "placeholders": {
+      "size": { "type": "String" }
+    }
+  },
+
+  "speechModelDownloading": "Downloading… {percent}%",
+  "@speechModelDownloading": {
+    "description": "Progress label for an offline speech-model download.",
+    "placeholders": {
+      "percent": { "type": "int" }
+    }
+  },
+
+  "speechModelExtracting": "Extracting…",
+  "@speechModelExtracting": {
+    "description": "Status shown while an offline speech model archive is extracted."
+  },
+
+  "speechModelDiskUsage": "{size} on disk",
+  "@speechModelDiskUsage": {
+    "description": "Downloaded speech model's storage use.",
+    "placeholders": {
+      "size": { "type": "String" }
+    }
+  },
+
+  "speechModelDownloaded": "Downloaded",
+  "@speechModelDownloaded": {
+    "description": "Status shown when an offline speech model is ready."
+  },
+
+  "speechModelDownloadFailed": "Download failed",
+  "@speechModelDownloadFailed": {
+    "description": "Fallback error shown when an offline speech-model download fails."
+  },
+
+  "speechModelDownload": "Download model",
+  "@speechModelDownload": {
+    "description": "Tooltip for downloading an offline speech model."
+  },
+
+  "speechModelCancel": "Cancel download",
+  "@speechModelCancel": {
+    "description": "Tooltip for cancelling a speech-model download."
+  },
+
+  "speechModelDelete": "Delete model",
+  "@speechModelDelete": {
+    "description": "Tooltip for deleting a downloaded speech model."
+  },
+
   "categoriesEmptyCategory": "No words found in this category.",
   "@categoriesEmptyCategory": {
     "description": "Shown on the category detail screen when no headwords are linked to the category."
@@ -354,6 +423,18 @@
 
   "translateCopy": "Copy",
   "@translateCopy": {"description": "Tooltip for the copy button on translation output."},
+
+  "translateCopied": "Copied",
+  "@translateCopied": {"description": "Confirmation shown after copying a translation result."},
+
+  "translateResultActions": "Translation actions",
+  "@translateResultActions": {"description": "Tooltip for the translation-result overflow menu."},
+
+  "translateReverse": "Reverse languages",
+  "@translateReverse": {"description": "Menu action that uses the output as source and swaps translation direction."},
+
+  "translateClearResult": "Clear result",
+  "@translateClearResult": {"description": "Menu action that removes only the current translation result."},
 
   "translateModelNotInstalled": "Model for {lang} is not installed",
   "@translateModelNotInstalled": {
@@ -440,6 +521,68 @@
     "description": "Japanese display option: show kanji text with kana reading below."
   },
 
+  "settingsScriptDisplay": "Script display",
+  "@settingsScriptDisplay": {
+    "description": "Shared script-display mode setting for languages with a Latin romanization."
+  },
+
+  "settingsScriptNative": "Native",
+  "@settingsScriptNative": {
+    "description": "Display only the language's native writing system."
+  },
+
+  "scriptModeChange": "Change script display",
+  "@scriptModeChange": {"description": "Tooltip for the compact Native, Latin, Both header selector."},
+
+  "recallToday": "Today",
+  "@recallToday": {"description": "Relative recall label for a timestamp from today or the future."},
+
+  "recallYesterday": "Yesterday",
+  "@recallYesterday": {"description": "Relative recall label for yesterday."},
+
+  "recallDaysAgo": "{days}d ago",
+  "@recallDaysAgo": {
+    "description": "Relative recall label for dates less than one week old.",
+    "placeholders": {"days": {"type": "int"}}
+  },
+
+  "recallWeeksAgo": "{weeks}w ago",
+  "@recallWeeksAgo": {
+    "description": "Relative recall label for dates at least one week old.",
+    "placeholders": {"weeks": {"type": "int"}}
+  },
+
+  "recallSeenTimes": "Seen {count}× · {time}",
+  "@recallSeenTimes": {
+    "description": "History cue combining consecutive lookup count and recency.",
+    "placeholders": {
+      "count": {"type": "int"},
+      "time": {"type": "String"}
+    }
+  },
+
+  "recallSaved": "Saved {time}",
+  "@recallSaved": {
+    "description": "Vocabulary recency cue before a word has been reviewed.",
+    "placeholders": {"time": {"type": "String"}}
+  },
+
+  "recallReviewed": "Reviewed {time}",
+  "@recallReviewed": {
+    "description": "Vocabulary recency cue using the latest SRS review timestamp.",
+    "placeholders": {"time": {"type": "String"}}
+  },
+
+  "settingsScriptLatin": "Latin",
+  "@settingsScriptLatin": {
+    "description": "Display only the Latin romanization or transliteration when available."
+  },
+
+  "settingsScriptBoth": "Both (Latin below)",
+  "@settingsScriptBoth": {
+    "description": "Display the native writing system with its Latin form below."
+  },
+
   "navFavorites": "Favorites",
   "@navFavorites": {"description": "Nav label for the Favorites tab."},
 
@@ -451,6 +594,36 @@
 
   "historyEmpty": "No recently viewed words yet.",
   "@historyEmpty": {"description": "Placeholder shown on the History screen when the list is empty."},
+
+  "historyToday": "Today",
+  "@historyToday": {"description": "History day header for entries from today."},
+
+  "historyYesterday": "Yesterday",
+  "@historyYesterday": {"description": "History day header for entries from yesterday."},
+
+  "historySearchHint": "Search history",
+  "@historySearchHint": {"description": "Hint of the history search field; matches native text, Latin readings and translations."},
+
+  "historySearchClear": "Clear search",
+  "@historySearchClear": {"description": "Tooltip of the button that clears the history search field."},
+
+  "historySortTooltip": "Sort",
+  "@historySortTooltip": {"description": "Tooltip of the history sort menu."},
+
+  "historySortNewest": "Newest first",
+  "@historySortNewest": {"description": "History sort option: newest entries first."},
+
+  "historySortOldest": "Oldest first",
+  "@historySortOldest": {"description": "History sort option: oldest entries first."},
+
+  "historySortAlphabetical": "A–Z",
+  "@historySortAlphabetical": {"description": "History sort option: alphabetical."},
+
+  "historyFilterAll": "All",
+  "@historyFilterAll": {"description": "History language filter chip that shows every language."},
+
+  "historyNoMatches": "No matching entries.",
+  "@historyNoMatches": {"description": "Shown when the history search or filter matches nothing."},
 
   "historyDeletedSnackbar": "Removed from history",
   "@historyDeletedSnackbar": {"description": "Snackbar message after a history entry is swiped to delete."},
@@ -542,6 +715,48 @@
   "translateSlowSpeed": "Slow speed",
   "@translateSlowSpeed": {"description": "Tooltip for the slow-speed toggle on the Translate screen speaker buttons."},
 
+  "translateSlowSpeedOn": "Slow speech on",
+  "@translateSlowSpeedOn": {"description": "Tooltip and accessibility label for the active translate slow-speed control."},
+
+  "translateSlowSpeedOff": "Slow speech off",
+  "@translateSlowSpeedOff": {"description": "Tooltip and accessibility label for the inactive translate slow-speed control."},
+
+  "vocabListSaved": "Added {count} words to “{name}”",
+  "@vocabListSaved": {
+    "description": "Confirmation after saving a path or category as a study list.",
+    "placeholders": {
+      "count": {"type": "int"},
+      "name": {"type": "String"}
+    }
+  },
+
+  "vocabListAlreadySaved": "“{name}” is already saved · {count} words",
+  "@vocabListAlreadySaved": {
+    "description": "Feedback when a category or path list already existed.",
+    "placeholders": {
+      "count": {"type": "int"},
+      "name": {"type": "String"}
+    }
+  },
+
+  "exampleSentenceSource": "Example · {language}",
+  "@exampleSentenceSource": {
+    "description": "Label identifying the language of a word-detail source example sentence.",
+    "placeholders": {"language": {"type": "String"}}
+  },
+
+  "exampleSentenceTranslation": "Translation · {language}",
+  "@exampleSentenceTranslation": {
+    "description": "Label identifying the language of an example translation.",
+    "placeholders": {"language": {"type": "String"}}
+  },
+
+  "exampleSentenceSpeak": "Speak example in {language}",
+  "@exampleSentenceSpeak": {
+    "description": "Tooltip and accessibility label for an example sentence speaker.",
+    "placeholders": {"language": {"type": "String"}}
+  },
+
   "translateNoVoice": "No voice installed for {language}",
   "@translateNoVoice": {
     "description": "Message shown when TTS has no voice for a language on the Translate screen.",
@@ -589,6 +804,38 @@
 
   "vocabSearchHint": "Search vocabulary",
   "@vocabSearchHint": {"description": "Placeholder text in the vocab-screen search field."},
+
+  "vocabTransferActions": "Vocabulary file actions",
+  "@vocabTransferActions": {"description": "Tooltip for the Vocabulary export/import overflow menu."},
+
+  "vocabExport": "Export vocabulary",
+  "@vocabExport": {"description": "Menu action that shares a vocabulary JSON file."},
+
+  "vocabImport": "Import vocabulary",
+  "@vocabImport": {"description": "Menu action that picks and validates a vocabulary JSON file."},
+
+  "vocabExportEmpty": "Add vocabulary before exporting.",
+  "@vocabExportEmpty": {"description": "Shown when no vocabulary entries exist in the export scope."},
+
+  "vocabExportFailed": "Could not share the vocabulary file. Please try again.",
+  "@vocabExportFailed": {"description": "Shown when platform sharing fails."},
+
+  "vocabImportInvalid": "That file is not a valid Lexi Loom vocabulary file.",
+  "@vocabImportInvalid": {"description": "Shown for malformed, oversized, or unsupported vocabulary files."},
+
+  "vocabImportFailed": "Could not import the vocabulary file. Please try again.",
+  "@vocabImportFailed": {"description": "Shown for unexpected vocabulary import errors."},
+
+  "vocabImportSummary": "{imported} imported · {duplicates} already saved · {invalid} invalid · {missing} without installed pack",
+  "@vocabImportSummary": {
+    "description": "Concise summary after merging a vocabulary file.",
+    "placeholders": {
+      "imported": {"type": "int"},
+      "duplicates": {"type": "int"},
+      "invalid": {"type": "int"},
+      "missing": {"type": "int"}
+    }
+  },
 
   "vocabDeletedSnackbar": "Deleted",
   "@vocabDeletedSnackbar": {"description": "Snackbar message after a vocab entry is swiped to delete."},
@@ -839,6 +1086,21 @@
   "settingsPracticeModeTyping": "Typing",
   "@settingsPracticeModeTyping": {"description": "Practice mode option: type the foreign word from memory."},
 
+  "settingsPracticeModeMixed": "Mixed",
+  "@settingsPracticeModeMixed": {"description": "Practice mode option: a random mode (flashcard, choice, typing or dictation) is picked for each word."},
+
+  "settingsWordDisplay": "Word and definition",
+  "@settingsWordDisplay": {"description": "Settings title for how the word, its translation and its definition are shown together."},
+
+  "settingsWordDisplayHint": "Applies to the learning path, flashcards and My Vocabulary.",
+  "@settingsWordDisplayHint": {"description": "Help text under the word display setting."},
+
+  "settingsWordDisplayPair": "Word + Definition",
+  "@settingsWordDisplayPair": {"description": "Word display option: show the word/translation together with its definition."},
+
+  "settingsWordDisplayFocused": "Word / Definition",
+  "@settingsWordDisplayFocused": {"description": "Word display option: show only the word or the translation (definition only as fallback)."},
+
   "settingsPracticeModeDictation": "Dictation",
   "@settingsPracticeModeDictation": {"description": "Practice mode option: app speaks the foreign word, user types it."},
 
@@ -862,6 +1124,51 @@
 
   "settingsReminderTime": "Reminder time",
   "@settingsReminderTime": {"description": "Settings label for the reminder time picker tile."},
+
+  "settingsSectionReminder": "Daily study reminder",
+  "@settingsSectionReminder": {"description": "Settings section heading for the opt-in daily study reminder."},
+
+  "settingsReminderHint": "A gentle invitation to study, once a day.",
+  "@settingsReminderHint": {"description": "Low-pressure subtitle for the daily reminder toggle."},
+
+  "settingsReminderTimeDisabledHint": "Choose a time now; it starts after reminders are enabled.",
+  "@settingsReminderTimeDisabledHint": {"description": "Explains that reminder time can be configured while reminders remain off."},
+
+  "settingsReminderDenied": "Notifications are not enabled. Your reminder remains off.",
+  "@settingsReminderDenied": {"description": "Status shown when notification permission is denied."},
+
+  "settingsReminderFailed": "The reminder could not be updated. Please try again.",
+  "@settingsReminderFailed": {"description": "Status shown when scheduling or canceling a reminder fails."},
+
+  "settingsDailyGoal": "Daily study goal",
+  "@settingsDailyGoal": {"description": "Settings control label for the daily foreground study-minute target."},
+
+  "settingsDailyGoalMinutes": "{minutes} minutes",
+  "@settingsDailyGoalMinutes": {
+    "description": "Daily goal preset option.",
+    "placeholders": {"minutes": {"type": "int"}}
+  },
+
+  "settingsDailyGoalHint": "Counts only active time while Lexi Loom is in the foreground.",
+  "@settingsDailyGoalHint": {"description": "Clarifies how daily foreground study time is counted."},
+
+  "dailyStudyProgress": "{minutes} / {goal} min",
+  "@dailyStudyProgress": {
+    "description": "Daily foreground study progress label on Learn.",
+    "placeholders": {
+      "minutes": {"type": "int"},
+      "goal": {"type": "int"}
+    }
+  },
+
+  "dailyStudyGoalMet": "{minutes} / {goal} min · Goal met",
+  "@dailyStudyGoalMet": {
+    "description": "Calm completion state shown when today's study goal is reached.",
+    "placeholders": {
+      "minutes": {"type": "int"},
+      "goal": {"type": "int"}
+    }
+  },
 
   "settingsDeveloper": "Developer",
   "@settingsDeveloper": {"description": "Settings section header for debug-only developer options."},
@@ -931,6 +1238,38 @@
   "learnPathToggleWinding": "Show as path",
   "@learnPathToggleWinding": {
     "description": "Tooltip on the icon button that switches the learning path back to the winding visual."
+  },
+
+  "learnPathShowAll": "Show all {total} lessons",
+  "@learnPathShowAll": {
+    "description": "Disclosure button that reveals every lesson in a capped learning-path section.",
+    "placeholders": {
+      "total": { "type": "int", "description": "Total lesson count." }
+    }
+  },
+
+  "learnPathShowFewer": "Show fewer",
+  "@learnPathShowFewer": {
+    "description": "Disclosure button that collapses a learning-path section to its focused lesson preview."
+  },
+
+  "learnPathUnitTitle": "{levelName} — {unitName}",
+  "@learnPathUnitTitle": {
+    "description": "Category heading that connects a unit to its learning level.",
+    "placeholders": {
+      "levelName": { "type": "String" },
+      "unitName": { "type": "String" }
+    }
+  },
+
+  "learnPathUnitContext": "{lessonCount} lessons · {wordCount} words · {preview}",
+  "@learnPathUnitContext": {
+    "description": "Compact context line under a learning-path category title.",
+    "placeholders": {
+      "lessonCount": { "type": "int" },
+      "wordCount": { "type": "int" },
+      "preview": { "type": "String" }
+    }
   },
 
   "lessonNextWord": "Next",
@@ -1034,14 +1373,20 @@
   "aboutWiktionaryLabel": "Dictionary data",
   "@aboutWiktionaryLabel": {"description": "Attribution label for Wiktionary."},
 
-  "aboutWiktionaryDetail": "Wiktionary (CC BY-SA 3.0) via kaikki.org",
-  "@aboutWiktionaryDetail": {"description": "Attribution detail for Wiktionary."},
+  "aboutWiktionaryDetail": "Wiktionary (CC BY-SA 4.0) via kaikki.org",
+  "@aboutWiktionaryDetail": {"description": "Attribution detail for Wiktionary. Wikimedia relicensed to CC BY-SA 4.0 in June 2024."},
 
   "aboutTatoebaLabel": "Example sentences",
   "@aboutTatoebaLabel": {"description": "Attribution label for Tatoeba."},
 
   "aboutTatoebaDetail": "Tatoeba (CC BY 2.0 FR)",
   "@aboutTatoebaDetail": {"description": "Attribution detail for Tatoeba."},
+
+  "aboutFrequencyLabel": "Word frequency data",
+  "@aboutFrequencyLabel": {"description": "Attribution label for the FrequencyWords frequency data."},
+
+  "aboutFrequencyDetail": "hermitdave/FrequencyWords via OpenSubtitles (CC BY-SA 4.0)",
+  "@aboutFrequencyDetail": {"description": "Attribution detail for hermitdave/FrequencyWords frequency lists used to rank vocabulary."},
 
   "aboutPrivacy": "Privacy",
   "@aboutPrivacy": {"description": "Section header for the privacy statement."},

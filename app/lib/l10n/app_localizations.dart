@@ -6,6 +6,10 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
+import 'app_localizations_ko.dart';
+import 'app_localizations_ru.dart';
+import 'app_localizations_vi.dart';
+import 'app_localizations_zh.dart';
 
 // ignore_for_file: type=lint
 
@@ -92,7 +96,13 @@ abstract class AppLocalizations {
       ];
 
   /// A list of this localizations delegate's supported locales.
-  static const List<Locale> supportedLocales = <Locale>[Locale('en')];
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('en'),
+    Locale('ko'),
+    Locale('ru'),
+    Locale('vi'),
+    Locale('zh'),
+  ];
 
   /// The name of the application shown in the title bar and about screen.
   ///
@@ -440,6 +450,78 @@ abstract class AppLocalizations {
   /// **'Reset speech rate'**
   String get settingsSpeechRateReset;
 
+  /// App bar title for the offline speech-model manager.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech models'**
+  String get speechModelsTitle;
+
+  /// Settings hint for the offline speech-model manager.
+  ///
+  /// In en, this message translates to:
+  /// **'Download offline speech models'**
+  String get speechModelsSubtitle;
+
+  /// Status for a language without a verified downloadable offline recognition model.
+  ///
+  /// In en, this message translates to:
+  /// **'No offline model available'**
+  String get speechModelNoOffline;
+
+  /// Status showing an available speech model's approximate size.
+  ///
+  /// In en, this message translates to:
+  /// **'~{size} · not downloaded'**
+  String speechModelNotDownloaded(String size);
+
+  /// Progress label for an offline speech-model download.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading… {percent}%'**
+  String speechModelDownloading(int percent);
+
+  /// Status shown while an offline speech model archive is extracted.
+  ///
+  /// In en, this message translates to:
+  /// **'Extracting…'**
+  String get speechModelExtracting;
+
+  /// Downloaded speech model's storage use.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} on disk'**
+  String speechModelDiskUsage(String size);
+
+  /// Status shown when an offline speech model is ready.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded'**
+  String get speechModelDownloaded;
+
+  /// Fallback error shown when an offline speech-model download fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed'**
+  String get speechModelDownloadFailed;
+
+  /// Tooltip for downloading an offline speech model.
+  ///
+  /// In en, this message translates to:
+  /// **'Download model'**
+  String get speechModelDownload;
+
+  /// Tooltip for cancelling a speech-model download.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel download'**
+  String get speechModelCancel;
+
+  /// Tooltip for deleting a downloaded speech model.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete model'**
+  String get speechModelDelete;
+
   /// Shown on the category detail screen when no headwords are linked to the category.
   ///
   /// In en, this message translates to:
@@ -535,6 +617,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copy'**
   String get translateCopy;
+
+  /// Confirmation shown after copying a translation result.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get translateCopied;
+
+  /// Tooltip for the translation-result overflow menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation actions'**
+  String get translateResultActions;
+
+  /// Menu action that uses the output as source and swaps translation direction.
+  ///
+  /// In en, this message translates to:
+  /// **'Reverse languages'**
+  String get translateReverse;
+
+  /// Menu action that removes only the current translation result.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear result'**
+  String get translateClearResult;
 
   /// Banner text shown when ML Kit models for the selected source or target languages are missing.
   ///
@@ -650,6 +756,78 @@ abstract class AppLocalizations {
   /// **'Kana + kanji (full)'**
   String get settingsJpKanaKanji;
 
+  /// Shared script-display mode setting for languages with a Latin romanization.
+  ///
+  /// In en, this message translates to:
+  /// **'Script display'**
+  String get settingsScriptDisplay;
+
+  /// Display only the language's native writing system.
+  ///
+  /// In en, this message translates to:
+  /// **'Native'**
+  String get settingsScriptNative;
+
+  /// Tooltip for the compact Native, Latin, Both header selector.
+  ///
+  /// In en, this message translates to:
+  /// **'Change script display'**
+  String get scriptModeChange;
+
+  /// Relative recall label for a timestamp from today or the future.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get recallToday;
+
+  /// Relative recall label for yesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get recallYesterday;
+
+  /// Relative recall label for dates less than one week old.
+  ///
+  /// In en, this message translates to:
+  /// **'{days}d ago'**
+  String recallDaysAgo(int days);
+
+  /// Relative recall label for dates at least one week old.
+  ///
+  /// In en, this message translates to:
+  /// **'{weeks}w ago'**
+  String recallWeeksAgo(int weeks);
+
+  /// History cue combining consecutive lookup count and recency.
+  ///
+  /// In en, this message translates to:
+  /// **'Seen {count}× · {time}'**
+  String recallSeenTimes(int count, String time);
+
+  /// Vocabulary recency cue before a word has been reviewed.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {time}'**
+  String recallSaved(String time);
+
+  /// Vocabulary recency cue using the latest SRS review timestamp.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviewed {time}'**
+  String recallReviewed(String time);
+
+  /// Display only the Latin romanization or transliteration when available.
+  ///
+  /// In en, this message translates to:
+  /// **'Latin'**
+  String get settingsScriptLatin;
+
+  /// Display the native writing system with its Latin form below.
+  ///
+  /// In en, this message translates to:
+  /// **'Both (Latin below)'**
+  String get settingsScriptBoth;
+
   /// Nav label for the Favorites tab.
   ///
   /// In en, this message translates to:
@@ -673,6 +851,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No recently viewed words yet.'**
   String get historyEmpty;
+
+  /// History day header for entries from today.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get historyToday;
+
+  /// History day header for entries from yesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get historyYesterday;
+
+  /// Hint of the history search field; matches native text, Latin readings and translations.
+  ///
+  /// In en, this message translates to:
+  /// **'Search history'**
+  String get historySearchHint;
+
+  /// Tooltip of the button that clears the history search field.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get historySearchClear;
+
+  /// Tooltip of the history sort menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get historySortTooltip;
+
+  /// History sort option: newest entries first.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest first'**
+  String get historySortNewest;
+
+  /// History sort option: oldest entries first.
+  ///
+  /// In en, this message translates to:
+  /// **'Oldest first'**
+  String get historySortOldest;
+
+  /// History sort option: alphabetical.
+  ///
+  /// In en, this message translates to:
+  /// **'A–Z'**
+  String get historySortAlphabetical;
+
+  /// History language filter chip that shows every language.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get historyFilterAll;
+
+  /// Shown when the history search or filter matches nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching entries.'**
+  String get historyNoMatches;
 
   /// Snackbar message after a history entry is swiped to delete.
   ///
@@ -824,6 +1062,48 @@ abstract class AppLocalizations {
   /// **'Slow speed'**
   String get translateSlowSpeed;
 
+  /// Tooltip and accessibility label for the active translate slow-speed control.
+  ///
+  /// In en, this message translates to:
+  /// **'Slow speech on'**
+  String get translateSlowSpeedOn;
+
+  /// Tooltip and accessibility label for the inactive translate slow-speed control.
+  ///
+  /// In en, this message translates to:
+  /// **'Slow speech off'**
+  String get translateSlowSpeedOff;
+
+  /// Confirmation after saving a path or category as a study list.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {count} words to “{name}”'**
+  String vocabListSaved(int count, String name);
+
+  /// Feedback when a category or path list already existed.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” is already saved · {count} words'**
+  String vocabListAlreadySaved(int count, String name);
+
+  /// Label identifying the language of a word-detail source example sentence.
+  ///
+  /// In en, this message translates to:
+  /// **'Example · {language}'**
+  String exampleSentenceSource(String language);
+
+  /// Label identifying the language of an example translation.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation · {language}'**
+  String exampleSentenceTranslation(String language);
+
+  /// Tooltip and accessibility label for an example sentence speaker.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak example in {language}'**
+  String exampleSentenceSpeak(String language);
+
   /// Message shown when TTS has no voice for a language on the Translate screen.
   ///
   /// In en, this message translates to:
@@ -913,6 +1193,59 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Search vocabulary'**
   String get vocabSearchHint;
+
+  /// Tooltip for the Vocabulary export/import overflow menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Vocabulary file actions'**
+  String get vocabTransferActions;
+
+  /// Menu action that shares a vocabulary JSON file.
+  ///
+  /// In en, this message translates to:
+  /// **'Export vocabulary'**
+  String get vocabExport;
+
+  /// Menu action that picks and validates a vocabulary JSON file.
+  ///
+  /// In en, this message translates to:
+  /// **'Import vocabulary'**
+  String get vocabImport;
+
+  /// Shown when no vocabulary entries exist in the export scope.
+  ///
+  /// In en, this message translates to:
+  /// **'Add vocabulary before exporting.'**
+  String get vocabExportEmpty;
+
+  /// Shown when platform sharing fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not share the vocabulary file. Please try again.'**
+  String get vocabExportFailed;
+
+  /// Shown for malformed, oversized, or unsupported vocabulary files.
+  ///
+  /// In en, this message translates to:
+  /// **'That file is not a valid Lexi Loom vocabulary file.'**
+  String get vocabImportInvalid;
+
+  /// Shown for unexpected vocabulary import errors.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not import the vocabulary file. Please try again.'**
+  String get vocabImportFailed;
+
+  /// Concise summary after merging a vocabulary file.
+  ///
+  /// In en, this message translates to:
+  /// **'{imported} imported · {duplicates} already saved · {invalid} invalid · {missing} without installed pack'**
+  String vocabImportSummary(
+    int imported,
+    int duplicates,
+    int invalid,
+    int missing,
+  );
 
   /// Snackbar message after a vocab entry is swiped to delete.
   ///
@@ -1316,6 +1649,36 @@ abstract class AppLocalizations {
   /// **'Typing'**
   String get settingsPracticeModeTyping;
 
+  /// Practice mode option: a random mode (flashcard, choice, typing or dictation) is picked for each word.
+  ///
+  /// In en, this message translates to:
+  /// **'Mixed'**
+  String get settingsPracticeModeMixed;
+
+  /// Settings title for how the word, its translation and its definition are shown together.
+  ///
+  /// In en, this message translates to:
+  /// **'Word and definition'**
+  String get settingsWordDisplay;
+
+  /// Help text under the word display setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to the learning path, flashcards and My Vocabulary.'**
+  String get settingsWordDisplayHint;
+
+  /// Word display option: show the word/translation together with its definition.
+  ///
+  /// In en, this message translates to:
+  /// **'Word + Definition'**
+  String get settingsWordDisplayPair;
+
+  /// Word display option: show only the word or the translation (definition only as fallback).
+  ///
+  /// In en, this message translates to:
+  /// **'Word / Definition'**
+  String get settingsWordDisplayFocused;
+
   /// Practice mode option: app speaks the foreign word, user types it.
   ///
   /// In en, this message translates to:
@@ -1363,6 +1726,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reminder time'**
   String get settingsReminderTime;
+
+  /// Settings section heading for the opt-in daily study reminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily study reminder'**
+  String get settingsSectionReminder;
+
+  /// Low-pressure subtitle for the daily reminder toggle.
+  ///
+  /// In en, this message translates to:
+  /// **'A gentle invitation to study, once a day.'**
+  String get settingsReminderHint;
+
+  /// Explains that reminder time can be configured while reminders remain off.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a time now; it starts after reminders are enabled.'**
+  String get settingsReminderTimeDisabledHint;
+
+  /// Status shown when notification permission is denied.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are not enabled. Your reminder remains off.'**
+  String get settingsReminderDenied;
+
+  /// Status shown when scheduling or canceling a reminder fails.
+  ///
+  /// In en, this message translates to:
+  /// **'The reminder could not be updated. Please try again.'**
+  String get settingsReminderFailed;
+
+  /// Settings control label for the daily foreground study-minute target.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily study goal'**
+  String get settingsDailyGoal;
+
+  /// Daily goal preset option.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} minutes'**
+  String settingsDailyGoalMinutes(int minutes);
+
+  /// Clarifies how daily foreground study time is counted.
+  ///
+  /// In en, this message translates to:
+  /// **'Counts only active time while Lexi Loom is in the foreground.'**
+  String get settingsDailyGoalHint;
+
+  /// Daily foreground study progress label on Learn.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} / {goal} min'**
+  String dailyStudyProgress(int minutes, int goal);
+
+  /// Calm completion state shown when today's study goal is reached.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} / {goal} min · Goal met'**
+  String dailyStudyGoalMet(int minutes, int goal);
 
   /// Settings section header for debug-only developer options.
   ///
@@ -1435,6 +1858,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show as path'**
   String get learnPathToggleWinding;
+
+  /// Disclosure button that reveals every lesson in a capped learning-path section.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all {total} lessons'**
+  String learnPathShowAll(int total);
+
+  /// Disclosure button that collapses a learning-path section to its focused lesson preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Show fewer'**
+  String get learnPathShowFewer;
+
+  /// Category heading that connects a unit to its learning level.
+  ///
+  /// In en, this message translates to:
+  /// **'{levelName} — {unitName}'**
+  String learnPathUnitTitle(String levelName, String unitName);
+
+  /// Compact context line under a learning-path category title.
+  ///
+  /// In en, this message translates to:
+  /// **'{lessonCount} lessons · {wordCount} words · {preview}'**
+  String learnPathUnitContext(int lessonCount, int wordCount, String preview);
 
   /// Button label to advance to the next word in the learn step.
   ///
@@ -1556,10 +2003,10 @@ abstract class AppLocalizations {
   /// **'Dictionary data'**
   String get aboutWiktionaryLabel;
 
-  /// Attribution detail for Wiktionary.
+  /// Attribution detail for Wiktionary. Wikimedia relicensed to CC BY-SA 4.0 in June 2024.
   ///
   /// In en, this message translates to:
-  /// **'Wiktionary (CC BY-SA 3.0) via kaikki.org'**
+  /// **'Wiktionary (CC BY-SA 4.0) via kaikki.org'**
   String get aboutWiktionaryDetail;
 
   /// Attribution label for Tatoeba.
@@ -1573,6 +2020,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tatoeba (CC BY 2.0 FR)'**
   String get aboutTatoebaDetail;
+
+  /// Attribution label for the FrequencyWords frequency data.
+  ///
+  /// In en, this message translates to:
+  /// **'Word frequency data'**
+  String get aboutFrequencyLabel;
+
+  /// Attribution detail for hermitdave/FrequencyWords frequency lists used to rank vocabulary.
+  ///
+  /// In en, this message translates to:
+  /// **'hermitdave/FrequencyWords via OpenSubtitles (CC BY-SA 4.0)'**
+  String get aboutFrequencyDetail;
 
   /// Section header for the privacy statement.
   ///
@@ -2072,7 +2531,7 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) =>
-      <String>['en'].contains(locale.languageCode);
+      <String>['en', 'ko', 'ru', 'vi', 'zh'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
@@ -2083,6 +2542,14 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   switch (locale.languageCode) {
     case 'en':
       return AppLocalizationsEn();
+    case 'ko':
+      return AppLocalizationsKo();
+    case 'ru':
+      return AppLocalizationsRu();
+    case 'vi':
+      return AppLocalizationsVi();
+    case 'zh':
+      return AppLocalizationsZh();
   }
 
   throw FlutterError(

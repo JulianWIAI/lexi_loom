@@ -193,6 +193,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSpeechRateReset => 'Reset speech rate';
 
   @override
+  String get speechModelsTitle => 'Speech models';
+
+  @override
+  String get speechModelsSubtitle => 'Download offline speech models';
+
+  @override
+  String get speechModelNoOffline => 'No offline model available';
+
+  @override
+  String speechModelNotDownloaded(String size) {
+    return '~$size · not downloaded';
+  }
+
+  @override
+  String speechModelDownloading(int percent) {
+    return 'Downloading… $percent%';
+  }
+
+  @override
+  String get speechModelExtracting => 'Extracting…';
+
+  @override
+  String speechModelDiskUsage(String size) {
+    return '$size on disk';
+  }
+
+  @override
+  String get speechModelDownloaded => 'Downloaded';
+
+  @override
+  String get speechModelDownloadFailed => 'Download failed';
+
+  @override
+  String get speechModelDownload => 'Download model';
+
+  @override
+  String get speechModelCancel => 'Cancel download';
+
+  @override
+  String get speechModelDelete => 'Delete model';
+
+  @override
   String get categoriesEmptyCategory => 'No words found in this category.';
 
   @override
@@ -243,6 +285,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get translateCopy => 'Copy';
+
+  @override
+  String get translateCopied => 'Copied';
+
+  @override
+  String get translateResultActions => 'Translation actions';
+
+  @override
+  String get translateReverse => 'Reverse languages';
+
+  @override
+  String get translateClearResult => 'Clear result';
 
   @override
   String translateModelNotInstalled(String lang) {
@@ -313,6 +367,52 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsJpKanaKanji => 'Kana + kanji (full)';
 
   @override
+  String get settingsScriptDisplay => 'Script display';
+
+  @override
+  String get settingsScriptNative => 'Native';
+
+  @override
+  String get scriptModeChange => 'Change script display';
+
+  @override
+  String get recallToday => 'Today';
+
+  @override
+  String get recallYesterday => 'Yesterday';
+
+  @override
+  String recallDaysAgo(int days) {
+    return '${days}d ago';
+  }
+
+  @override
+  String recallWeeksAgo(int weeks) {
+    return '${weeks}w ago';
+  }
+
+  @override
+  String recallSeenTimes(int count, String time) {
+    return 'Seen $count× · $time';
+  }
+
+  @override
+  String recallSaved(String time) {
+    return 'Saved $time';
+  }
+
+  @override
+  String recallReviewed(String time) {
+    return 'Reviewed $time';
+  }
+
+  @override
+  String get settingsScriptLatin => 'Latin';
+
+  @override
+  String get settingsScriptBoth => 'Both (Latin below)';
+
+  @override
   String get navFavorites => 'Favorites';
 
   @override
@@ -324,6 +424,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get historyEmpty => 'No recently viewed words yet.';
+
+  @override
+  String get historyToday => 'Today';
+
+  @override
+  String get historyYesterday => 'Yesterday';
+
+  @override
+  String get historySearchHint => 'Search history';
+
+  @override
+  String get historySearchClear => 'Clear search';
+
+  @override
+  String get historySortTooltip => 'Sort';
+
+  @override
+  String get historySortNewest => 'Newest first';
+
+  @override
+  String get historySortOldest => 'Oldest first';
+
+  @override
+  String get historySortAlphabetical => 'A–Z';
+
+  @override
+  String get historyFilterAll => 'All';
+
+  @override
+  String get historyNoMatches => 'No matching entries.';
 
   @override
   String get historyDeletedSnackbar => 'Removed from history';
@@ -413,6 +543,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get translateSlowSpeed => 'Slow speed';
 
   @override
+  String get translateSlowSpeedOn => 'Slow speech on';
+
+  @override
+  String get translateSlowSpeedOff => 'Slow speech off';
+
+  @override
+  String vocabListSaved(int count, String name) {
+    return 'Added $count words to “$name”';
+  }
+
+  @override
+  String vocabListAlreadySaved(int count, String name) {
+    return '“$name” is already saved · $count words';
+  }
+
+  @override
+  String exampleSentenceSource(String language) {
+    return 'Example · $language';
+  }
+
+  @override
+  String exampleSentenceTranslation(String language) {
+    return 'Translation · $language';
+  }
+
+  @override
+  String exampleSentenceSpeak(String language) {
+    return 'Speak example in $language';
+  }
+
+  @override
   String translateNoVoice(String language) {
     return 'No voice installed for $language';
   }
@@ -459,6 +620,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vocabSearchHint => 'Search vocabulary';
+
+  @override
+  String get vocabTransferActions => 'Vocabulary file actions';
+
+  @override
+  String get vocabExport => 'Export vocabulary';
+
+  @override
+  String get vocabImport => 'Import vocabulary';
+
+  @override
+  String get vocabExportEmpty => 'Add vocabulary before exporting.';
+
+  @override
+  String get vocabExportFailed =>
+      'Could not share the vocabulary file. Please try again.';
+
+  @override
+  String get vocabImportInvalid =>
+      'That file is not a valid Lexi Loom vocabulary file.';
+
+  @override
+  String get vocabImportFailed =>
+      'Could not import the vocabulary file. Please try again.';
+
+  @override
+  String vocabImportSummary(
+    int imported,
+    int duplicates,
+    int invalid,
+    int missing,
+  ) {
+    return '$imported imported · $duplicates already saved · $invalid invalid · $missing without installed pack';
+  }
 
   @override
   String get vocabDeletedSnackbar => 'Deleted';
@@ -710,6 +905,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPracticeModeTyping => 'Typing';
 
   @override
+  String get settingsPracticeModeMixed => 'Mixed';
+
+  @override
+  String get settingsWordDisplay => 'Word and definition';
+
+  @override
+  String get settingsWordDisplayHint =>
+      'Applies to the learning path, flashcards and My Vocabulary.';
+
+  @override
+  String get settingsWordDisplayPair => 'Word + Definition';
+
+  @override
+  String get settingsWordDisplayFocused => 'Word / Definition';
+
+  @override
   String get settingsPracticeModeDictation => 'Dictation';
 
   @override
@@ -732,6 +943,47 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsReminderTime => 'Reminder time';
+
+  @override
+  String get settingsSectionReminder => 'Daily study reminder';
+
+  @override
+  String get settingsReminderHint =>
+      'A gentle invitation to study, once a day.';
+
+  @override
+  String get settingsReminderTimeDisabledHint =>
+      'Choose a time now; it starts after reminders are enabled.';
+
+  @override
+  String get settingsReminderDenied =>
+      'Notifications are not enabled. Your reminder remains off.';
+
+  @override
+  String get settingsReminderFailed =>
+      'The reminder could not be updated. Please try again.';
+
+  @override
+  String get settingsDailyGoal => 'Daily study goal';
+
+  @override
+  String settingsDailyGoalMinutes(int minutes) {
+    return '$minutes minutes';
+  }
+
+  @override
+  String get settingsDailyGoalHint =>
+      'Counts only active time while Lexi Loom is in the foreground.';
+
+  @override
+  String dailyStudyProgress(int minutes, int goal) {
+    return '$minutes / $goal min';
+  }
+
+  @override
+  String dailyStudyGoalMet(int minutes, int goal) {
+    return '$minutes / $goal min · Goal met';
+  }
 
   @override
   String get settingsDeveloper => 'Developer';
@@ -777,6 +1029,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get learnPathToggleWinding => 'Show as path';
+
+  @override
+  String learnPathShowAll(int total) {
+    return 'Show all $total lessons';
+  }
+
+  @override
+  String get learnPathShowFewer => 'Show fewer';
+
+  @override
+  String learnPathUnitTitle(String levelName, String unitName) {
+    return '$levelName — $unitName';
+  }
+
+  @override
+  String learnPathUnitContext(int lessonCount, int wordCount, String preview) {
+    return '$lessonCount lessons · $wordCount words · $preview';
+  }
 
   @override
   String get lessonNextWord => 'Next';
@@ -849,13 +1119,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aboutWiktionaryDetail =>
-      'Wiktionary (CC BY-SA 3.0) via kaikki.org';
+      'Wiktionary (CC BY-SA 4.0) via kaikki.org';
 
   @override
   String get aboutTatoebaLabel => 'Example sentences';
 
   @override
   String get aboutTatoebaDetail => 'Tatoeba (CC BY 2.0 FR)';
+
+  @override
+  String get aboutFrequencyLabel => 'Word frequency data';
+
+  @override
+  String get aboutFrequencyDetail =>
+      'hermitdave/FrequencyWords via OpenSubtitles (CC BY-SA 4.0)';
 
   @override
   String get aboutPrivacy => 'Privacy';

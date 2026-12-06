@@ -26,6 +26,8 @@ app/.pub-cache/
 
 # Android
 app/android/.gradle/
+# Gradle caches inside any vendored Android sub-project (e.g. patches/vosk_flutter)
+app/patches/**/android/.gradle/
 app/android/captures/
 app/android/gradlew
 app/android/gradlew.bat
@@ -95,3 +97,12 @@ Thumbs.db
 *.log
 *.tmp
 *.bak
+
+# ----- Model / database binaries (Phase 3+) -----
+# Belt-and-suspenders: pack .db files are also excluded by app/.gitignore,
+# but listing the extensions here catches any new locations.
+*.db
+*.sqlite
+*.tflite
+*.onnx
+models/
