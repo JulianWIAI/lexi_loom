@@ -75,3 +75,246 @@ here with its date, rationale, and alternatives considered.
 **How the app should show Italian gender:** Display gender badge (m/f/n) only, omit the article slot. The word detail card shows e.g. "m" rather than "il m". This matches the approach used for English, which also has no stored article.
 
 **Follow-up:** If Wiktextract ever exposes a canonical article per headword (some entries include it in the head template expansion), revisit and populate the column in a rebuild.
+
+
+## 2026-11-21 — Practice reminder uses inexact alarm (no SCHEDULE_EXACT_ALARM)
+
+**Decision:** `FlutterLocalNotificationsService.scheduleDailyReminder` uses `AndroidScheduleMode.inexactAllowWhileIdle` instead of `exactAllowWhileIdle`. `SCHEDULE_EXACT_ALARM` is not declared in `AndroidManifest.xml`.
+
+**Rationale:** `SCHEDULE_EXACT_ALARM` is a restricted permission on Android 12+ (API 31+). Google Play requires a declared use-case justification and may revoke it on install for apps without a valid reason (alarms, calendar). A daily vocabulary reminder tolerates a few minutes of Doze-mode delay; exact timing is not required. `inexactAllowWhileIdle` wakes the device during Doze maintenance windows and is sufficient.
+
+**Alternatives considered:** Exact alarm — rejected due to Play Store friction and unnecessary permission scope. `USE_EXACT_ALARM` (softer alternative) — deferred unless reports show inexact reminders failing.
+
+**Follow-up:** If reminders consistently fail on a specific device, re-evaluate `USE_EXACT_ALARM` or switch to `WorkManager` for the daily trigger.
+
+## 2026-11-22 — Round 18: Guided/Free path mode, path overview, save-as-list, learned state
+
+**Decision:** Round 18 adds the following to the structured learning path:
+1. **Guided/Free toggle** — `pathModeProvider(lang)` backed by `SettingsService.getPathMode/setPathMode` using the key `path_mode_<lang>`. Implemented as a lambda-based `FutureProvider.autoDispose.family` rather than a `FamilyAsyncNotifier` because `FamilyAsyncNotifier` does not exist in Riverpod 3.x. The toggle uses `SegmentedButton<String>` in `PathSection`.
+2. **Path overview screen** — `PathOverviewScreen` with per-level progress rings, reached via `kRoutePathOverview = 'path-overview'`. Language is passed as `GoRouterState.extra` (a bare `String`), consistent with how other simple-argument screens work in this codebase.
+3. **Save-as-list** — `SaveAsListButton.showSaveDialog` creates/deduplicates lists via `VocabListRepository.createListFromWords`. Duplicate detection is name + language. `ProviderScope.containerOf(context).read(...)` accesses Riverpod from the static helper without a `WidgetRef`.
+4. **Learned state (schema v8)** — `markLearned`, `watchLearnedCountInBand`, `watchLearnedCountInList` added to the abstract `VocabRepository` interface so the overview screen and Learn tab can access them without depending on the concrete Drift implementation.
+5. **Learn tab list filtering** — My Lists shows `source == 'user'` lists scoped to `dictLang`; Guided Lists shows `source != 'user'` lists for the same language. Filtering is done locally in `LearnScreen.build` from the full list stream rather than adding a new family provider, keeping provider count manageable.
+
+**Rationale:** Keeping the learned state in `vocab_entries.learned_at` (instead of a separate progress table) means path progress and vocabulary share one source of truth. The `markLearned` call in `LessonFlowNotifier.saveAndFinish` follows the same word-by-word loop already used for `add`, so the transaction cost is minimal.
+
+**Alternatives considered:** Storing learned state in `path_progress_entries` — rejected because it would require a join to count learned words per vocabulary list. A separate `FamilyAsyncNotifier` for `pathMode` — rejected because Riverpod 3.x removed the `FamilyAsyncNotifier` base class.
+
+**Follow-up:** The pack-not-installed card in `PathSection` shows a generic message without the language name. If a language-name lookup from the pack manager proves useful, it can be added in a later round.
+
+## Round 18 / Item 0 — Design audit (2026-11-22)
+### Changed
+- word_detail_screen.dart: Fraunces headword in AppBar title (headlineMedium, w700)
+- language_card.dart: surfaceContainerHighest card body, 3dp primaryContainer left accent band via inner Container+Border
+- translate_screen.dart: Card-wrapped language pickers with surfaceContainerHighest, FilledButton for Translate, FilledButton.tonal for model download, Card-wrapped Output
+- app_shell.dart: reinforced SafeArea on _DictionarySegmentedBar so status-bar inset is respected even if outer SafeArea is absorbed
+### Already compliant
+- LearnScreen, SettingsScreen (D3 cards), PracticeScreen (all modes), SessionSummaryScreen,
+  BrowseScreen, ExploreScreen, CategoriesScreen, HistoryScreen, KanaChartScreen,
+  KanaTrainerScreen, VocabScreen, AboutScreen
+
+---
+
+## 2026-11-22 — Round 18b: completion of missing Round 18 items
+
+**Decision:** Implemented all items identified as NOT DONE in the Round 18b audit.
+
+**0a Translate tab — history as cards:** `_buildHistory` now wraps each `ListTile` in a `Card(color: surfaceContainerHighest)` matching the language-picker and output-box style on the same screen.
+
+**0a Word detail — add-to-list button:** `_AddToListButton` added to the AppBar alongside `AddVocabButton`. On tap it calls `vocabRepository.findByWord`; if no entry exists it auto-adds one, then opens `AddToListSheet`. This covers the "add already-saved word to a different list" case that `AddVocabButton` alone does not.
+
+**0b Widget test:** `app_shell_segmentedbar_test.dart` verifies that the three segmented-bar labels (Explore, Browse, History) render without RenderFlex overflow at 360 × 800 dp with a 1.3× outer text scale. Tests the `TextScaler.noScaling` pattern directly rather than via the full `AppShell` + GoRouter stack (which caused `pumpAndSettle` hangs in the test runner).
+
+**1c Lesson descriptions — start screen:** `LessonScreen` AppBar now shows a two-line title during the learn step: the unit name + lesson number on line 1, and `PathLesson.descriptionFor(args.unitName, args.words)` on line 2 (`bodySmall`, single-line ellipsis). Quiz and Summary steps retain their single-line titles.
+
+**2a Save unit as list:** `PathUnitTile` now has a compact `playlist_add_outlined` `IconButton` next to the unit name heading. Tapping it calls `SaveAsListButton.showSaveDialog` with all words from all lessons in the unit.
+
+**2b Save category as list:** `CategoryDetailScreen` watches `categoryHeadwordsProvider` to obtain the headword list and renders a `playlist_add_outlined` AppBar action when headwords are loaded and `dictLang != 'en'`.
+
+**2c "Already saved — open" action:** `SaveAsListButton.showSaveDialog` now shows an "Open" `SnackBarAction` when `result.alreadyExisted == true`. The action calls `GoRouter.of(context).goNamed(kRouteLearn)` to navigate to the Learn tab where the list is visible.
+
+**Save-as-list API change:** `SaveAsListButton.showSaveDialog` `words` parameter changed from `List<PathWord>` to `List<({String headwordText, String englishGloss, int? freqRank})>` — the same record type accepted by `VocabListRepository.createListFromWords`. Callers (`PathLessonTile`, `PathUnitTile`, `CategoryDetailScreen`) now do the conversion themselves.
+
+**Two-way sync tests:** Three tests added to `vocab_repository_test.dart` (group "markLearned — two-way sync"). They use a real in-memory `UserDatabase` to verify: (1) `markLearned` increments `watchLearnedCountInBand`; (2) `markLearned` increments `watchLearnedCountInList` when the entry is in the list; (3) `markLearned` on a word not in the list leaves the list count at 0. These tests also uncovered a bug in `DriftVocabRepository.markLearned`: the `insertOnConflictUpdate(ON CONFLICT("id"))` path conflicts with the unique-triple constraint when the row already exists. Fixed by switching the first step to `InsertMode.insertOrIgnore` (creates the row only if absent; UPDATE in the second step then sets `learned_at` unconditionally).
+
+**Test totals:** 773 pass, 2 pre-existing failures in `translate_tts_test.dart` (unrelated to this round).
+
+**Alternatives considered:** A list-detail screen for the "Open" action — rejected; no such screen exists yet and navigating to the Learn tab is sufficient. Full GoRouter + AppShell for the segmented-bar test — rejected after a 10-minute test timeout; the pattern-level test is equivalent and far faster.
+
+---
+
+## 2026-11-22 — Round 18c: visual fixes from phone screenshots
+
+**Decision:** Implemented six visual fix items. Rule: tokens/components only, no new hardcoded colors in widget code.
+
+**Item 1 — Path nodes locked state:** `PathLessonNode.locked == true` now sets the center child to ONLY a lock icon using the `notStarted` muted body/ring colors. The old `Opacity(0.45) + Stack` overlay is removed — it caused the lesson number to bleed through, creating visual ambiguity. `path_lesson_node_test.dart` now has 5 widget tests covering all four states (completed/next/notStarted/locked, plus locked-next). The T6 test in `path_winding_view_test.dart` is updated to use `pathMode: 'free'` since in guided mode lesson 2 is correctly locked and shows only the lock icon — the test premise "not-started shows number" only holds when no lessons are locked.
+
+**Item 2 — Path content:** `PathLevelSection` title now appends the descriptive name from `kPathLevelNames` (e.g. "Level 1 — First Steps"). `PathUnitTile` shows a one-line preview below the unit name: word count + first three word texts from the first lesson (e.g. "14 words · bank, house, door").
+
+**Item 3 — Guided/Free toggle:** Already done in Round 18 — the Free segment already had `Icons.lock_open_outlined`. No change.
+
+**Item 4 — Learn tab:** `_LearnTile` and `_ListCard` are now wrapped in `Card(color: surfaceContainerHighest)` matching `JapaneseSectionCard`. The Guided Lists section is always shown (not hidden when empty); empty state shows the string `learnGuidedListsEmpty`. `AppBarTheme(surfaceTintColor: Colors.transparent)` added to both light and dark `ThemeData` so AppBars do not pick up a tinted elevation color on scroll.
+
+**Item 5 — Word card:** Six named language accent color constants (`kLangDE` saffron, `kLangES` vermilion, `kLangFR` cobalt, `kLangIT` plum, `kLangNL` sky, `kLangJA` sakura) added to `app_colors.dart`. The map `kLanguageAccentColorValues` added to `constants.dart`. `LanguageCard` left-strip now uses the per-language accent color (falls back to `primaryContainer` for 'en'). A one-line sense label (muted, italic, ellipsis) is shown next to the language badge. Compare and add-to-list AppBar buttons moved to a `PopupMenuButton` overflow menu; the AppBar keeps only the bookmark (AddVocabButton) and speaker buttons. The `_AddToListButton` widget class is replaced by the top-level `_openAddToListSheet` function called from both the button and the popup handler.
+
+**Item 6 — Translate:** Source input field is now wrapped in `Card(color: surfaceContainerHighest)` with a borderless `TextField` inside, matching the language-picker and output cards. Golden files for `LearnScreen` and `PathWindingView` regenerated to match the new visuals.
+
+**Test totals:** 778 pass, 2 pre-existing failures in `translate_tts_test.dart` (unrelated to this round).
+
+## 2026-11-23 — Japanese input and output in Translate
+
+**Decision:** Add Japanese to both Translate selectors. When Japanese is the source, convert ASCII romaji to hiragana before on-device translation; preserve kana and kanji input unchanged. When Japanese is the target, use the configured Japanese display mode and show a kana reading only when it is available from the Japanese pack (or the result is already kana).
+
+**Rationale:** ML Kit does not reliably interpret romanized Japanese, while the app already supports Japanese display preferences and reading lookups. A small pure-Dart converter avoids another dependency. Not deriving readings for unknown kanji avoids presenting guessed linguistic data.
+
+**Alternatives considered:** Sending romaji directly to ML Kit — rejected because the input is not reliably recognized as Japanese. Guessing a reading from the kanji — rejected because kanji readings are ambiguous.
+
+**Follow-up:** Japanese pack coverage determines whether machine-translated Japanese headwords can show a reading; sentence results without a pack reading remain in the returned script.
+
+## 2026-11-23 — Translate model readiness and retries
+
+**Decision:** Check installed ML Kit models for both the selected source and target languages. Download each missing model with a two-minute timeout, refresh status after the attempt, and keep failures visible with a retry action.
+
+**Rationale:** On-device translation requires language models for the selected pair. Checking only the target could let Japanese-source translations reach ML Kit without its model. A bounded download prevents an indefinite spinner, while status refresh handles downloads that finish but are not immediately reflected by the manager.
+
+**Alternatives considered:** Downloading only the target model — rejected because the source model may also be missing. Retrying silently — rejected because the user needs to know when translation remains unavailable.
+
+**Follow-up:** Verify model readiness and offline behavior on Android with actual ML Kit downloads; widget tests use a fake service.
+
+## 2026-11-23 — Scrollable typing practice questions
+
+**Decision:** Typing-practice prompts, input, and answer feedback share a scrollable region. The Check/Next action stays in a safe-area footer so it remains reachable for long prompts and feedback.
+
+**Rationale:** Long definitions and incorrect-answer feedback can exceed a phone's available height. Scrolling avoids vertical overflow without truncating learner content, while a fixed footer keeps progression available.
+
+**Alternatives considered:** Clamping the prompt or expected-answer text — rejected because it hides vocabulary context. Keeping all controls in a single non-scrollable column — rejected because tall content can overflow.
+
+**Follow-up:** Validate long prompts and wrong-answer progression at phone-sized layouts in the widget test; verify on device.
+
+## 2026-11-23 — Repeating practice rounds
+
+**Decision:** Practice route scopes its notifier per navigation push. The summary screen's Done action resets the completed deck to card 1 with fresh answer flags and zeroed counts; it retains each entry's latest saved SRS state. The AppBar back button remains the exit path.
+
+**Rationale:** A completed notifier must not leak into a later route instance, and learners need an immediate repeat path even when SRS has scheduled those cards for a future review. Reading the latest persisted entry before each SRS update prevents repeated rounds from calculating against stale review state.
+
+**Alternatives considered:** Rebuild only from the due queue — rejected because immediately reviewed cards are intentionally not due yet. Popping on Done — rejected because it cannot start another round without an extra navigation step.
+
+**Follow-up:** Reopening Practice creates a fresh route-scoped session and follows the normal due/new selection rules; Done on the completed screen repeats the exact deck immediately.
+
+## 2026-11-23 — Practice batching and cycle replay
+
+**Decision:** Practice sessions use batches of 10, 20, or 30. After a batch, Done loads remaining due/new entries from the selected pool; reviewed entries have their SRS state persisted before leaving the batch. When the pool is exhausted, the session replays its completed cycle in the same batch size. A previously saved cap of 50 falls back to the default of 20.
+
+**Rationale:** Replaying a just-completed batch skips remaining vocabulary, while loading every entry at once defeats the selected batch size. Keeping a cycle snapshot allows a learner to continue through the remaining pool and then repeat the full cycle without weakening SRS eligibility during the active cycle.
+
+**Alternatives considered:** Repeating the exact current batch after every Done — rejected because unreviewed entries are skipped. Resetting SRS dates to make reviewed cards immediately due — rejected because it corrupts the spaced-repetition schedule.
+
+**Follow-up:** Reopening an unfinished route uses the repository's due/new selection and naturally skips cards whose SRS state has moved them out of today's queue.
+
+## 2026-11-23 — Guided-list promotion and checked lesson words
+
+**Decision:** Saving a path unit/category reuses a same-named list, updates its source to `path` or `category`, and adds missing entries. A lesson card's flipped side includes a Mark as learned action that saves the word and learned timestamp immediately; it is available in the vocabulary/practice pool from either path mode.
+
+**Rationale:** Returning early for a duplicate list left user-created lists under My Lists and omitted newly selected words. Saving checked lesson words immediately makes them available to practice without waiting for the end-of-lesson quiz; Guided and Free lessons use the same flow.
+
+**Alternatives considered:** Creating a second list for the same unit/category — rejected because it duplicates the user's saved list. Waiting until quiz completion to save checked words — rejected because Free-path learners need immediate trainer access.
+
+**Follow-up:** The lesson quiz continues to include the full lesson as part of the existing guided progression; checked words also enter the shared vocabulary pool immediately.
+
+## 2026-11-23 — Flippable learning-path cards
+
+**Decision:** The learn-step state tracks the current card's face. The front shows the headword, Japanese reading when applicable, and part of speech; tapping the card reveals its existing English gloss and category when available. Advancing creates the next card face-up. The existing final-card transition to the lesson quiz remains unchanged.
+
+**Rationale:** New lesson vocabulary should be revealed on demand without embedding quiz input in the learn card. Keeping the flip flag in lesson state makes advancing reset the face reliably.
+
+**Alternatives considered:** Showing the gloss on the front — rejected because it defeats active recall. Replacing the existing lesson quiz — rejected because this request only changes the learn-card presentation.
+
+**Follow-up:** PathWord does not currently carry examples or free-form notes, so the back shows only the model's available gloss and category.
+
+## 2026-11-23 — Learning-path card meanings and Japanese display
+
+**Decision:** Populate lesson words with the English gloss of their first sense-ranked linked concept. Show the gloss as the primary card-back content and the category as a secondary chip. Render Japanese headwords through the shared display-mode helpers.
+
+**Rationale:** PathWord already carries concept-linked vocabulary and category data, but its repository did not include `concept.gloss_en`; the card could therefore appear blank except for its category. Reusing the shared Japanese formatter keeps lesson cards consistent with dictionary and translation cards.
+
+**Alternatives considered:** Picking an arbitrary linked sense — rejected in favor of `sense_rank`. Showing romaji regardless of preference — rejected because the setting must govern all Japanese displays.
+
+**Follow-up:** Examples and notes are not present in PathWord and remain out of scope until the path data model includes sourced fields for them.
+
+## 2026-11-23 — Category lookup isolate arguments
+
+**Decision:** Copy database paths into local string variables before calling `Isolate.run`; the closure receives only those paths and scalar query parameters, never repository state or open SQLite handles.
+
+**Rationale:** An instance-field read inside the closure implicitly captured `SqliteCategoryRepository`, whose FFI database handles cannot cross isolate boundaries.
+
+**Alternatives considered:** Run the production category query synchronously — rejected because the indexed file-backed query is intentionally offloaded to avoid blocking the UI.
+
+## 2026-11-23 — Multiple-choice quiz layout
+
+**Decision:** Keep multiple-choice prompts and options in a scrollable region, and pin the answer-dependent Next action below it inside the safe area.
+
+**Rationale:** Long definitions and answer feedback can exceed a phone's available height. A scrollable question area prevents overflow while the fixed action remains reachable after either answer.
+
+**Alternatives considered:** Put Next at the end of the scrollable content — rejected because it can remain below the viewport after answering.
+
+## 2026-11-23 — Cellular translation-model downloads
+
+**Decision:** Require Wi-Fi for ML Kit model downloads by default. Persist a Translate-screen opt-in that allows cellular downloads and pass the inverse preference as `isWifiRequired` for every managed language.
+
+**Rationale:** Translation models can be large, so users should explicitly choose whether they may consume mobile data. Download errors and timeouts show actionable retry guidance without exposing raw platform exception text.
+
+**Alternatives considered:** Always allow cellular downloads — rejected because it can consume data unexpectedly. Block cellular use without an opt-in — rejected because the user needs a clear way to choose.
+
+## 2026-11-23 — Automatic translator source detection
+
+**Decision:** Add ML Kit language identification for the seven supported translator languages. Auto-detect is selectable from the source dropdown; Kana/kanji resolve to Japanese directly, while short, weak, undetermined, or unsupported results retain the last resolved source. The detected-language chip locks the current result as a manual choice. If source and target would match, the target moves to the previous source when possible, otherwise English (or German when the source is English).
+
+**Rationale:** Identification remains on-device and debounced so typing does not block the UI. Japanese script checks avoid misclassifying kana/kanji, while the confidence threshold and explicit override reduce errors for ambiguous text and romaji.
+
+**Alternatives considered:** Detect every keystroke — rejected because it wastes work and can update mid-composition. Guessing Japanese from romaji — rejected because Latin-script romaji is ambiguous across the supported languages.
+
+**Follow-up:** Verify device-side ML Kit behavior on Android, especially low-confidence text and romanized Japanese; use the detected chip or source dropdown for manual correction.
+
+## 2026-11-23 - Compact learning-path preview
+
+**Decision:** Keep level trails collapsed by default and show up to four lessons, beginning at the next incomplete lesson, in the active level. The level header expands or collapses the full trail; Continue opens the next lesson without changing the preview state.
+
+**Rationale:** A compact preview keeps the Learn tab usable on phone screens while retaining immediate access to the full path and the active lesson.
+
+**Alternatives considered:** Expand the current level by default - rejected because long trails dominate the tab. Expand the level as a side effect of Continue - rejected because navigation does not require changing the user's view state.
+
+## 2026-11-23 - Translator vocabulary destination
+
+**Decision:** The Translate result's primary save action stores the translation as a vocabulary entry in the target language, with the source text as its back-side meaning. A nearby menu offers saving the source-side entry instead. Japanese entries store canonical text and use the shared Japanese reading/display behavior.
+
+**Rationale:** The translated word is the default front of a useful vocabulary card, and the source text supplies its reverse side without requiring an extra lookup or guessed meaning.
+
+**Alternatives considered:** Save only non-English source words - rejected because it cannot add the just-translated target word. Store formatted Japanese display text - rejected because settings-dependent presentation should not become persistent vocabulary data.
+
+## 2026-11-23 - Keyboard-safe path list naming
+
+**Decision:** The path list-name sheet requests focus after mounting, constrains its scroll viewport to the screen area above the keyboard, and scrolls the Save action into view when keyboard insets change.
+
+**Rationale:** On compact screens the title, name field, and Save action can exceed the remaining height. A constrained scroll viewport lets the focused field and submit action remain reachable without overflow.
+
+**Alternatives considered:** Keep only bottom inset padding - rejected because it adds scroll space but does not reduce the viewport occluded by the keyboard. Shrink the Save control - rejected because it would reduce accessibility touch size.
+
+## 2026-11-23 — Group Translator vocabulary by language pair
+
+**Decision:** Translator saves use a dedicated list per source/known language and target language. `vocab_lists.language` remains the target/headword language, while schema v9 adds nullable `source_language`. Learn groups these lists by source language and shows each target list beneath it. Source-side saves from the Translator remain in the same pair list.
+**Rationale:** A language-only list key mixes translations with different directions, while storing both pair codes makes them independently visible and practiceable. Existing lists retain a null source language and keep their current behavior.
+**Alternatives considered:** Encode the pair in the list name only — rejected because names are user-editable and cannot reliably drive grouping or membership validation. Add pair metadata to every vocab entry — rejected because one saved entry can belong to multiple source-language lists.
+**Follow-up:** Translation lists should remain separately selectable in practice; entry-level source/target presentation can be refined if pair-specific practice labels are added later.
+
+## 2026-11-24 — Custom vocabulary cards in language-pair lists
+
+**Decision:** Bump the user database to schema v10 with nullable `word_type` and `example_sentence` columns. Custom cards store the target word as the headword, the known/source word as its gloss, and reuse the existing category and definition columns. Saving creates or reuses the corresponding source-to-target list and preserves existing review state.
+**Rationale:** The existing pair-list schema already supports independent practice by source and target language. Keeping the target word as the headword makes custom entries available to existing vocabulary and practice flows; dedicated nullable columns retain the two optional fields without encoding them into notes.
+**Alternatives considered:** Put word type and example sentence into the free-form note — rejected because they would not remain separately queryable or displayable. Create a separate custom-card table — rejected because it would duplicate vocabulary and spaced-repetition membership behavior.
+**Follow-up:** Existing v9 databases receive the two nullable columns during the v9-to-v10 migration.
+
+## 2026-11-23 — Disambiguate vocabulary language pairs
+
+**Decision:** Vocabulary pair selectors display both source and target language names. Selecting a pair clears stale language/category filters and scopes list contents, statistics, and the practice-start context to that list. The `All` filter continues to show the combined vocabulary overview.
+**Rationale:** Translator lists can share a target while coming from different source languages, so target-only labels are ambiguous. List-scoped statistics must match the cards that will enter practice.
+**Alternatives considered:** Keep target-only labels and rely on list order — rejected because duplicate targets remain indistinguishable. Replace the chips with a nested picker — rejected because explicit source-to-target labels provide the needed context with less navigation.

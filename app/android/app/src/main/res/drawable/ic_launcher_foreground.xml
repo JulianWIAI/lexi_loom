@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Adaptive icon foreground layer — Lexi Loom placeholder.
+  108dp × 108dp canvas; safe zone is the inner 72dp (18dp inset on each side).
+  Uses the Material "translate" icon path scaled to fill the safe zone.
+  Replace with a production asset before publishing.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!--
+      Translate icon (Material Symbols), scaled and centred inside the 72dp safe
+      zone.  Original 24×24 path scaled ×3 and shifted by (18, 18) to centre it.
+    -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="
+M54.61,63.21l-7.62,-7.53 0.09,-0.09
+c5.22,-5.82 8.94,-12.51 11.13,-19.59L51,36V24H30v-6H24v6H3v5.97h33.51
+C34.5,35.76 31.32,41.25 27,44.05
+c-2.79,-3.06 -5.1,-6.43 -6.93,-9.95h-6
+c2.19,4.89 5.19,9.51 8.94,13.68L7.73,63.06 12,67.5l15,-15 9.33,9.33 2.28,-6.12z
+M73.5,42h-6L52.5,78h6l3.36,-9h14.25L79.5,78h6L73.5,42z
+M65.64,63l4.86,-13 4.86,13H65.64z" />
+</vector>
