@@ -36,6 +36,8 @@ import gzip
 import json
 import sqlite3
 import sys
+import time
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -45,6 +47,7 @@ from pipeline.entry_utils import stable_entry_key
 from pipeline.form_of_detector import is_form_of, is_first_sense_primary
 from pipeline.frequency_loader import load_frequency_file
 from pipeline.normalizer import text_sort, text_unaccented
+from pipeline.romaji_converter import extract_reading, extract_romaji
 from pipeline.tatoeba_index import TatoebaIndex
 
 # Number of distinct headwords marked is_core per language.
@@ -62,6 +65,13 @@ FREQ_ROLLUP_MIN_OWN_SHARE: float = 0.10
 # double-counting (both parent and independent headword accumulating the same mass).
 AMBIG_INDEP_CAP_FLOOR: float = 0.02
 
+# R8-specific cap floor: used when a word is BOTH an independent headword AND a
+# form-of key (e.g. FR "est" = noun "east" + form of "être").  Its raw frequency
+# is overwhelmingly from the verb conjugation, so the cap must be much tighter
+# than the general floor to push it below rank 300.  At 0.5%, "est" drops from
+# rank ~1 (inflated) to rank ~400, well outside the core top-300.
+R8_INDEP_CAP_FLOOR: float = 0.005
+
 # All languages are extracted from the single English Wiktextract dump.
 # English Wiktionary contains headword entries for many languages
 # (e.g. the page "Bank (German)" gives lang_code='de' with IPA and gender).
@@ -73,6 +83,7 @@ _DUMP_FILE: dict[str, str] = {
     'fr': 'kaikki_en.jsonl.gz',
     'nl': 'kaikki_en.jsonl.gz',
     'it': 'kaikki_en.jsonl.gz',
+    'ja': 'kaikki_en.jsonl.gz',
 }
 
 # Frequency file for each language (hermitdave/FrequencyWords).
@@ -83,6 +94,10 @@ _FREQ_FILE: dict[str, str] = {
     'fr': 'freq_fr.txt',
     'nl': 'freq_nl.txt',
     'it': 'freq_it.txt',
+    # Japanese: OpenSubtitles-based, pre-segmented by MeCab (hermitdave 2016).
+    # Top entries are single-kana particles; usable at the word level after
+    # those are filtered by entry-level POS/content checks.
+    'ja': 'freq_ja.txt',
 }
 
 # Map language code to the article derived from each gender tag.
@@ -97,6 +112,8 @@ _GENDER_TO_ARTICLE: dict[str, dict[str, str]] = {
     # context, not gender alone — not derivable from Wiktextract tags.
     # Store gender only; leave article NULL.  See DECISIONS.md.
     'it': {},
+    # Japanese: no grammatical gender or articles.
+    'ja': {},
 }
 
 # Map long gender tag names to single-letter codes stored in lemma.gender.
@@ -625,7 +642,7 @@ def _resolve_fo_winners(
     raw_freq: dict[str, tuple[int, int]],
     lemma_words: set[str],
     priors: dict[str, str],
-) -> dict[str, str]:
+) -> tuple[dict[str, str], dict[str, int], set[str]]:
     """Resolve the multi-valued form→targets map to a single winner per form.
 
     Winner selection priority:
@@ -648,7 +665,13 @@ def _resolve_fo_winners(
         priors:      Manual overrides: {form_lower: winner_lemma_lower}.
 
     Returns:
-        Single-valued {form_lower: winner_lemma_lower}.
+        Tuple of:
+          - form_of_map: single-valued {form_lower: winner_lemma_lower}
+          - u_counts: {candidate_lower: U_score} used to pick winners
+          - borderline_forms: set of forms where the top-2 U ratio is < 3.0,
+            the form has >1 candidate, and the form is not in priors.  These
+            forms receive proportional frequency credit instead of winner-takes-all
+            in _recompute_freq_ranks.
     """
     # Phase 1: compute U(p) for each candidate lemma.
     # U(p) = p's own raw count + counts from p's UNAMBIGUOUS forms
@@ -657,19 +680,47 @@ def _resolve_fo_winners(
 
     for form, targets in fo_multi.items():
         unique = list(dict.fromkeys(targets))  # deduplicate, preserve order
-        if len(unique) == 1:
-            # Unambiguous: this form contributes its full count to u_counts[target].
+        if len(unique) == 1 and form not in lemma_words:
+            # Unambiguous form that is NOT an independent headword: credit the
+            # target.  Lemma-words forms (independent headwords) keep their own
+            # frequency via the guard in _recompute_freq_ranks and must NOT
+            # inflate the U score of their target — otherwise the inflated U
+            # cascades to wrong winners for other ambiguous forms (e.g. 'caso'
+            # having 148k count would inflate U(casar) so it wins 'casados'
+            # over 'casado', misattributing frequency).
             cnt = raw_freq.get(form, (0, 0))[1]
             u_counts[unique[0]] = u_counts.get(unique[0], 0) + cnt
 
-    # Add every candidate's own raw count.
+    # Add every candidate's own raw count — iterate a set to count each once.
+    # Using a set here (not iterating fo_multi.items()) prevents inflating
+    # u_counts when the same candidate appears under multiple forms.
+    #
+    # Exception (R8 — independent homograph cap): when a candidate string is
+    # ALSO present in fo_multi as a form-of key (e.g. FR "est" = noun "east"
+    # AND form of "être"), its raw count is dominated by the parent-form usage.
+    # Adding that count to U would inflate U("est") to 7M, making it appear as
+    # frequent as "être" itself and poisoning winner selection for other forms.
+    # Instead, give it only a small floor so the candidate stays in the race
+    # without stealing mass from the real winner.
     all_cands: set[str] = {t for targets in fo_multi.values() for t in targets}
     for cand in all_cands:
-        own = raw_freq.get(cand, (0, 0))[1]
-        u_counts[cand] = u_counts.get(cand, 0) + own
+        if cand in fo_multi:
+            # R8: own string is itself a form-of key — cap instead of adding.
+            # Use the tighter R8_INDEP_CAP_FLOOR (0.5%) to keep these words
+            # out of core top-300 even when their raw count is very high.
+            form_count = raw_freq.get(cand, (0, 0))[1]
+            floor_val = max(1, int(R8_INDEP_CAP_FLOOR * form_count))
+            u_counts[cand] = max(u_counts.get(cand, 0), floor_val)
+        else:
+            own = raw_freq.get(cand, (0, 0))[1]
+            u_counts[cand] = u_counts.get(cand, 0) + own
 
     # Phase 2: resolve each entry to a single winner.
     result: dict[str, str] = {}
+    # Borderline forms: ambiguous (>1 candidate), not in priors, U ratio < 3:1.
+    # These receive proportional credit in _recompute_freq_ranks.
+    borderline_forms: set[str] = set()
+
     for form, targets in fo_multi.items():
         unique = list(dict.fromkeys(targets))
         if len(unique) == 1:
@@ -681,41 +732,84 @@ def _resolve_fo_winners(
             # Pick the candidate with the highest U score; break ties by raw freq.
             winner = max(unique, key=lambda t: (u_counts.get(t, 0), raw_freq.get(t, (0, 0))[1]))
             result[form] = winner
+            # Check whether the top-2 U ratio is below the confidence threshold.
+            # Forms below 3:1 are ambiguous enough to warrant proportional credit.
+            ranked = sorted(unique, key=lambda t: u_counts.get(t, 0), reverse=True)
+            u_top = u_counts.get(ranked[0], 0)
+            u_second = u_counts.get(ranked[1], 0) if len(ranked) > 1 else 0
+            ratio = u_top / u_second if u_second > 0 else float('inf')
+            if ratio < 3.0:
+                borderline_forms.add(form)
 
-    return result
+    return result, u_counts, borderline_forms
 
 
 def _recompute_freq_ranks(
     raw_freq: dict[str, tuple[int, int]],
     form_of_map: dict[str, str],
     lemma_words: set[str],
+    *,
+    fo_multi: dict[str, list[str]] | None = None,
+    borderline_forms: set[str] | None = None,
+    forced_redirects: set[str] | None = None,
+    cap_noun_only: set[str] | None = None,
 ) -> dict[str, int]:
     """Adjust frequency counts for form-of words and return new rank mapping.
 
     For each form-of word found in the frequency list, its count is added to
-    the target lemma's count under two conditions:
+    the target lemma's count under five conditions:
 
-    Unambiguous forms (the form word has NO independent headword entry):
+    R8 — Independent homograph in fo_multi (form IS in lemma_words AND IS in
+        fo_multi):
+        The form string is both a real headword AND a form-of key (e.g. FR "est"
+        = noun "east" + form of "être").  Its raw frequency is dominated by the
+        parent-form usage.  Cap the headword at R8_INDEP_CAP_FLOOR × count
+        and credit the full count to the target.  Applied BEFORE the independent-
+        headword guard so the guard never fires for these words.
+
+    Independent headword (form IS in lemma_words AND NOT in fo_multi AND NOT a
+        forced redirect AND NOT a capitalized-noun-only word):
+        Keep full credit; do NOT redirect.  This prevents a rare lemma from
+        inheriting mass from a common homograph (e.g. banco → bancar).
+
+    Capitalized-noun-only form (R7 — form IS in lemma_words AND cap_noun_only):
+        The noun's adjusted count is capped at AMBIG_INDEP_CAP_FLOOR × form_count
+        to prevent the capitalized noun from absorbing verb frequency.  The verb
+        (target) receives the credit unconditionally.
+
+    Borderline proportional forms (form is in borderline_forms AND NOT in lemma_words):
+        Instead of winner-takes-all, split the form's frequency proportionally
+        among all candidates in fo_multi[form] by their own raw frequency weight.
+        Falls back to winner-takes-all when total candidate raw frequency is 0.
+
+    Unambiguous forms (form NOT in lemma_words, not borderline):
         Always credited to the parent. The form word is removed from the
         ranking so the parent's adjusted count captures the full usage.
 
-    Ambiguous forms (the form word ALSO has an independent headword entry h):
-        h's adjusted count is capped at max(U(h), AMBIG_INDEP_CAP_FLOOR × count)
-        to prevent double-counting.  The parent p receives the credit only when
-        p's own evidence satisfies:
-            U(p) >= FREQ_ROLLUP_MIN_OWN_SHARE * count(form_word)
-        where U(p) = p's own raw count + counts from p's unambiguous forms.
-        This prevents a rare lemma from inheriting a huge count from a
-        common homograph (e.g. forzare <- forza, sein <- seine).
-
     Args:
-        raw_freq:    {word_lower: (rank, count)} from load_frequency_file.
-        form_of_map: {form_lower: target_lemma_lower} — single-valued, resolved.
-        lemma_words: Set of word strings with at least one non-form-of entry.
+        raw_freq:         {word_lower: (rank, count)} from load_frequency_file.
+        form_of_map:      {form_lower: target_lemma_lower} — single-valued, resolved.
+        lemma_words:      Set of word strings with at least one non-form-of entry.
+        fo_multi:         Multi-valued form map (needed for proportional credit).
+                          Required when borderline_forms is non-empty.
+        borderline_forms: Set of forms where U ratio < 3:1; receive proportional credit.
+        forced_redirects: Forms that override the independent-headword guard:
+                          even if the form is in lemma_words, it still redirects.
+                          Used for closed-class overrides from form_overrides.csv.
+        cap_noun_only:    Set of lowercase words where ALL entries are capitalized
+                          nouns (R7 rule).  These share their lowercase spelling with
+                          verb forms and need a frequency cap to prevent the noun
+                          absorbing all the verb's frequency mass.
 
     Returns:
         {word_lower: adjusted_rank}, ranks starting at 1.
     """
+    # Normalise optional parameters to empty collections.
+    fo_multi_safe: dict[str, list[str]] = fo_multi if fo_multi is not None else {}
+    borderline_forms_safe: set[str] = borderline_forms if borderline_forms is not None else set()
+    forced_redirects_safe: set[str] = forced_redirects if forced_redirects is not None else set()
+    cap_noun_only_param: set[str] = cap_noun_only if cap_noun_only is not None else set()
+
     # Phase 1: compute U(p) for all relevant words.
     # U(p) = p's own raw count + counts from p's UNAMBIGUOUS forms
     # (forms that map to p and have no independent headword).
@@ -735,28 +829,92 @@ def _recompute_freq_ranks(
     # Phase 2: build adjusted count dict.
     adjusted: dict[str, int] = {w: cnt for w, (_, cnt) in raw_freq.items()}
 
+    r7_cap_count = 0  # diagnostic counter for R7 caps applied
+
     for form_word, target in form_of_map.items():
         form_count = raw_freq.get(form_word, (0, 0))[1]
         if not form_count:
             continue
 
-        if form_word not in lemma_words:
-            # Unambiguous form: credit parent unconditionally.
+        # R7: capitalized-noun-only form shares lowercase with a verb form.
+        # Apply before the independent-headword guard so the cap takes effect
+        # even though the word is in lemma_words.
+        if form_word in lemma_words and form_word in cap_noun_only_param:
+            # Cap the noun's adjusted count at AMBIG_INDEP_CAP_FLOOR × form_count
+            # to prevent the capitalized noun from absorbing verb frequency mass.
+            cap = max(1, int(AMBIG_INDEP_CAP_FLOOR * form_count))
+            adjusted[form_word] = min(adjusted.get(form_word, 0), cap)
+            # Credit the verb (target) unconditionally.
             if target in adjusted:
                 adjusted[target] += form_count
-            # Remove the form from ranking; it has no independent entry.
-            adjusted.pop(form_word, None)
-        else:
-            # Ambiguous form: apply the U(p) >= threshold * c check.
-            u_p = u_counts.get(target, 0)
-            if u_p >= FREQ_ROLLUP_MIN_OWN_SHARE * form_count:
+            r7_cap_count += 1
+            continue
+
+        # R8: independent homograph that is also in fo_multi.
+        # e.g. FR "est" (noun "east") is in lemma_words AND in fo_multi (form of
+        # "être").  Its raw freq is dominated by être conjugation, not by "east"
+        # usage.  Cap the headword's adjusted count and credit the target so the
+        # real parent climbs to its correct rank without the headword inflating.
+        # Exception: if the word is also a forced redirect (form_overrides.csv),
+        # skip R8 and fall through to the explicit forced-redirect block below,
+        # which transfers the full count unconditionally.
+        if form_word in lemma_words and form_word in fo_multi_safe:
+            if forced_redirects is not None and form_word in forced_redirects_safe:
+                pass  # fall through to forced-redirect logic
+            else:
+                cap = max(1, int(R8_INDEP_CAP_FLOOR * form_count))
+                adjusted[form_word] = min(adjusted.get(form_word, 0), cap)
                 if target in adjusted:
                     adjusted[target] += form_count
-                # Cap the independent headword to prevent double-counting.
-                # It retains max(U(h), 2% of the form's count) in the ranking.
-                u_indep = u_counts.get(form_word, 0)
-                cap = max(u_indep, int(AMBIG_INDEP_CAP_FLOOR * form_count))
-                adjusted[form_word] = min(adjusted.get(form_word, 0), cap)
+                continue
+
+        # Item 3: independent headword guard.
+        # If the form word is a real lemma and was NOT explicitly overridden via
+        # form_overrides.csv, skip the redirect entirely — the word keeps its
+        # full frequency credit and is not rolled up into the target.
+        if form_word in lemma_words and (
+            forced_redirects is None or form_word not in forced_redirects_safe
+        ):
+            continue
+
+        # Borderline proportional credit (Item 2):
+        # Forms where the U ratio between the top-2 candidates is < 3:1 are
+        # ambiguous enough that winner-takes-all overclaims.  Split the form's
+        # frequency among all candidates proportionally by their raw counts.
+        if form_word in borderline_forms_safe and form_word not in lemma_words:
+            unique_cands = list(dict.fromkeys(fo_multi_safe.get(form_word, [target])))
+            total_cand_freq = sum(raw_freq.get(c, (0, 0))[1] for c in unique_cands)
+            if total_cand_freq > 0:
+                for cand in unique_cands:
+                    cand_own = raw_freq.get(cand, (0, 0))[1]
+                    credit = int(form_count * cand_own / total_cand_freq)
+                    if cand in adjusted:
+                        adjusted[cand] += credit
+                # Remove the form itself from the ranking (it has no independent entry).
+                adjusted.pop(form_word, None)
+                continue
+            # Fall through to winner-takes-all when total candidate raw freq is 0.
+
+        if form_word not in lemma_words:
+            # Unambiguous form (or borderline with zero candidate freq):
+            # credit parent unconditionally, remove form from ranking.
+            if target in adjusted:
+                adjusted[target] += form_count
+            adjusted.pop(form_word, None)
+        else:
+            # Ambiguous form that was forced (via form_overrides.csv) while
+            # the word is also an independent headword.  Transfer the full
+            # count to the target and remove the form from adjusted entirely
+            # (identical to the non-lemma path above).  The word's lemma row
+            # survives with no freq_rank, putting it outside core — which is
+            # correct when the override exists because the independent noun is
+            # rare and the raw count is dominated by verb conjugation.
+            if target in adjusted:
+                adjusted[target] += form_count
+            adjusted.pop(form_word, None)
+
+    if r7_cap_count:
+        print(f"  R7 cap: {r7_cap_count} capitalized-noun forms capped.")
 
     # Recompute ranks: sort descending by count, assign 1-based ranks.
     sorted_words = sorted(adjusted.items(), key=lambda kv: kv[1], reverse=True)
@@ -769,6 +927,7 @@ def _write_homograph_report(
     resolved: dict[str, str],
     out_dir: Path,
     lang_code: str,
+    lemma_words: set[str] | None = None,
 ) -> None:
     """Write homograph report and auto-fill homograph_priors.csv.
 
@@ -779,31 +938,50 @@ def _write_homograph_report(
       manual review (40 entries per language sorted by frequency).
 
     Args:
-        fo_multi:  Multi-valued map: form → [candidate, ...].
-        raw_freq:  {word_lower: (rank, count)}.
-        resolved:  Single-valued winner map from _resolve_fo_winners().
-        out_dir:   Output directory for the report file.
-        lang_code: BCP-47 code for labelling.
+        fo_multi:    Multi-valued map: form → [candidate, ...].
+        raw_freq:    {word_lower: (rank, count)}.
+        resolved:    Single-valued winner map from _resolve_fo_winners().
+        out_dir:     Output directory for the report file.
+        lang_code:   BCP-47 code for labelling.
+        lemma_words: Set of independent headword strings (lowercase).  When
+                     supplied, the Phase-1 U computation applies the same
+                     lemma_words guard as _resolve_fo_winners so displayed U
+                     scores exactly match the resolver's U scores.
     """
-    # Recompute U for reporting (same logic as in _resolve_fo_winners).
+    # Recompute U for reporting using the identical logic as _resolve_fo_winners,
+    # including the lemma_words guard so reported U values match actual winners.
+    lemma_words_safe: set[str] = lemma_words if lemma_words is not None else set()
     u_counts: dict[str, int] = {}
     for form, targets in fo_multi.items():
         unique = list(dict.fromkeys(targets))
-        if len(unique) == 1:
+        if len(unique) == 1 and form not in lemma_words_safe:
             cnt = raw_freq.get(form, (0, 0))[1]
             u_counts[unique[0]] = u_counts.get(unique[0], 0) + cnt
-    for form, targets in fo_multi.items():
-        for t in dict.fromkeys(targets):
-            own = raw_freq.get(t, (0, 0))[1]
-            u_counts[t] = u_counts.get(t, 0) + own
+    # Add each candidate's own raw count exactly once (set-based iteration).
+    # Apply the same R8 independent-homograph cap as _resolve_fo_winners so
+    # displayed U scores exactly match the resolver's decision.
+    all_cands: set[str] = {t for targets in fo_multi.values() for t in targets}
+    for cand in all_cands:
+        if cand in fo_multi:
+            # R8: own string is a form-of key — cap instead of adding own count.
+            form_count = raw_freq.get(cand, (0, 0))[1]
+            floor_val = max(1, int(R8_INDEP_CAP_FLOOR * form_count))
+            u_counts[cand] = max(u_counts.get(cand, 0), floor_val)
+        else:
+            own = raw_freq.get(cand, (0, 0))[1]
+            u_counts[cand] = u_counts.get(cand, 0) + own
 
     # Collect all ambiguous forms (>1 distinct candidate) sorted by frequency.
+    # Skip forms with zero count — they cannot affect core selection.
     ambig_forms: list[tuple[int, str, list[str]]] = []
     for form, targets in fo_multi.items():
         unique = list(dict.fromkeys(targets))
         if len(unique) < 2:
             continue
         form_count = raw_freq.get(form, (0, 0))[1]
+        if not form_count:
+            # Zero-count forms are noise — omit from report.
+            continue
         ambig_forms.append((form_count, form, unique))
     ambig_forms.sort(reverse=True)  # most frequent first
 
@@ -857,6 +1035,148 @@ def _write_homograph_report(
             winner = resolved.get(form, ranked[0])
             fh.write(f"{form:20s} | winner={winner:20s} | ratio={ratio:.1f} | "
                      f"count={form_count:,} | {cand_str}\n")
+
+
+def _load_form_overrides(curation_dir: Path, lang_code: str) -> dict[str, list[str]]:
+    """Load closed-class form→lemma overrides for *lang_code* from form_overrides.csv.
+
+    Overrides are applied before U scoring: when a form appears in this file,
+    its candidate set in fo_multi is replaced with the specified targets.  A
+    single target makes the form unambiguous; multiple targets limit the
+    candidate set for proportional credit.  An empty target list (2-column row)
+    means "keep own frequency": the form is removed from fo_multi entirely so
+    its frequency is never rolled up into any lemma.  This is useful for
+    reflexive-clitic verb forms (e.g. casarse) that would otherwise inflate
+    their base verb's rank.
+
+    File format (CSV, may contain comment lines starting with '#'):
+        lang,form[,target1[,target2,...]]
+
+    Two-column format (no targets) = "keep own frequency" / exempt from redirect.
+
+    Args:
+        curation_dir: Directory containing form_overrides.csv.
+        lang_code:    BCP-47 code of the pack being built, e.g. 'de'.
+
+    Returns:
+        Dict mapping lowercase form string to list of lowercase target strings.
+        Empty list means "exempt from redirect".
+        Returns {} if the file does not exist (graceful degradation).
+    """
+    path = curation_dir / 'form_overrides.csv'
+    if not path.exists():
+        return {}
+    result: dict[str, list[str]] = {}
+    for raw_line in path.read_text(encoding='utf-8').splitlines():
+        line = raw_line.strip()
+        # Skip comments and blank lines.
+        if not line or line.startswith('#'):
+            continue
+        parts = [p.strip() for p in line.split(',')]
+        # Format: lang,form[,target1[,target2,...]]
+        if len(parts) >= 2 and parts[0] == lang_code:
+            form = parts[1].lower()
+            targets = [t.lower() for t in parts[2:] if t.strip()]
+            if form:
+                result[form] = targets  # empty targets = "exempt from redirect"
+    return result
+
+
+def _load_homograph_gold(curation_dir: Path) -> list[tuple[str, str, str]]:
+    """Load homograph gold standard entries for regression testing.
+
+    File format (CSV, may contain comment lines starting with '#'):
+        lang,form,expected_lemma
+
+    Each row asserts that *form* should be assigned to *expected_lemma* by
+    the form-of resolution pipeline.  Used by _check_homograph_gold to print
+    PASS/FAIL for each entry after a build.
+
+    Args:
+        curation_dir: Directory containing homograph_gold.csv.
+
+    Returns:
+        List of (lang, form, expected_lemma) tuples.
+        Returns [] if the file does not exist (graceful degradation).
+    """
+    path = curation_dir / 'homograph_gold.csv'
+    if not path.exists():
+        return []
+    entries: list[tuple[str, str, str]] = []
+    for raw_line in path.read_text(encoding='utf-8').splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith('#'):
+            continue
+        parts = [p.strip() for p in line.split(',')]
+        if len(parts) >= 3:
+            lang, form, expected = parts[0], parts[1].lower(), parts[2].lower()
+            if lang and form and expected:
+                entries.append((lang, form, expected))
+    return entries
+
+
+# Verbs that must NOT appear in the top-400 of the ES frequency map.
+# These are verb infinitives that the pipeline might incorrectly promote if
+# Spanish plural nouns (casas, cosas…) lose their frequency mass to the verb.
+_ES_VERB_RANK_CHECK: frozenset[str] = frozenset({
+    'casar', 'coser', 'unir', 'idear', 'nombrar',
+    'tardar', 'maldecir', 'armar',
+})
+
+
+def _check_homograph_gold(
+    form_of_map: dict[str, str],
+    gold_entries: list[tuple[str, str, str]],
+    lang_code: str,
+    freq_map: dict[str, int],
+) -> None:
+    """Print PASS/FAIL for each gold-standard homograph assignment.
+
+    For each (lang, form, expected_lemma) tuple where lang == lang_code,
+    checks whether form_of_map assigns form to expected_lemma.  Prints a
+    summary table and lists any failures.
+
+    For ES, also checks that none of the verbs in _ES_VERB_RANK_CHECK appear
+    in the top-400 of freq_map — a sign that plural noun mass leaked into verbs.
+
+    Args:
+        form_of_map:  Single-valued resolved form→lemma map from _resolve_fo_winners.
+        gold_entries: List of (lang, form, expected_lemma) from _load_homograph_gold.
+        lang_code:    BCP-47 code of the pack being built.
+        freq_map:     {word_lower: adjusted_rank} from _recompute_freq_ranks.
+    """
+    relevant = [(f, exp) for (lg, f, exp) in gold_entries if lg == lang_code]
+    if not relevant:
+        return
+
+    passes: list[str] = []
+    failures: list[tuple[str, str, str, int]] = []  # (form, expected, got, count)
+    for form, expected in relevant:
+        got = form_of_map.get(form, '<absent>')
+        if got == expected:
+            passes.append(form)
+        else:
+            failures.append((form, expected, got, 0))
+
+    total = len(relevant)
+    print(f"  Gold check ({total} entries): {len(passes)} pass, {len(failures)} fail.")
+    for form, expected, got, _ in failures:
+        print(f"    FAIL: form={form} expected={expected} got={got}")
+
+    # ES-specific: none of the verb lemmas should rank in top 400.
+    if lang_code == 'es':
+        verb_issues: list[tuple[str, int]] = []
+        for verb in sorted(_ES_VERB_RANK_CHECK):
+            rank = freq_map.get(verb, 99999)
+            if rank <= 400:
+                verb_issues.append((verb, rank))
+        if verb_issues:
+            print(f"  WARNING: {len(verb_issues)} ES verb(s) in top-400 "
+                  f"(plural nouns may have leaked frequency to verbs):")
+            for verb, rank in verb_issues:
+                print(f"    {verb} rank={rank}")
+        else:
+            print("  ES top-400 verb check: OK (no problematic verbs in top 400).")
 
 
 def run_build_pack(
@@ -918,7 +1238,41 @@ def run_build_pack(
         pack_path.unlink()
         print(f"Removed stale {pack_path}")
 
-    print(f"Building {pack_path} …")
+    # Inherit build_id from base.db so the app's cross-pack consistency check
+    # (checkDebugBuildIds) passes when all packs are sideloaded together.
+    # Fall back to a local timestamp+UUID if base.db has no build_id (fixtures).
+    _base_meta_conn = sqlite3.connect(f"file:{base_path}?mode=ro", uri=True)
+    _base_id_row = _base_meta_conn.execute(
+        "SELECT value FROM meta WHERE key='build_id'"
+    ).fetchone()
+    _base_meta_conn.close()
+    build_id = (
+        _base_id_row[0]
+        if _base_id_row
+        else f"{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}"
+    )
+
+    # Per-phase timings recorded in a dict: phase_name -> elapsed_seconds.
+    _phase_times: dict[str, float] = {}
+    _phase_start = time.perf_counter()
+
+    def _end_phase(name: str) -> None:
+        """Record elapsed time for a named phase."""
+        now = time.perf_counter()
+        _phase_times[name] = now - _phase_start
+        # Reset the start reference by mutating the closure variable directly
+        # is not possible in Python 2 style; use a list as a mutable container.
+
+    # We track phase timing with a simple list-wrapped counter to allow
+    # mutation inside nested functions.
+    _t: list[float] = [time.perf_counter()]
+
+    def _tick(name: str) -> None:
+        """Record elapsed time for phase *name* and reset the lap timer."""
+        _phase_times[name] = time.perf_counter() - _t[0]
+        _t[0] = time.perf_counter()
+
+    print(f"Building {pack_path} …  build_id={build_id}")
 
     # --- Open databases ---------------------------------------------------
 
@@ -939,9 +1293,11 @@ def run_build_pack(
                 ("schema_version", SCHEMA_VERSION),
                 ("mode", "full"),
                 ("build_date", build_date),
+                ("build_id", build_id),
                 ("sources", f"kaikki_{lang_code}.jsonl.gz; tatoeba; freq_{lang_code}.txt"),
             ],
         )
+        _tick("open_db")
 
         # --- Step 1: load frequency data and build form-of map ---------------
 
@@ -962,6 +1318,10 @@ def run_build_pack(
         ef = EntryFilter()
         for entry in _stream_jsonl_gz(dump_path):
             if entry.get('lang_code') != lang_code:
+                continue
+            # Skip Japanese transcription stubs in pass 1 too so they never
+            # appear in ef's forms map as candidates.
+            if lang_code == 'ja' and entry.get('pos') == 'romanization':
                 continue
             ef.ingest(entry)
 
@@ -985,6 +1345,14 @@ def run_build_pack(
         heuristic_primary_total = 0   # all first-sense-primary skips
         heuristic_with_trans: list[str] = []  # those with secondary translations
 
+        # R7: track capitalized-noun-only words during Pass 2 streaming.
+        # A word is cap-noun-only when ALL entries for it in this language are
+        # both capitalized (word[0].isupper()) AND have POS == 'noun'.
+        # These share their lowercase form with verb inflections (e.g. German
+        # "schloss" lowercase could be the verb form AND "Schloss" the noun).
+        # True = still potentially cap-noun-only; False = disqualified.
+        cap_noun_tracker: dict[str, bool] = {}
+
         for entry in _stream_jsonl_gz(dump_path):
             if entry.get('lang_code') != lang_code:
                 continue
@@ -992,6 +1360,23 @@ def run_build_pack(
             pos = entry.get('pos', '').strip()
             if not word or not pos:
                 continue
+
+            # Japanese-only: 'romanization' POS entries are transcription stubs
+            # (e.g. 'neko → ねこ') that have no independent lexical content.
+            # Exclude them before any further processing.
+            if lang_code == 'ja' and pos == 'romanization':
+                continue
+
+            # Update cap_noun_tracker for every entry (skipped or not).
+            wl = word.lower()
+            if word[0].isupper() and pos == 'noun':
+                # Capitalized noun: mark as potentially cap-noun-only on first
+                # encounter; leave True for subsequent capitalized noun entries.
+                if wl not in cap_noun_tracker:
+                    cap_noun_tracker[wl] = True
+            else:
+                # Any entry that is NOT a capitalized noun disqualifies the word.
+                cap_noun_tracker[wl] = False
 
             skip, target = ef.should_skip(entry)
             if skip:
@@ -1020,6 +1405,10 @@ def run_build_pack(
             valid_entries.append((entry, ek))
 
         print(f"  Excluded {form_of_count:,} entries (form-of gloss or forms-list rule).")
+        _tick("form_of_scan")
+
+        # Build the R7 cap-noun-only set from the tracker.
+        cap_noun_only: set[str] = {wl for wl, ok in cap_noun_tracker.items() if ok}
 
         # Merge forms-list multi-valued map (all pure-inflected forms from ef).
         for f_word, candidates in ef.fo_map_multi.items():
@@ -1029,14 +1418,55 @@ def run_build_pack(
         # Build lemma_words from entries that survived the filter.
         lemma_words: set[str] = {e.get('word', '').lower() for e, _ in valid_entries}
 
+        # Apply form_overrides.csv before U scoring: replace candidate sets for
+        # closed-class forms (e.g. de: mir→ich, es: fue→[ser,ir]).
+        # Two-column entries (no targets) exempt the form from any redirect so
+        # its frequency is not rolled up into a lemma (e.g. reflexive clitics
+        # casarse/casarme that would otherwise inflate U(casar)).
+        form_overrides = _load_form_overrides(curation_dir, lang_code)
+        # Track which forms were explicitly overridden so _recompute_freq_ranks
+        # can apply forced-redirect logic even when the form is in lemma_words.
+        forced_redirects: set[str] = set()
+        n_redirect = 0
+        n_exempt = 0
+        for form_ov, targets_ov in form_overrides.items():
+            if targets_ov:
+                fo_multi[form_ov] = targets_ov  # replace candidates with override targets
+                forced_redirects.add(form_ov)
+                n_redirect += 1
+            else:
+                # Empty target = "keep own frequency": remove from redirect map.
+                fo_multi.pop(form_ov, None)
+                n_exempt += 1
+        if form_overrides:
+            parts_msg = []
+            if n_redirect:
+                parts_msg.append(f"{n_redirect} redirect(s)")
+            if n_exempt:
+                parts_msg.append(f"{n_exempt} exempt(s)")
+            print(f"  Applied {', '.join(parts_msg)} from form_overrides.csv.")
+
         # Resolve multi-valued fo_multi to single-valued form_of_map using U scores.
         priors = _load_homograph_priors(curation_dir, lang_code)
-        form_of_map = _resolve_fo_winners(fo_multi, raw_freq, lemma_words, priors)
+        form_of_map, _winner_u_counts, borderline_forms = _resolve_fo_winners(
+            fo_multi, raw_freq, lemma_words, priors
+        )
         print(f"  Form-of map: {len(form_of_map):,} entries resolved "
-              f"({sum(1 for t in fo_multi.values() if len(set(t)) > 1):,} ambiguous forms).")
+              f"({sum(1 for t in fo_multi.values() if len(set(t)) > 1):,} ambiguous forms, "
+              f"{len(borderline_forms)} borderline).")
 
         # Build the adjusted frequency map after resolving form_of_map.
-        freq_map = _recompute_freq_ranks(raw_freq, form_of_map, lemma_words)
+        freq_map = _recompute_freq_ranks(
+            raw_freq, form_of_map, lemma_words,
+            fo_multi=fo_multi,
+            borderline_forms=borderline_forms,
+            forced_redirects=forced_redirects,
+            cap_noun_only=cap_noun_only,
+        )
+
+        # Run gold-standard homograph regression check.
+        gold_entries = _load_homograph_gold(curation_dir)
+        _check_homograph_gold(form_of_map, gold_entries, lang_code, freq_map)
 
         # Count how many distinct lemmas received rolled-up frequency.
         rolled_up = sum(
@@ -1047,7 +1477,9 @@ def run_build_pack(
               f"from {form_of_count:,} form-of entries.")
 
         # Write homograph report and auto-fill priors for resolved ambiguous forms.
-        _write_homograph_report(fo_multi, raw_freq, form_of_map, out_dir, lang_code)
+        # Pass lemma_words so reported U scores match _resolve_fo_winners exactly.
+        _write_homograph_report(fo_multi, raw_freq, form_of_map, out_dir, lang_code,
+                                lemma_words=lemma_words)
 
         # --- Step 2b: compute core exclusion sets (Rules A1, A2, manual) ------
 
@@ -1093,6 +1525,7 @@ def run_build_pack(
         # pending_links: {(word_lower, pos, entry_key): [concept_id, ...]}
         pending_links = _load_pending_links(base_conn, lang_code)
         print(f"  {len(pending_links):,} unique (word, pos, entry_key) keys with concept links.")
+        _tick("pending_links")
 
         # --- Step 4: insert lemma rows and concept links ---------------------
 
@@ -1116,9 +1549,22 @@ def run_build_pack(
             gender_code, article = _extract_gender(entry)
             freq_rank = freq_map.get(word.lower())
 
-            # Compute sort and search keys.
-            t_sort = text_sort(word, lang_code)
-            t_unaccented = text_unaccented(word)
+            # Extract kana reading and romaji for Japanese; both are NULL for
+            # all other languages (Latin-script packs never populate these).
+            if lang_code == 'ja':
+                reading = extract_reading(entry)
+                romaji = extract_romaji(entry, reading)
+                # Gojuon sort: sort key is the hiragana reading (katakana
+                # converted) so entries order by pronunciation, not kanji.
+                t_sort = text_sort(word, lang_code, reading=reading)
+                # FTS search key: hiragana reading for kana-based lookup; fall
+                # back to the word string (kana headwords are their own reading).
+                t_unaccented = reading if reading else word.lower()
+            else:
+                reading = None
+                romaji = None
+                t_sort = text_sort(word, lang_code)
+                t_unaccented = text_unaccented(word)
 
             # Insert the lemma row (is_core set later after all lemmas loaded).
             cur.execute(
@@ -1126,7 +1572,7 @@ def run_build_pack(
                    (text, text_sort, text_unaccented, reading, romaji,
                     ipa, pos, gender, article, freq_rank, is_core)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)""",
-                (word, t_sort, t_unaccented, None, None,
+                (word, t_sort, t_unaccented, reading, romaji,
                  ipa, pos, gender_code, article, freq_rank),
             )
             lemma_id = cur.lastrowid
@@ -1165,6 +1611,7 @@ def run_build_pack(
         pack_conn.commit()
         print(f"\n  Inserted {lemma_count:,} lemmas, "
               f"{linked_count:,} concept links ({linked_count/max(lemma_count,1)*100:.1f}% linked).")
+        _tick("lemma_insert")
 
         # --- Step 4b: drop lemma rows with no concept link --------------------------
         # Rows that carry zero concept links cannot be shown in the word-detail screen
@@ -1199,6 +1646,7 @@ def run_build_pack(
             pack_conn, raw_freq, lang_code, curation_dir,
         )
         print(f"  {forcelist_count} forcelist entries inserted.")
+        _tick("concept_drop_forcelist")
 
         # --- Step 5: mark is_core per headword -------------------------------
 
@@ -1357,6 +1805,7 @@ def run_build_pack(
             fi_count = pack_conn.execute("SELECT COUNT(*) FROM form_index").fetchone()[0]
         pack_conn.commit()
         print(f"  form_index: {fi_count:,} rows.")
+        _tick("form_index")
 
         # --- Step 5c: lemma_relation — synonyms and antonyms -----------------
 
@@ -1400,6 +1849,7 @@ def run_build_pack(
         ).fetchone()[0]
         print(f"  lemma_relation: {syn_count:,} synonyms ({syn_resolved:,} resolved), "
               f"{ant_count:,} antonyms.")
+        _tick("lemma_relation")
 
         # --- Step 5 measurement: potential form-lookup table size -------------------
         # Count raw form rows from forms lists of core lemma entries.  This gives the
@@ -1463,12 +1913,14 @@ def run_build_pack(
             pack_conn.commit()
             print(f"  {ex_count:,} example sentences attached "
                   f"({ex_count/max(CORE_SIZE,1)*100:.1f}% of core).")
+        _tick("examples")
 
         # --- Step 7: rebuild FTS index ----------------------------------------
 
         print("  Rebuilding FTS index …")
         populate_fts(pack_conn)
         print("  FTS index ready.")
+        _tick("fts")
 
         # --- Step 8: store first-sense-primary heuristic stats in meta --------
         # validate.py reads these to report potential secondary-sense coverage
@@ -1495,6 +1947,7 @@ def run_build_pack(
         pack_conn.execute("VACUUM")
         size_mb = pack_path.stat().st_size / 1024 / 1024
         print(f"  Compacted. Final size: {size_mb:.1f} MB")
+        _tick("vacuum")
 
         # --- Step 10: R3 top-300 safeguard ------------------------------------
         print("  Checking top-300 raw-frequency coverage …")
@@ -1509,6 +1962,13 @@ def run_build_pack(
     finally:
         base_conn.close()
         pack_conn.close()
+
+    # Print per-phase timing summary.
+    total_s = sum(_phase_times.values())
+    print(f"\nBuild timings for {lang_code}  (build_id={build_id}):")
+    for phase, s in _phase_times.items():
+        print(f"  {phase:<28} {s:6.1f}s")
+    print(f"  {'TOTAL':<28} {total_s:6.1f}s")
 
     print(f"pack_{lang_code}.db written to {pack_path}")
 

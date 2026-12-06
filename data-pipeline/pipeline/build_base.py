@@ -17,10 +17,12 @@ import hashlib
 import json
 import sqlite3
 import sys
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from pipeline.category_mapper import get_all_categories, map_topics
+from pipeline.category_mapper import get_all_categories, map_wikt_categories
+from pipeline.wordnet_categories import get_wordnet_category, is_available as wn_is_available
 from pipeline.db_schema import SCHEMA_VERSION, create_base_db
 from pipeline.entry_filter import EntryFilter
 from pipeline.entry_utils import stable_entry_key
@@ -28,7 +30,7 @@ from pipeline.entry_utils import stable_entry_key
 # Languages we build packs for.  Only translation targets in this set get
 # pending_link rows, so adding a language here and rebuilding base.db is the
 # only change needed before running build-pack for that language.
-_TARGET_LANGS: set[str] = {'en', 'de', 'es', 'fr', 'nl', 'it'}
+_TARGET_LANGS: set[str] = {'en', 'de', 'es', 'fr', 'nl', 'it', 'ja'}
 
 # Language metadata rows inserted into base.db.
 _LANGUAGE_ROWS: list[dict] = [
@@ -145,7 +147,8 @@ def run_build_base(raw_dir: Path, out_dir: Path) -> None:
           * Create a concept row.
           * Insert a pending_link row for the English headword itself.
           * Insert pending_link rows for each DE/ES translation.
-      - Assign concept_category rows from the sense topics.
+      - Assign concept_category rows using WordNet first (curated + hypernym),
+        then Wiktionary structured categories as fallback.  Topics are not used.
 
     Args:
         raw_dir: Directory containing kaikki_en.jsonl.gz.
@@ -180,10 +183,15 @@ def run_build_base(raw_dir: Path, out_dir: Path) -> None:
         # --- Insert static rows -------------------------------------------
 
         build_date = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
-        # Write schema version and build timestamp to meta.
+        build_id = f"{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}"
+        # Write schema version, build timestamp, and unique run ID to meta.
         cur.executemany(
             "INSERT INTO meta(key, value) VALUES (?, ?)",
-            [("schema_version", SCHEMA_VERSION), ("build_date", build_date)],
+            [
+                ("schema_version", SCHEMA_VERSION),
+                ("build_date", build_date),
+                ("build_id", build_id),
+            ],
         )
 
         # Insert all language rows (all seven languages, not just Phase 0 three).
@@ -225,6 +233,13 @@ def run_build_base(raw_dir: Path, out_dir: Path) -> None:
               f"{len(ef._forms_to_lemma):,} form strings).")
 
         # --- Stream English Wiktextract dump --------------------------------
+
+        # Warn if WordNet is not available — categories will be incomplete.
+        if not wn_is_available():
+            print("  WARNING: NLTK WordNet not available. "
+                  "Run: pip install nltk && python -m nltk.downloader wordnet")
+        else:
+            print("  WordNet available — primary categorizer (curated + hypernym rules).")
 
         print(f"Streaming {en_dump} (this may take 20–40 minutes) …")
         concept_count = 0
@@ -304,9 +319,37 @@ def run_build_base(raw_dir: Path, out_dir: Path) -> None:
                 concept_id = cur.lastrowid
                 concept_count += 1
 
-                # Assign categories from the sense topics.
-                topics: list[str] = sense.get('topics', [])
-                for cat_key in map_topics(topics):
+                # Assign categories from the sense.
+                # Trust order (first match wins, topics intentionally excluded):
+                #   1. WordNet curated lists + hypernym rules — most precise,
+                #      not affected by noisy Wiktionary topic annotations.
+                #   2. Wiktionary sense-level categories (senses[].categories) —
+                #      exact structured category page titles like "en:Food and drink".
+                # Topics (senses[].topics) are deliberately NOT used: they cause
+                # false positives because cooking verbs, anatomy metaphors, etc.
+                # pick up topic tags that pull common words into wrong categories.
+                cat_keys: list[str] = []
+                wn_cat = get_wordnet_category(word.lower(), pos)
+                if wn_cat:
+                    cat_keys = [wn_cat]
+
+                if not cat_keys:
+                    # Wiktionary structured categories as fallback.
+                    # In the Kaikki/Wiktextract format these are plain strings
+                    # like "en:Food and drink" or "en:Fruits".  Older dump versions
+                    # used dicts with a "name" key; handle both defensively.
+                    raw_cats = sense.get('categories', [])
+                    wikt_cat_names: list[str] = []
+                    for c in raw_cats:
+                        if isinstance(c, str):
+                            wikt_cat_names.append(c)
+                        elif isinstance(c, dict):
+                            name = c.get('name', '')
+                            if name:
+                                wikt_cat_names.append(name)
+                    cat_keys = map_wikt_categories(wikt_cat_names)
+
+                for cat_key in cat_keys:
                     cat_id = cat_key_to_id.get(cat_key)
                     if cat_id is not None:
                         cc_buffer.append((concept_id, cat_id))

@@ -376,3 +376,205 @@ class TestDiscoverPacks:
     def test_empty_dir_returns_empty(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             assert _discover_packs(Path(tmp)) == []
+
+
+# ---------------------------------------------------------------------------
+# Tests for B9: lemma_relation trimming
+# ---------------------------------------------------------------------------
+
+
+def _make_pack_with_relations(path: Path, rows: list[dict],
+                               relations: list[tuple]) -> None:
+    """Create a minimal pack with lemma rows and lemma_relation entries.
+
+    Args:
+        path:      Path to create.
+        rows:      Same format as _make_pack_file.
+        relations: List of (lemma_id_offset, relation, related_text,
+                   related_lemma_id | None, sense_hint | None).
+                   lemma_id_offset is 0-based index into the rows list.
+    """
+    _make_pack_file(path, rows)
+    con = sqlite3.connect(str(path))
+    # Build a mapping from row index to actual lemma_id.
+    ids = [r[0] for r in con.execute("SELECT id FROM lemma ORDER BY id")]
+    for idx, rel, text, target_idx, hint in relations:
+        target_id = ids[target_idx] if target_idx is not None else None
+        con.execute(
+            """INSERT INTO lemma_relation(lemma_id, relation, related_text,
+               related_lemma_id, sense_hint) VALUES (?,?,?,?,?)""",
+            (ids[idx], rel, text, target_id, hint),
+        )
+    con.commit()
+    con.close()
+
+
+class TestB9LemmaRelationTrimming:
+    """B9: lemma_relation is trimmed to core-source, core-resolved-target, max 10/sense."""
+
+    def test_non_core_source_removed(self) -> None:
+        """lemma_relation rows from non-core source lemmas are dropped."""
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "pack.db"
+            dst = Path(tmp) / "app.db"
+            _make_pack_with_relations(
+                src,
+                rows=[
+                    {"text": "run",  "pos": "verb", "freq_rank": 1,   "is_core": True,  "concept_ids": [1]},
+                    {"text": "walk", "pos": "verb", "freq_rank": 500, "is_core": False, "concept_ids": [2]},
+                ],
+                # relation from non-core 'walk' (index 1) pointing to core 'run' (index 0)
+                relations=[(1, "syn", "run", 0, None)],
+            )
+            _export_pack(src, dst, external_concept_ids=set())
+            con = sqlite3.connect(str(dst))
+            lr = con.execute("SELECT COUNT(*) FROM lemma_relation").fetchone()[0]
+            con.close()
+            assert lr == 0, "Non-core source relation must be removed"
+
+    def test_non_core_target_removed(self) -> None:
+        """lemma_relation rows pointing to non-core targets are dropped."""
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "pack.db"
+            dst = Path(tmp) / "app.db"
+            _make_pack_with_relations(
+                src,
+                rows=[
+                    {"text": "run",  "pos": "verb", "freq_rank": 1,   "is_core": True,  "concept_ids": [1]},
+                    {"text": "jog",  "pos": "verb", "freq_rank": 500, "is_core": False, "concept_ids": [2]},
+                ],
+                # relation from core 'run' (0) to non-core 'jog' (1)
+                relations=[(0, "syn", "jog", 1, None)],
+            )
+            _export_pack(src, dst, external_concept_ids=set())
+            con = sqlite3.connect(str(dst))
+            lr = con.execute("SELECT COUNT(*) FROM lemma_relation").fetchone()[0]
+            con.close()
+            assert lr == 0, "Relation to non-core target must be removed"
+
+    def test_unresolved_target_removed(self) -> None:
+        """lemma_relation rows where related_lemma_id IS NULL are dropped."""
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "pack.db"
+            dst = Path(tmp) / "app.db"
+            _make_pack_with_relations(
+                src,
+                rows=[{"text": "run", "pos": "verb", "freq_rank": 1, "is_core": True, "concept_ids": [1]}],
+                # target_idx=None → related_lemma_id stays NULL
+                relations=[(0, "syn", "sprint", None, None)],
+            )
+            _export_pack(src, dst, external_concept_ids=set())
+            con = sqlite3.connect(str(dst))
+            lr = con.execute("SELECT COUNT(*) FROM lemma_relation").fetchone()[0]
+            con.close()
+            assert lr == 0, "Unresolved (NULL target) relation must be removed"
+
+    def test_core_to_core_kept(self) -> None:
+        """lemma_relation rows between two core lemmas are kept."""
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "pack.db"
+            dst = Path(tmp) / "app.db"
+            _make_pack_with_relations(
+                src,
+                rows=[
+                    {"text": "run",   "pos": "verb", "freq_rank": 1, "is_core": True, "concept_ids": [1]},
+                    {"text": "speed", "pos": "verb", "freq_rank": 2, "is_core": True, "concept_ids": [2]},
+                ],
+                relations=[(0, "syn", "speed", 1, None)],
+            )
+            _export_pack(src, dst, external_concept_ids=set())
+            con = sqlite3.connect(str(dst))
+            lr = con.execute("SELECT COUNT(*) FROM lemma_relation").fetchone()[0]
+            con.close()
+            assert lr == 1, "Core-to-core relation must be kept"
+
+    def test_max_10_per_relation_sense(self) -> None:
+        """At most 10 synonyms per (lemma_id, sense_hint) are kept."""
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "pack.db"
+            dst = Path(tmp) / "app.db"
+            # Create 15 core lemmas; lemma 0 has 15 synonyms pointing to lemmas 1-15.
+            rows = [{"text": f"word{i}", "pos": "noun", "freq_rank": i + 1,
+                     "is_core": True, "concept_ids": [i + 100]} for i in range(16)]
+            _make_pack_with_relations(
+                src,
+                rows=rows,
+                # 15 synonym relations from word0 to word1–word15, same sense_hint
+                relations=[(0, "syn", f"word{i}", i, None) for i in range(1, 16)],
+            )
+            _export_pack(src, dst, external_concept_ids=set())
+            con = sqlite3.connect(str(dst))
+            lr = con.execute(
+                "SELECT COUNT(*) FROM lemma_relation WHERE relation='syn'"
+            ).fetchone()[0]
+            con.close()
+            assert lr == 10, f"Must keep exactly 10 synonyms, got {lr}"
+
+
+# ---------------------------------------------------------------------------
+# Tests for B10: form_index cascade delete
+# ---------------------------------------------------------------------------
+
+
+class TestB10FormIndexCascade:
+    """B10: form_index rows for removed lemmas must be deleted on export."""
+
+    def _make_pack_with_forms(self, path: Path, rows: list[dict],
+                               forms: list[tuple]) -> None:
+        """Create a pack with form_index rows.
+
+        Args:
+            path:  Path to create.
+            rows:  Same format as _make_pack_file.
+            forms: List of (row_index, form_text) tuples.
+        """
+        _make_pack_file(path, rows)
+        con = sqlite3.connect(str(path))
+        ids = [r[0] for r in con.execute("SELECT id FROM lemma ORDER BY id")]
+        for idx, form_text in forms:
+            con.execute(
+                """INSERT INTO form_index(form, form_unaccented, lemma_id, pos, features)
+                   VALUES (?,?,?,NULL,NULL)""",
+                (form_text, form_text.lower(), ids[idx]),
+            )
+        con.commit()
+        con.close()
+
+    def test_form_index_for_dropped_lemma_removed(self) -> None:
+        """form_index rows that reference a dropped (non-core, no-external) lemma are deleted."""
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "pack.db"
+            dst = Path(tmp) / "app.db"
+            self._make_pack_with_forms(
+                src,
+                rows=[
+                    {"text": "run",  "pos": "verb", "freq_rank": 1,   "is_core": True,  "concept_ids": [1]},
+                    {"text": "zap",  "pos": "verb", "freq_rank": 500, "is_core": False, "concept_ids": [99]},
+                ],
+                # form for 'run' (kept) and 'zap' (dropped — no external concept)
+                forms=[(0, "ran"), (1, "zapped")],
+            )
+            _export_pack(src, dst, external_concept_ids=set())
+            con = sqlite3.connect(str(dst))
+            fi = con.execute("SELECT COUNT(*) FROM form_index").fetchone()[0]
+            forms = [r[0] for r in con.execute("SELECT form FROM form_index")]
+            con.close()
+            assert fi == 1, f"Only 'ran' (for kept lemma) must remain, got {fi}"
+            assert "ran" in forms
+            assert "zapped" not in forms
+
+    def test_form_index_for_kept_lemma_preserved(self) -> None:
+        """form_index rows for core lemmas are always preserved."""
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "pack.db"
+            dst = Path(tmp) / "app.db"
+            self._make_pack_with_forms(
+                src,
+                rows=[{"text": "run", "pos": "verb", "freq_rank": 1, "is_core": True, "concept_ids": [1]}],
+                forms=[(0, "ran"), (0, "runs"), (0, "running")],
+            )
+            _export_pack(src, dst, external_concept_ids=set())
+            con = sqlite3.connect(str(dst))
+            fi = con.execute("SELECT COUNT(*) FROM form_index").fetchone()[0]
+            con.close()
+            assert fi == 3, "All 3 forms for kept lemma must be preserved"

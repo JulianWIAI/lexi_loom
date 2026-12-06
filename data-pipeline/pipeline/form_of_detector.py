@@ -89,7 +89,16 @@ def _is_sense_form_of(sense: dict) -> tuple[bool, str | None]:
     # populates form_of when it explicitly recognises an inflected form entry.
     if 'form-of' in sense_tags and form_of_list:
         word = form_of_list[0].get('word', '')
-        return True, word.lower() if word else None
+        target: str | None = word.lower() if word else None
+        if target:
+            # Strip trailing punctuation that sometimes appears in Wiktextract
+            # target words (e.g. "schließen." → "schließen").
+            target = target.rstrip('.,:;!?')
+            # Reject targets that are empty after stripping or still contain a
+            # period (e.g. abbreviation artifacts like "v.t." are not real lemmas).
+            if not target or '.' in target:
+                target = None
+        return True, target
 
     # Gloss-prefix check: ALL glosses of this sense must begin with a form-of
     # marker.  Any substantive gloss (even a secondary one) makes the sense
@@ -105,24 +114,35 @@ def _is_sense_form_of(sense: dict) -> tuple[bool, str | None]:
 
     # Every gloss in this sense starts with a form-of marker.
     # Try to get the target lemma from the structured form_of list first.
-    target: str | None = None
+    gloss_target: str | None = None
     if form_of_list:
         word = form_of_list[0].get('word', '')
         if word:
-            target = word.lower()
+            gloss_target = word.lower()
+            # Strip trailing punctuation that sometimes appears in Wiktextract
+            # target words (e.g. "schließen." → "schließen").
+            gloss_target = gloss_target.rstrip('.,:;!?')
+            # Reject targets that are empty after stripping or still contain a
+            # period (e.g. abbreviation artifacts like "v.t." are not real lemmas).
+            if not gloss_target or '.' in gloss_target:
+                gloss_target = None
 
     # Fallback: extract the target by taking the token after the last " of "
     # in the first gloss.  Covers entries where Wiktextract did not emit a
     # structured form_of list (e.g. some older Wiktionary entries).
-    if not target:
+    if not gloss_target:
         gl0 = glosses[0].strip().lower()
         of_idx = gl0.rfind(' of ')
         if of_idx != -1:
             rest = gl0[of_idx + 4:].strip().split()
             if rest:
-                target = rest[0]
+                gloss_target = rest[0]
+                # Strip trailing punctuation from gloss-extracted target too.
+                gloss_target = gloss_target.rstrip('.,:;!?')
+                if not gloss_target or '.' in gloss_target:
+                    gloss_target = None
 
-    return True, target
+    return True, gloss_target
 
 
 def is_form_of(entry: dict) -> tuple[bool, str | None]:

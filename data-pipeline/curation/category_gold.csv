@@ -1,0 +1,144 @@
+# category_gold.csv — gold standard category membership for precision/recall checks.
+# Format: category_key,english_headword
+# Used by validate.py to verify that known words appear in the expected category.
+# Add rows here and re-run 'python main.py validate' to check coverage.
+
+# Food & Drink — staple words that must appear in the food category
+food,bread
+food,water
+food,milk
+food,cheese
+food,eat
+food,drink
+food,meat
+food,fish
+food,butter
+food,egg
+food,soup
+food,wine
+food,beer
+food,coffee
+food,sugar
+food,salt
+
+# Fruits — must appear in fruits category, not generic food
+fruits,apple
+fruits,orange
+fruits,banana
+fruits,grape
+fruits,strawberry
+fruits,lemon
+fruits,peach
+fruits,cherry
+
+# Vegetables — must appear in vegetables category
+vegetables,carrot
+vegetables,potato
+vegetables,tomato
+vegetables,onion
+vegetables,garlic
+vegetables,lettuce
+vegetables,mushroom
+vegetables,bean
+
+# Family — close kin terms
+family,mother
+family,father
+family,brother
+family,sister
+family,son
+family,daughter
+family,wife
+family,husband
+family,child
+family,baby
+family,grandmother
+family,grandfather
+
+# Colors — basic color terms
+colors,red
+colors,blue
+colors,green
+colors,yellow
+colors,black
+colors,white
+colors,brown
+colors,pink
+colors,orange
+colors,purple
+
+# Body — core body parts
+body,head
+body,hand
+body,eye
+body,heart
+body,arm
+body,leg
+body,foot
+body,ear
+body,nose
+body,mouth
+body,tooth
+
+# Animals — common animals
+animals,dog
+animals,cat
+animals,horse
+animals,bird
+animals,fish
+animals,cow
+animals,sheep
+animals,pig
+animals,wolf
+animals,bear
+
+# Time — core time words
+time,day
+time,week
+time,month
+time,year
+time,hour
+time,morning
+time,evening
+time,night
+time,today
+time,tomorrow
+time,yesterday
+
+# Home & Furniture
+home,house
+home,door
+home,window
+home,bed
+home,chair
+home,table
+home,kitchen
+home,room
+
+# Health & Medicine
+health,doctor
+health,hospital
+health,pain
+health,medicine
+health,sick
+health,blood
+
+# Nature & Weather
+nature,sun
+nature,rain
+nature,snow
+nature,wind
+nature,tree
+nature,flower
+nature,mountain
+nature,river
+nature,sea
+
+# Clothing
+clothing,shirt
+clothing,dress
+clothing,shoe
+clothing,hat
+clothing,coat
+clothing,trousers
+clothing,sock

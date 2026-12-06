@@ -86,6 +86,14 @@ _DOWNLOADS: list[tuple[str, str, str]] = [
         "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/it/it_50k.txt",
         "IT frequency list (hermitdave)",
     ),
+    # Japanese: OpenSubtitles-based, pre-segmented by MeCab (hermitdave 2016).
+    # Note: top entries are single-kana morphemes (particles, verb stems); the
+    # pack build filters these via POS and content checks during entry ingestion.
+    (
+        "freq_ja.txt",
+        "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2016/ja/ja_50k.txt",
+        "JA frequency list (hermitdave)",
+    ),
 ]
 
 # Chunk size for streaming downloads (8 MB per read).

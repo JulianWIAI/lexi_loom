@@ -4,13 +4,15 @@ Parses the top-level command name from sys.argv and dispatches to the
 appropriate pipeline module.  All heavy logic lives in the modules; this file
 only handles argument parsing and directory resolution.
 
-Architecture position: main.py → cli.py → fetch / build_base / build_pack / validate / export_app
+Architecture position: main.py → cli.py → fetch / build_base / build_pack / validate / export_app / make_showcase
 """
 
 from __future__ import annotations
 
 import argparse
 import sys
+import time
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 # Base directory of the data-pipeline project (the directory containing main.py).
@@ -53,18 +55,62 @@ def _cmd_build_base(args: argparse.Namespace) -> None:
     run_build_base(_RAW_DIR, _OUT_DIR)
 
 
+def _build_pack_one(lang: str, raw_dir: Path, out_dir: Path) -> tuple[str, float]:
+    """Build a single pack and return (lang, elapsed_seconds).
+
+    Designed for use as a subprocess target via ProcessPoolExecutor so that
+    each language builds in isolation with its own Python interpreter state.
+
+    Args:
+        lang:    BCP-47 language code.
+        raw_dir: Path to the raw downloads directory.
+        out_dir: Path to the output directory.
+
+    Returns:
+        A (lang, elapsed_seconds) tuple for the caller's timing report.
+    """
+    from pipeline.build_pack import run_build_pack
+    t0 = time.perf_counter()
+    run_build_pack(lang, raw_dir, out_dir)
+    return lang, time.perf_counter() - t0
+
+
 def _cmd_build_pack(args: argparse.Namespace) -> None:
     """Dispatch the 'build-pack' command to pipeline.build_pack.run_build_pack.
 
-    Builds data-pipeline/out/pack_<lang>.db for the language given by
-    args.lang (e.g. 'en', 'de', 'es').
+    Builds data-pipeline/out/pack_<lang>.db for every LANG given.  When
+    multiple languages are requested, --jobs controls how many build in
+    parallel (default 1 = sequential).
 
     Args:
-        args: Parsed command-line arguments.  Expected attribute:
-              args.lang (str) — BCP-47 language code.
+        args: Parsed command-line arguments.  Expected attributes:
+              args.langs (list[str]) — one or more BCP-47 language codes.
+              args.jobs  (int)       — maximum parallel worker processes.
     """
-    from pipeline.build_pack import run_build_pack
-    run_build_pack(args.lang, _RAW_DIR, _OUT_DIR)
+    langs = args.langs
+    jobs  = max(1, args.jobs)
+
+    if len(langs) == 1 or jobs == 1:
+        # Sequential path: simpler stack traces and no subprocess overhead.
+        for lang in langs:
+            _build_pack_one(lang, _RAW_DIR, _OUT_DIR)
+    else:
+        # Parallel path: each language gets its own process.
+        wall_start = time.perf_counter()
+        results: dict[str, float] = {}
+        with ProcessPoolExecutor(max_workers=jobs) as pool:
+            futures = {
+                pool.submit(_build_pack_one, lang, _RAW_DIR, _OUT_DIR): lang
+                for lang in langs
+            }
+            for fut in as_completed(futures):
+                lang_done, elapsed = fut.result()
+                results[lang_done] = elapsed
+                print(f"[jobs] {lang_done} finished in {elapsed:.1f}s")
+
+        wall = time.perf_counter() - wall_start
+        print(f"\nAll {len(langs)} packs built in {wall:.1f}s wall time "
+              f"(sum of individual: {sum(results.values()):.1f}s).")
 
 
 def _cmd_validate(args: argparse.Namespace) -> None:
@@ -97,6 +143,33 @@ def _cmd_export_app(args: argparse.Namespace) -> None:
     """
     from pipeline.export_app import run_export_app
     run_export_app(_OUT_DIR, args.langs or None)
+
+
+def _cmd_make_showcase(args: argparse.Namespace) -> None:
+    """Dispatch the 'make-showcase' command to pipeline.make_showcase.run_make_showcase.
+
+    Creates out/showcase/ from the already-exported out/app/ files.  Patches
+    build_ids to be consistent across all files, then writes manifest.json,
+    SHA256SUMS.txt, LICENSES.md, ATTRIBUTION.txt and INSTALL_PHONE.md.
+
+    Args:
+        args: Parsed command-line arguments.  Expected attribute:
+              args.device (str) — adb device serial for the install guide.
+    """
+    import subprocess  # noqa: PLC0415
+
+    # Resolve the current git commit for embedding in the manifest.
+    try:
+        git_commit = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"],
+            cwd=_PIPELINE_DIR,
+            text=True,
+        ).strip()
+    except Exception:
+        git_commit = "unknown"
+
+    from pipeline.make_showcase import run_make_showcase
+    run_make_showcase(_OUT_DIR, device_id=args.device, git_commit=git_commit)
 
 
 # ---------------------------------------------------------------------------
@@ -133,12 +206,23 @@ def _build_parser() -> argparse.ArgumentParser:
     # -- build-pack --
     build_pack_parser = subparsers.add_parser(
         "build-pack",
-        help="Build data-pipeline/out/pack_<lang>.db for one language.",
+        help="Build pack_<lang>.db for one or more languages (use --jobs for parallel builds).",
     )
     build_pack_parser.add_argument(
-        "lang",
+        "langs",
         metavar="LANG",
-        help="BCP-47 language code, e.g. 'en', 'de', 'es'.",
+        nargs="+",
+        help="One or more BCP-47 language codes, e.g. 'en de es fr nl it'.",
+    )
+    build_pack_parser.add_argument(
+        "--jobs",
+        metavar="N",
+        type=int,
+        default=1,
+        help=(
+            "Number of parallel worker processes (default: 1). "
+            "Each language gets its own process. Only effective with 2+ languages."
+        ),
     )
 
     # -- validate --
@@ -166,6 +250,22 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
 
+    # -- make-showcase --
+    showcase_parser = subparsers.add_parser(
+        "make-showcase",
+        help=(
+            "Create out/showcase/ from the exported out/app/ files: patches "
+            "build_ids for consistency, writes manifest.json, SHA256SUMS.txt, "
+            "LICENSES.md, ATTRIBUTION.txt and INSTALL_PHONE.md."
+        ),
+    )
+    showcase_parser.add_argument(
+        "--device",
+        metavar="DEVICE_ID",
+        default="ALDEVB2927000281",
+        help="adb device serial embedded in INSTALL_PHONE.md (default: ALDEVB2927000281).",
+    )
+
     return parser
 
 
@@ -184,11 +284,12 @@ def run() -> None:
     args = parser.parse_args()
 
     dispatch = {
-        "fetch":       _cmd_fetch,
-        "build-base":  _cmd_build_base,
-        "build-pack":  _cmd_build_pack,
-        "validate":    _cmd_validate,
-        "export-app":  _cmd_export_app,
+        "fetch":          _cmd_fetch,
+        "build-base":     _cmd_build_base,
+        "build-pack":     _cmd_build_pack,
+        "validate":       _cmd_validate,
+        "export-app":     _cmd_export_app,
+        "make-showcase":  _cmd_make_showcase,
     }
 
     handler = dispatch.get(args.command)
