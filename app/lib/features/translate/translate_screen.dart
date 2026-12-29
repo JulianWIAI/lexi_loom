@@ -34,6 +34,7 @@ import '../../core/romaji_to_kana.dart';
 import '../../data/allow_cellular_model_downloads_provider.dart';
 import '../../data/lemma_repository_provider.dart';
 import '../../data/models/translation_entry.dart';
+import '../../data/script_display_provider.dart';
 import '../../data/settings_providers.dart';
 import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
@@ -1117,32 +1118,47 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
     final String output = _output!;
     final bool voiceOk = _targetVoiceAvailable ?? false;
     final String noVoiceMsg = l10n.translateNoVoice(_toLang.toUpperCase());
-    final String displayMode =
-        ref.watch(japaneseDisplayProvider).asData?.value ??
-        kJapaneseDisplayKanaRomaji;
-    final String displayedOutput = _toLang == 'ja'
-        ? japaneseDisplayText(
-            text: output,
-            reading: _outputReading,
-            romaji: _outputReading == null
-                ? null
-                : kanaToRomaji(_outputReading!),
-            displayMode: displayMode,
-          )
-        : output;
-    final String? readingSubtitle = switch (_toLang) {
-      'ja' => japaneseDisplaySubtitle(
-          text: output,
-          reading: _outputReading,
-          romaji:
-              _outputReading == null ? null : kanaToRomaji(_outputReading!),
-          displayMode: displayMode,
-        ),
-      // Show a phonetic Latin hint below Arabic output.  TTS still uses the
-      // original Arabic text (see _speak call in _buildOutput).
-      'ar' => arabicToLatin(output),
-      _ => null,
-    };
+    // Shared Native / Latin / Both mode — applies to all non-Latin-script output.
+    final String scriptMode =
+        ref.watch(scriptDisplayProvider).asData?.value ?? kScriptDisplayBoth;
+
+    final String displayedOutput;
+    final String? readingSubtitle;
+
+    if (_toLang == 'ja') {
+      // Map the unified mode to the Japanese 3-way kana/kanji/romaji display.
+      final String jaMode = switch (scriptMode) {
+        kScriptDisplayLatin => kJapaneseDisplayRomaji,
+        kScriptDisplayNative => kJapaneseDisplayKanaKanji,
+        _ => kJapaneseDisplayKanaRomaji,
+      };
+      final String? kana = _outputReading;
+      final String? romaji = kana != null ? kanaToRomaji(kana) : null;
+      displayedOutput = japaneseDisplayText(
+        text: output,
+        reading: kana,
+        romaji: romaji,
+        displayMode: jaMode,
+      );
+      readingSubtitle = japaneseDisplaySubtitle(
+        text: output,
+        reading: kana,
+        romaji: romaji,
+        displayMode: jaMode,
+      );
+    } else if (_toLang == 'ar' && scriptMode != kScriptDisplayNative) {
+      // Show a phonetic Latin hint below Arabic output in Latin and Both modes.
+      // TTS still uses the original Arabic text (see _speak call below).
+      displayedOutput = scriptMode == kScriptDisplayLatin
+          ? arabicToLatin(output)
+          : output;
+      readingSubtitle = scriptMode == kScriptDisplayBoth
+          ? arabicToLatin(output)
+          : null;
+    } else {
+      displayedOutput = output;
+      readingSubtitle = null;
+    }
 
     final String sourceText = _textController.text.trim();
     final bool showAddVocab =

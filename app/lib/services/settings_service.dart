@@ -153,7 +153,44 @@ class SettingsService {
   Future<void> setThemeMode(String mode) =>
       _prefs.setString(kPrefThemeMode, mode);
 
-  // ── Japanese display mode ─────────────────────────────────────────────────────
+  // ── Script display mode ───────────────────────────────────────────────────────
+
+  /// Returns the shared script display mode, migrating the former Japanese-only
+  /// value when no shared setting has been saved yet.
+  ///
+  /// Returns one of [kScriptDisplayNative], [kScriptDisplayLatin], or
+  /// [kScriptDisplayBoth] (default).
+  String getScriptDisplay() {
+    final String? saved = _prefs.getString(kPrefScriptDisplay);
+    // Valid saved value — return directly.
+    if (saved == kScriptDisplayNative ||
+        saved == kScriptDisplayLatin ||
+        saved == kScriptDisplayBoth) {
+      return saved!;
+    }
+    // Migrate from the old Japanese-only key so users keep their preference.
+    final String? legacy = _prefs.getString(kPrefJapaneseDisplay);
+    return switch (legacy) {
+      kJapaneseDisplayRomaji => kScriptDisplayLatin,
+      kJapaneseDisplayKanaKanji => kScriptDisplayNative,
+      _ => kScriptDisplayBoth,
+    };
+  }
+
+  /// Persists [mode] as the shared script display mode.
+  ///
+  /// [mode] must be [kScriptDisplayNative], [kScriptDisplayLatin], or
+  /// [kScriptDisplayBoth].
+  Future<void> setScriptDisplay(String mode) {
+    if (mode != kScriptDisplayNative &&
+        mode != kScriptDisplayLatin &&
+        mode != kScriptDisplayBoth) {
+      throw ArgumentError.value(mode, 'mode', 'Unknown script display mode');
+    }
+    return _prefs.setString(kPrefScriptDisplay, mode);
+  }
+
+  // ── Japanese display mode (kept for migration; prefer scriptDisplay) ──────────
 
   /// Returns the saved Japanese display mode, defaulting to [kJapaneseDisplayKanaRomaji].
   String getJapaneseDisplay() =>

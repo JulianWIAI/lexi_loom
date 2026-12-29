@@ -20,8 +20,9 @@ import '../../core/constants.dart';
 import '../../core/kana_to_romaji.dart';
 import '../../data/models/sense_group.dart';
 import '../../data/models/translation.dart';
-import '../../data/settings_providers.dart';
+import '../../data/script_display_provider.dart';
 import 'example_tile.dart';
+import 'script_display.dart';
 import 'speaker_button.dart';
 
 /// Maximum number of translations shown before the "Show N more" expander.
@@ -29,6 +30,13 @@ import 'speaker_button.dart';
 /// Real-data entries like "passare" (IT) can produce 15+ target translations.
 /// Showing 5 immediately keeps the card compact; the user can expand on demand.
 const int _kMaxVisibleTranslations = 5;
+
+/// Language codes whose pack stores a Latin romanization in the [romaji] column
+/// and whose native script benefits from the Native / Latin / Both display toggle.
+///
+/// Vietnamese is excluded: its display text is already Latin and its [romaji]
+/// column is a diacritic-free search form, not a user-visible romanization.
+const Set<String> _kNonLatinScriptLangs = {'ja', 'zh', 'ko', 'ru', 'ar'};
 
 // ── Japanese display helpers ──────────────────────────────────────────────────
 
@@ -78,7 +86,7 @@ String? japaneseDisplaySubtitle({
 /// Displays translations and an example sentence for one target language.
 ///
 /// Extends [ConsumerStatefulWidget] to track the [_expanded] state and to
-/// watch [japaneseDisplayProvider] for rendering Japanese translation readings.
+/// watch [scriptDisplayProvider] for the Native / Latin / Both display mode.
 class LanguageCard extends ConsumerStatefulWidget {
   /// Creates a language card.
   ///
@@ -220,17 +228,15 @@ class _LanguageCardState extends ConsumerState<LanguageCard> {
         : translations;
     final int hiddenCount = translations.length - visible.length;
 
-    // Japanese display mode: only relevant when this card's language is 'ja'.
-    final String jaMode = widget.langCode == 'ja'
-        ? (ref.watch(japaneseDisplayProvider).asData?.value ??
-              kJapaneseDisplayKanaRomaji)
-        : '';
+    // Shared Native / Latin / Both mode — applies to every non-Latin-script card.
+    final String scriptMode =
+        ref.watch(scriptDisplayProvider).asData?.value ?? kScriptDisplayBoth;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final Translation t in visible)
-          _buildTranslationRow(context, t, textTheme, colors, jaMode),
+          _buildTranslationRow(context, t, textTheme, colors, scriptMode),
 
         // Expander row: "Show N more" or "Show fewer".
         if (hasMore)
@@ -251,35 +257,67 @@ class _LanguageCardState extends ConsumerState<LanguageCard> {
     );
   }
 
-  /// Builds a single translation row, with Japanese kana/romaji reading when
-  /// [widget.langCode] is 'ja' and [jaMode] is non-empty.
+  /// Builds a single translation row.
+  ///
+  /// For Japanese, the three-way kana/kanji/romaji logic is preserved via the
+  /// [japaneseDisplayText] helpers, with [scriptMode] mapped to the equivalent
+  /// Japanese display constant (Native→kana+kanji, Latin→romaji, Both→kana+romaji).
+  /// For other non-Latin-script languages (Russian, Korean, Chinese, Arabic) the
+  /// pack-stored [Translation.romaji] value is used as the Latin form and the
+  /// shared [scriptDisplayText] / [scriptDisplaySubtitle] helpers apply.
+  /// Latin-script languages always show article + lemma text with no subtitle.
   Widget _buildTranslationRow(
     BuildContext context,
     Translation t,
     TextTheme textTheme,
     ColorScheme colors,
-    String jaMode,
+    String scriptMode,
   ) {
     final String displayText;
     final String? readingSubtitle;
 
-    if (widget.langCode == 'ja' && t.reading != null) {
+    if (widget.langCode == 'ja') {
+      // Map the unified Native/Latin/Both mode to the Japanese 3-way display.
+      final String jaMode = switch (scriptMode) {
+        kScriptDisplayLatin => kJapaneseDisplayRomaji,
+        kScriptDisplayNative => kJapaneseDisplayKanaKanji,
+        _ => kJapaneseDisplayKanaRomaji, // Both is the default
+      };
       // Compute romaji from kana (pack may not store it on the translation row).
-      final String romaji = kanaToRomaji(t.reading!);
+      final String? kana = t.reading;
+      final String romaji = kana != null ? kanaToRomaji(kana) : '';
       displayText = japaneseDisplayText(
         text: t.lemmaText,
-        reading: t.reading,
-        romaji: romaji,
+        reading: kana,
+        romaji: romaji.isNotEmpty ? romaji : null,
         displayMode: jaMode,
       );
       readingSubtitle = japaneseDisplaySubtitle(
         text: t.lemmaText,
-        reading: t.reading,
-        romaji: romaji,
+        reading: kana,
+        romaji: romaji.isNotEmpty ? romaji : null,
         displayMode: jaMode,
       );
+    } else if (_kNonLatinScriptLangs.contains(widget.langCode)) {
+      // Non-Latin-script language with pack-stored Latin romanization.
+      final String base = scriptDisplayText(
+        nativeText: t.lemmaText,
+        latinText: t.romaji,
+        displayMode: scriptMode,
+      );
+      // Article/gender prefix only shown in Native/Both modes (not Latin-only).
+      displayText = (t.article != null && scriptMode != kScriptDisplayLatin)
+          ? '${t.article} $base'
+          : base;
+      readingSubtitle = scriptDisplaySubtitle(
+        nativeText: t.lemmaText,
+        latinText: t.romaji,
+        displayMode: scriptMode,
+      );
     } else {
-      displayText = t.article != null ? '${t.article} ${t.lemmaText}' : t.lemmaText;
+      // Latin-script language: show article + lemma text, no romanization.
+      displayText =
+          t.article != null ? '${t.article} ${t.lemmaText}' : t.lemmaText;
       readingSubtitle = null;
     }
 

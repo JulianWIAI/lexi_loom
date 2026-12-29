@@ -21,7 +21,7 @@ class Translation {
   /// [SenseMerger] to deduplicate entries that appear under multiple concepts.
   /// [freqRank] is the target lemma's frequency rank; used to sort deduplicated
   /// entries (lower rank = more frequent = shown first).
-  /// [article], [gender], [ipa], [reading] are null when not available.
+  /// [article], [gender], [ipa], [reading], and [romaji] are null when absent.
   const Translation({
     required this.langCode,
     required this.lemmaText,
@@ -31,6 +31,7 @@ class Translation {
     this.gender,
     this.ipa,
     this.reading,
+    this.romaji,
   });
 
   /// BCP-47 code of the language this translation belongs to (e.g. 'de').
@@ -59,6 +60,13 @@ class Translation {
 
   /// Kana reading for Japanese; null for all other languages.
   final String? reading;
+
+  /// Latin romanization or transliteration from the pack's [romaji] column.
+  ///
+  /// Non-null for Russian, Korean, Chinese, Vietnamese, Japanese, and Arabic
+  /// entries where the pipeline stores a Latin lookup form.  Null for Latin-
+  /// script languages (de, es, fr, …) where no romanization is needed.
+  final String? romaji;
 
   @override
   bool operator ==(Object other) =>

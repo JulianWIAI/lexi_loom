@@ -430,4 +430,27 @@ class SqliteLemmaRepository implements LemmaRepository {
     if (rows.isEmpty) return null;
     return rows.first['reading'] as String?;
   }
+
+  @override
+  Future<String?> romanizationForText(String headwordText) async {
+    // Prefer the row with the lowest freq_rank (most frequent POS) so that the
+    // most useful romanization is returned when a headword has multiple POS rows.
+    // NULL freq_rank rows are sorted last.
+    final ResultSet rows = _packDb.select(
+      '''
+      SELECT romaji
+      FROM   lemma
+      WHERE  text = ?
+        AND  romaji IS NOT NULL
+        AND  trim(romaji) != ''
+      ORDER  BY CASE WHEN freq_rank IS NULL THEN 1 ELSE 0 END,
+                freq_rank,
+                pos
+      LIMIT  1
+      ''',
+      [headwordText],
+    );
+    if (rows.isEmpty) return null;
+    return rows.first['romaji'] as String?;
+  }
 }

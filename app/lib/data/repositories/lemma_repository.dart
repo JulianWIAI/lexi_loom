@@ -105,4 +105,13 @@ abstract class LemmaRepository {
   /// for Japanese entries whose headword is stored in kanji form.  Returns
   /// null for non-Japanese packs where the reading column is always NULL.
   Future<String?> readingForText(String headwordText);
+
+  /// Returns the pack-stored Latin romanization for [headwordText], or null.
+  ///
+  /// The [romaji] column holds the pipeline-computed Latin form for all
+  /// non-Latin-script languages (Russian, Korean, Chinese, Vietnamese, Japanese,
+  /// Arabic).  Used by [headwordRomanizationProvider] to show a Latin hint
+  /// below the translate screen output.  Returns null when no lemma row for
+  /// [headwordText] carries a non-empty [romaji] value.
+  Future<String?> romanizationForText(String headwordText);
 }

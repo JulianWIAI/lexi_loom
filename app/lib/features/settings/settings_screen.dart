@@ -27,6 +27,7 @@ import '../../core/constants.dart';
 import '../../core/router.dart';
 import '../../data/pack_manager.dart';
 import '../../data/pack_manager_provider.dart';
+import '../../data/script_display_provider.dart';
 import '../../data/settings_providers.dart';
 import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
@@ -65,9 +66,8 @@ class SettingsScreen extends ConsumerWidget {
         ref.watch(speechRateProvider).asData?.value ?? kSpeechRateDefault;
     final bool showSimilarity =
         ref.watch(showSimilarityProvider).asData?.value ?? true;
-    final String japaneseDisplay =
-        ref.watch(japaneseDisplayProvider).asData?.value ??
-        kJapaneseDisplayKanaRomaji;
+    final String scriptDisplay =
+        ref.watch(scriptDisplayProvider).asData?.value ?? kScriptDisplayBoth;
     final bool allowOnlineSpeech =
         ref.watch(allowOnlineSpeechProvider).asData?.value ?? false;
     final bool showJapaneseLearning =
@@ -211,17 +211,19 @@ class SettingsScreen extends ConsumerWidget {
                 ref.read(showJapaneseLearningProvider.notifier).set(v),
           ),
 
-          // Japanese display mode is only relevant when the pack is installed.
-          if (installedCodes.contains('ja') ||
-              availableLangs.any((r) => r.code == 'ja'))
-            _JapaneseDisplayTile(
-              title: l10n.settingsJapaneseDisplay,
-              romajiLabel: l10n.settingsJpRomaji,
-              kanaRomajiLabel: l10n.settingsJpKanaRomaji,
-              kanaKanjiLabel: l10n.settingsJpKanaKanji,
-              current: japaneseDisplay,
+          // Script display is relevant whenever any non-Latin-script pack is
+          // installed or available (Japanese, Chinese, Korean, Russian, Arabic).
+          if (availableLangs.any(
+            (r) => {'ja', 'zh', 'ko', 'ru', 'ar'}.contains(r.code),
+          ))
+            _ScriptDisplayTile(
+              title: l10n.settingsScriptDisplay,
+              nativeLabel: l10n.settingsScriptNative,
+              latinLabel: l10n.settingsScriptLatin,
+              bothLabel: l10n.settingsScriptBoth,
+              current: scriptDisplay,
               onChanged: (String mode) =>
-                  ref.read(japaneseDisplayProvider.notifier).set(mode),
+                  ref.read(scriptDisplayProvider.notifier).set(mode),
             ),
 
           const Divider(),
@@ -901,33 +903,34 @@ class _SpeechRateTile extends StatelessWidget {
   );
 }
 
-/// A full-width column: title above a [DropdownButton] for Japanese display mode.
+/// A full-width column: title above a [DropdownButton] for script display mode.
 ///
-/// Three options map to [kJapaneseDisplayRomaji], [kJapaneseDisplayKanaRomaji]
-/// and [kJapaneseDisplayKanaKanji]. The dropdown is expanded to the full tile
+/// Three options map to [kScriptDisplayNative], [kScriptDisplayLatin], and
+/// [kScriptDisplayBoth]. Applies to all non-Latin-script languages (Japanese,
+/// Chinese, Korean, Russian, Arabic). The dropdown is expanded to the full tile
 /// width to avoid trailing-widget overflow at large font scales.
-class _JapaneseDisplayTile extends StatelessWidget {
-  const _JapaneseDisplayTile({
+class _ScriptDisplayTile extends StatelessWidget {
+  const _ScriptDisplayTile({
     required this.title,
-    required this.romajiLabel,
-    required this.kanaRomajiLabel,
-    required this.kanaKanjiLabel,
+    required this.nativeLabel,
+    required this.latinLabel,
+    required this.bothLabel,
     required this.current,
     required this.onChanged,
   });
 
   final String title;
-  final String romajiLabel;
-  final String kanaRomajiLabel;
-  final String kanaKanjiLabel;
+  final String nativeLabel;
+  final String latinLabel;
+  final String bothLabel;
   final String current;
   final ValueChanged<String> onChanged;
 
   /// Returns the display label for the currently selected mode.
   String _currentLabel() => switch (current) {
-    kJapaneseDisplayRomaji => romajiLabel,
-    kJapaneseDisplayKanaKanji => kanaKanjiLabel,
-    _ => kanaRomajiLabel,
+    kScriptDisplayLatin => latinLabel,
+    kScriptDisplayNative => nativeLabel,
+    _ => bothLabel,
   };
 
   @override
@@ -957,16 +960,16 @@ class _JapaneseDisplayTile extends StatelessWidget {
             underline: const SizedBox.shrink(),
             items: [
               DropdownMenuItem(
-                value: kJapaneseDisplayRomaji,
-                child: Text(romajiLabel),
+                value: kScriptDisplayNative,
+                child: Text(nativeLabel),
               ),
               DropdownMenuItem(
-                value: kJapaneseDisplayKanaRomaji,
-                child: Text(kanaRomajiLabel),
+                value: kScriptDisplayBoth,
+                child: Text(bothLabel),
               ),
               DropdownMenuItem(
-                value: kJapaneseDisplayKanaKanji,
-                child: Text(kanaKanjiLabel),
+                value: kScriptDisplayLatin,
+                child: Text(latinLabel),
               ),
             ],
             onChanged: (String? v) {

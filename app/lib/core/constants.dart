@@ -112,6 +112,26 @@ const double kSimilarityThresholdHigh = 0.70;
 /// receive a lighter highlight.
 const double kSimilarityThresholdMaybe = 0.60;
 
+// ── Script display mode (shared across all non-Latin scripts) ─────────────────
+
+/// SharedPreferences key for the shared Native / Latin / Both display mode.
+///
+/// Applies to all languages whose pack provides a Latin reading or
+/// romanization in the [romaji] column (Russian, Korean, Chinese, Vietnamese,
+/// Japanese, Arabic). Replaces the former Japanese-only setting at runtime via
+/// migration in [SettingsService.getScriptDisplay].
+const String kPrefScriptDisplay = 'script_display';
+
+/// Show the word in its native script only.
+const String kScriptDisplayNative = 'native';
+
+/// Show the Latin romanization or transliteration only (falls back to native
+/// when no Latin reading is available for a given entry).
+const String kScriptDisplayLatin = 'latin';
+
+/// Show the native script with the Latin reading below (default).
+const String kScriptDisplayBoth = 'both';
+
 // ── Japanese display mode ─────────────────────────────────────────────────────
 
 /// SharedPreferences key for the Japanese display mode string.

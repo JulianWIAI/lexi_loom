@@ -248,7 +248,7 @@ WordDetail _queryWordDetail({
     final Database targetDb = targetDbs[targetLang]!;
     final ResultSet tRows = targetDb.select('''
       SELECT l.id AS lemma_id, l.text, l.article, l.gender, l.ipa,
-             l.reading, l.freq_rank, lc.concept_id
+             l.reading, l.romaji, l.freq_rank, lc.concept_id
       FROM lemma l
       JOIN lemma_concept lc ON lc.lemma_id = l.id
       WHERE lc.concept_id IN ($placeholders)
@@ -267,6 +267,7 @@ WordDetail _queryWordDetail({
               gender: r['gender'] as String?,
               ipa: r['ipa'] as String?,
               reading: r['reading'] as String?,
+              romaji: r['romaji'] as String?,
             ),
           );
     }
