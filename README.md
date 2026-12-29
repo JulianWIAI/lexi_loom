@@ -49,9 +49,9 @@ Everything works in airplane mode. No account. No ads. No data leaves your devic
 
 ### Translation
 - **On-device sentence translation** — powered by Google ML Kit. Models download once (~30 MB each) and then work fully offline.
-- **TTS on both sides** — speaker buttons and slow-mode toggle for the source and target text.
+- **TTS on both sides** — speaker buttons and slow-mode toggle (0.3× rate) for the source and target text.
 - **Add to vocabulary** — save any translated word or phrase directly to your vocab lists.
-- **Cyrillic-to-Latin transliteration** — displayed under the translation output for Cyrillic target languages.
+- **Script transliteration** — a phonetic Latin hint is shown below the translation output for Cyrillic and Arabic target languages.
 
 ### Design & Accessibility
 - **Material 3** design system with per-language accent colours and geometric motif backgrounds.
