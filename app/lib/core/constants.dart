@@ -152,7 +152,10 @@ const String kPrefAllowOnlineSpeech = 'allow_online_speech';
 const String kPrefTranslateSlowTts = 'translate_slow_tts';
 
 /// TTS rate used when the slow-speed toggle is active on the Translate screen.
-const double kTranslateSlowTtsRate = 0.5;
+///
+/// Must be meaningfully lower than [kSpeechRateDefault] so the toggle has an
+/// audible effect.
+const double kTranslateSlowTtsRate = 0.3;
 
 /// SharedPreferences key for allowing translation model downloads on cellular.
 const String kPrefAllowCellularModelDownloads =

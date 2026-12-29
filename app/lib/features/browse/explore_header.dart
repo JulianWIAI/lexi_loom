@@ -238,19 +238,25 @@ class _ExploreHeaderState extends ConsumerState<ExploreHeader> {
               Row(
                 children: [
                   if (hw.posList.isNotEmpty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colors.secondaryContainer,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        hw.posList.join(' · '),
-                        style: textTheme.labelSmall?.copyWith(
-                          color: colors.onSecondaryContainer,
+                    // Flexible lets the chip shrink when there are many POS
+                    // values (e.g. "adj · adv · name · noun · prep · verb"),
+                    // preventing a Row overflow into the speaker/save buttons.
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.secondaryContainer,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          hw.posList.join(' · '),
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.labelSmall?.copyWith(
+                            color: colors.onSecondaryContainer,
+                          ),
                         ),
                       ),
                     ),

@@ -46,6 +46,20 @@
 # ── permission_handler ────────────────────────────────────────────────────────
 -keep class com.baseflow.permissionhandler.** { *; }
 
+# ── Play Core (Flutter deferred components) ──────────────────────────────────
+# Flutter's embedding references Play Core split-install classes for deferred
+# components (feature modules).  This app does not use deferred components, but
+# the Flutter engine still references these classes.  Suppress the R8 missing-
+# class error; they will never be called at runtime.
+-dontwarn com.google.android.play.core.**
+
+# ── JNA (vosk_flutter / sherpa-onnx) ─────────────────────────────────────────
+# JNA references java.awt on desktop platforms; on Android these classes do not
+# exist.  The JNA Android jar does not call them at runtime, so it is safe to
+# suppress the warning.
+-dontwarn java.awt.**
+-dontwarn com.sun.jna.**
+
 # ── General Android keep rules ────────────────────────────────────────────────
 # Prevent R8 from removing classes that are only referenced via getClass().
 -keepattributes Signature

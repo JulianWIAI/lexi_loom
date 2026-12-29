@@ -28,6 +28,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../core/constants.dart';
+import '../../core/arabic_to_latin.dart';
 import '../../core/kana_to_romaji.dart';
 import '../../core/romaji_to_kana.dart';
 import '../../data/allow_cellular_model_downloads_provider.dart';
@@ -498,11 +499,19 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
 
   /// Stops any current TTS then speaks [text] in [lang].
   ///
-  /// Uses [kTranslateSlowTtsRate] when the slow-speed toggle is active.
+  /// Always passes an explicit rate so the engine resets correctly when the
+  /// slow-speed toggle is switched off (without this, flutter_tts keeps the
+  /// last-set rate and toggling off has no audible effect).
   Future<void> _speak(String text, String lang) async {
     final bool slow = ref.read(translateSlowTtsProvider).asData?.value ?? false;
+    final double normalRate =
+        ref.read(speechRateProvider).asData?.value ?? kSpeechRateDefault;
     await _tts.stop();
-    await _tts.speak(text, lang, rate: slow ? kTranslateSlowTtsRate : null);
+    await _tts.speak(
+      text,
+      lang,
+      rate: slow ? kTranslateSlowTtsRate : normalRate,
+    );
   }
 
   // ── Mic helpers ────────────────────────────────────────────────────────────
@@ -1121,16 +1130,19 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
             displayMode: displayMode,
           )
         : output;
-    final String? readingSubtitle = _toLang == 'ja'
-        ? japaneseDisplaySubtitle(
-            text: output,
-            reading: _outputReading,
-            romaji: _outputReading == null
-                ? null
-                : kanaToRomaji(_outputReading!),
-            displayMode: displayMode,
-          )
-        : null;
+    final String? readingSubtitle = switch (_toLang) {
+      'ja' => japaneseDisplaySubtitle(
+          text: output,
+          reading: _outputReading,
+          romaji:
+              _outputReading == null ? null : kanaToRomaji(_outputReading!),
+          displayMode: displayMode,
+        ),
+      // Show a phonetic Latin hint below Arabic output.  TTS still uses the
+      // original Arabic text (see _speak call in _buildOutput).
+      'ar' => arabicToLatin(output),
+      _ => null,
+    };
 
     final String sourceText = _textController.text.trim();
     final bool showAddVocab =
