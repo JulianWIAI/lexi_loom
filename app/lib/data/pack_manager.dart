@@ -218,6 +218,14 @@ class PackManager {
       'pack_en.db',
       'pack_de.db',
       'pack_es.db',
+      'pack_fr.db',
+      'pack_nl.db',
+      'pack_it.db',
+      'pack_ja.db',
+      'pack_ko.db',
+      'pack_ru.db',
+      'pack_vi.db',
+      'pack_zh.db',
     ];
 
     for (final String name in assetDbNames) {
