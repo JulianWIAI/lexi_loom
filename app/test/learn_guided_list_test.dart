@@ -131,6 +131,7 @@ void main() {
 
     final Finder addCardButton = find.byIcon(Icons.add_card_outlined).last;
     await tester.ensureVisible(addCardButton);
+    await tester.pumpAndSettle();
     await tester.tap(addCardButton);
     await tester.pumpAndSettle();
     expect(

@@ -62,8 +62,10 @@ final wordOfTheDayProvider = FutureProvider.family<Headword?, String>((
 /// The explored count is the number of distinct core headwords the user has
 /// opened for [lang].  The total is the pack's core headword count.
 /// Yields [ExploreStats(explored: 0, total: 0)] while the pack is loading.
-final exploreStatsProvider =
-    StreamProvider.family<ExploreStats, String>((ref, lang) async* {
+final exploreStatsProvider = StreamProvider.family<ExploreStats, String>((
+  ref,
+  lang,
+) async* {
   final LemmaRepository? repo = ref.watch(lemmaRepositoryProvider(lang));
   if (repo == null) {
     yield const ExploreStats(explored: 0, total: 0);
@@ -78,10 +80,12 @@ final exploreStatsProvider =
   // Re-compute the explored count on every history change so the ring updates
   // immediately after the user opens a new word.
   await for (final _ in historyRepo.watchAll()) {
-    final List<String> seenTexts =
-        await historyRepo.distinctLemmasForLang(lang);
-    final int explored =
-        seenTexts.isEmpty ? 0 : await repo.countCoreInSet(seenTexts);
+    final List<String> seenTexts = await historyRepo.distinctLemmasForLang(
+      lang,
+    );
+    final int explored = seenTexts.isEmpty
+        ? 0
+        : await repo.countCoreInSet(seenTexts);
     yield ExploreStats(explored: explored, total: total);
   }
 });

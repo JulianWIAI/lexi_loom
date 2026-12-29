@@ -13,13 +13,17 @@ import 'package:go_router/go_router.dart';
 import '../../core/constants.dart';
 import '../../core/kana_to_romaji.dart';
 import '../../core/router.dart';
+import '../../data/headword_romanization_provider.dart';
 import '../../data/lemma_repository_provider.dart';
-import '../../data/settings_providers.dart';
+import '../../data/script_display_provider.dart';
 import '../../data/user_database.dart';
+import '../../data/word_display_provider.dart';
 import '../../l10n/app_localizations.dart';
-import '../word_detail/language_card.dart';
+import '../history/recall_time_label.dart';
+import '../word_detail/script_display.dart';
 import '../word_detail/speaker_button.dart';
 import '../word_detail/word_detail_args.dart';
+import '../word_detail/word_meaning.dart';
 
 /// One row in the vocabulary list.
 ///
@@ -36,84 +40,109 @@ class VocabEntryRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final ColorScheme colors = Theme.of(context).colorScheme;
-    // Show the gloss only when it is non-empty (migrated favorites have '').
-    final String? gloss = entry.englishGloss.isEmpty ? null : entry.englishGloss;
-    final String? definition = entry.senseDefinition;
+    final String wordDisplayMode =
+        ref.watch(wordDisplayProvider).asData?.value ?? kWordDisplayDefault;
+    final WordMeaning meaning = resolveWordMeaning(
+      translation: entry.englishGloss,
+      definition: entry.senseDefinition,
+      mode: wordDisplayMode,
+    );
+    final String? gloss = meaning.primary;
+    final String? definition = meaning.secondary;
     final AppLocalizations l10n = AppLocalizations.of(context)!;
 
-    // Kana/romaji subtitle for Japanese entries.
-    String? jaSubtitle;
-    if (entry.language == 'ja') {
-      final String? reading = ref
-          .watch(
-            headwordReadingProvider((
-              text: entry.headwordText,
-              langCode: 'ja',
-            )),
-          )
-          .asData
-          ?.value;
-      if (reading != null) {
-        final String jaMode =
-            ref.watch(japaneseDisplayProvider).asData?.value ??
-            kJapaneseDisplayKanaRomaji;
-        final String romaji = kanaToRomaji(reading);
-        jaSubtitle = japaneseDisplaySubtitle(
-          text: entry.headwordText,
-          reading: reading,
-          romaji: romaji,
-          displayMode: jaMode,
-        );
-      }
-    }
+    final String? reading =
+        entry.reading ??
+        (entry.language == 'ja'
+            ? ref
+                  .watch(
+                    headwordReadingProvider((
+                      text: entry.headwordText,
+                      langCode: entry.language,
+                    )),
+                  )
+                  .asData
+                  ?.value
+            : null);
+    final String? latinText =
+        entry.romanization ??
+        ref
+            .watch(
+              headwordRomanizationProvider((
+                text: entry.headwordText,
+                langCode: entry.language,
+              )),
+            )
+            .asData
+            ?.value ??
+        (reading != null ? kanaToRomaji(reading) : null);
+    final String displayMode =
+        ref.watch(scriptDisplayProvider).asData?.value ?? kScriptDisplayBoth;
+    final String displayText = scriptDisplayText(
+      nativeText: entry.headwordText,
+      latinText: latinText,
+      displayMode: displayMode,
+    );
+    final String? latinSubtitle = scriptDisplaySubtitle(
+      nativeText: entry.headwordText,
+      latinText: latinText,
+      displayMode: displayMode,
+    );
 
-    // Build a multi-line subtitle: kana/romaji (Japanese), English headwords,
+    // Build a multi-line subtitle: Latin reading, English headwords,
     // and sense definition.  Show only when there is content to display.
-    Widget? subtitle;
-    if (jaSubtitle != null || gloss != null || definition != null) {
-      subtitle = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (jaSubtitle != null && jaSubtitle.isNotEmpty)
-            Text(
-              jaSubtitle,
-              style: textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+    final DateTime? reviewTime = entry.lastReviewedAt == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(entry.lastReviewedAt!);
+    final Widget subtitle = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (latinSubtitle != null)
+          Text(
+            latinSubtitle,
+            style: textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
             ),
-          if (gloss != null)
-            Text(
-              gloss,
-              style: textTheme.bodySmall?.copyWith(
-                color: colors.onSurface,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        if (gloss != null)
+          Text(
+            gloss,
+            style: textTheme.bodySmall?.copyWith(color: colors.onSurface),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        if (definition != null)
+          Text(
+            definition,
+            style: textTheme.labelSmall?.copyWith(
+              color: colors.onSurfaceVariant,
             ),
-          if (definition != null)
-            Text(
-              definition,
-              style: textTheme.labelSmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-        ],
-      );
-    }
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        Text(
+          reviewTime == null
+              ? l10n.recallSaved(recallTimeLabel(l10n, entry.addedAt))
+              : l10n.recallReviewed(recallTimeLabel(l10n, reviewTime)),
+          style: textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
+    );
 
     return ListTile(
       leading: _LangBadge(lang: entry.language),
-      title: Text(entry.headwordText, style: textTheme.bodyLarge),
+      title: Text(displayText, style: textTheme.bodyLarge),
       subtitle: subtitle,
       trailing: SpeakerButton(
         // TTS speaks kana for Japanese (avoids misreadings of kanji).
         text: entry.language == 'ja'
-            ? (ref
+            ? (entry.reading ??
+                  ref
                       .read(
                         headwordReadingProvider((
                           text: entry.headwordText,

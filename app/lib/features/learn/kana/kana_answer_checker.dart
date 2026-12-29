@@ -78,10 +78,9 @@ class KanaAnswerChecker {
 
     // 3. Random remaining characters in the same script.
     if (result.length < count) {
-      final List<KanaEntry> remaining = allInScript
-          .where((e) => !used.contains(e.character))
-          .toList()
-        ..shuffle(rng);
+      final List<KanaEntry> remaining =
+          allInScript.where((e) => !used.contains(e.character)).toList()
+            ..shuffle(rng);
       addFrom(remaining, count - result.length);
     }
 

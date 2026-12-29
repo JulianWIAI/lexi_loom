@@ -16,10 +16,11 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../core/constants.dart';
 import '../../core/kana_to_romaji.dart';
 import '../../data/models/headword.dart';
 import '../../ui/theme/app_typography.dart';
-import '../word_detail/language_card.dart';
+import '../word_detail/script_display.dart';
 import '../word_detail/speaker_button.dart';
 
 // ── Headword status enum ──────────────────────────────────────────────────────
@@ -54,10 +55,8 @@ class HeadwordTile extends StatefulWidget {
   /// [onSwipeAdd] is called when the user swipes right on the tile (add to
   ///   vocabulary action).  Pass null to disable the swipe gesture.
   /// [status] is the vocabulary status shown as a small indicator dot.
-  /// [japaneseDisplayMode] is the [kJapaneseDisplay*] constant for the current
-  ///   Japanese display setting; pass null for non-Japanese languages.  When
-  ///   set for a Japanese headword with a [Headword.reading], a kana/romaji
-  ///   subtitle is shown below the main text.
+  /// [scriptDisplayMode] controls the native/Latin presentation when a pack
+  /// provides a romanization.
   const HeadwordTile({
     super.key,
     required this.headword,
@@ -65,7 +64,7 @@ class HeadwordTile extends StatefulWidget {
     required this.onTap,
     this.onSwipeAdd,
     this.status = HeadwordStatus.none,
-    this.japaneseDisplayMode,
+    this.scriptDisplayMode,
   });
 
   /// The headword to display.
@@ -85,8 +84,8 @@ class HeadwordTile extends StatefulWidget {
   /// Vocabulary status shown as a small colour indicator.
   final HeadwordStatus status;
 
-  /// Japanese display mode constant; null for non-Japanese languages.
-  final String? japaneseDisplayMode;
+  /// Native/Latin/Both display mode; null defaults to native script.
+  final String? scriptDisplayMode;
 
   @override
   State<HeadwordTile> createState() => _HeadwordTileState();
@@ -129,25 +128,27 @@ class _HeadwordTileState extends State<HeadwordTile> {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final ColorScheme colors = Theme.of(context).colorScheme;
 
-    final String primaryPos =
-        widget.headword.posList.isNotEmpty ? widget.headword.posList.first : '';
+    final String primaryPos = widget.headword.posList.isNotEmpty
+        ? widget.headword.posList.first
+        : '';
     final int? rank = widget.headword.freqRank;
 
-    // Japanese reading subtitle: shown when dictLang is 'ja' and the headword
-    // has a kana reading in the pack.  The display mode is passed in from the
-    // parent (BrowseScreen/CategoryDetailScreen) via japaneseDisplayMode.
-    String? jaReadingLine;
-    if (widget.dictLang == 'ja' &&
-        widget.headword.reading != null &&
-        widget.japaneseDisplayMode != null) {
-      final String romaji = kanaToRomaji(widget.headword.reading!);
-      jaReadingLine = japaneseDisplaySubtitle(
-        text: widget.headword.text,
-        reading: widget.headword.reading,
-        romaji: romaji,
-        displayMode: widget.japaneseDisplayMode!,
-      );
-    }
+    final String? latinText =
+        widget.headword.romaji ??
+        (widget.dictLang == 'ja' && widget.headword.reading != null
+            ? kanaToRomaji(widget.headword.reading!)
+            : null);
+    final String displayMode = widget.scriptDisplayMode ?? kScriptDisplayNative;
+    final String primaryText = scriptDisplayText(
+      nativeText: widget.headword.text,
+      latinText: latinText,
+      displayMode: displayMode,
+    );
+    final String? latinSubtitle = scriptDisplaySubtitle(
+      nativeText: widget.headword.text,
+      latinText: latinText,
+      displayMode: displayMode,
+    );
 
     return Semantics(
       label: widget.headword.posList.length > 1
@@ -173,16 +174,15 @@ class _HeadwordTileState extends State<HeadwordTile> {
                   children: [
                     // Headword in Fraunces display font.
                     Text(
-                      widget.headword.text,
+                      primaryText,
                       style: textTheme.titleMedium?.copyWith(
                         fontFamily: kFraunces,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
-                    // Reading subtitle for Japanese (kana / romaji per setting).
-                    if (jaReadingLine != null && jaReadingLine.isNotEmpty)
+                    if (latinSubtitle != null)
                       Text(
-                        jaReadingLine,
+                        latinSubtitle,
                         style: textTheme.bodySmall?.copyWith(
                           color: colors.onSurfaceVariant,
                         ),
@@ -192,16 +192,19 @@ class _HeadwordTileState extends State<HeadwordTile> {
                       children: [
                         // POS pill for the primary part of speech.
                         if (primaryPos.isNotEmpty)
-                          _PosPill(pos: primaryPos, colors: colors,
-                              textTheme: textTheme),
+                          _PosPill(
+                            pos: primaryPos,
+                            colors: colors,
+                            textTheme: textTheme,
+                          ),
                         if (primaryPos.isNotEmpty) const SizedBox(width: 6),
                         // Status dot.
                         if (widget.status != HeadwordStatus.none)
                           _StatusDot(status: widget.status, colors: colors),
                         const Spacer(),
                         // Frequency dots (1–5).
-                        if (rank != null) _FreqDots(freqRank: rank,
-                            colors: colors),
+                        if (rank != null)
+                          _FreqDots(freqRank: rank, colors: colors),
                       ],
                     ),
                   ],
@@ -288,9 +291,7 @@ class _FreqDots extends StatelessWidget {
               height: 5,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: i <= filled
-                    ? colors.primary
-                    : colors.outlineVariant,
+                color: i <= filled ? colors.primary : colors.outlineVariant,
               ),
             ),
           ),
@@ -345,13 +346,8 @@ class _SwipeBackground extends StatelessWidget {
     return Container(
       alignment: Alignment.centerLeft,
       padding: const EdgeInsets.only(left: 20),
-      decoration: BoxDecoration(
-        color: colors.tertiary.withAlpha(60),
-      ),
-      child: Icon(
-        Icons.bookmark_add_outlined,
-        color: colors.tertiary,
-      ),
+      decoration: BoxDecoration(color: colors.tertiary.withAlpha(60)),
+      child: Icon(Icons.bookmark_add_outlined, color: colors.tertiary),
     );
   }
 }

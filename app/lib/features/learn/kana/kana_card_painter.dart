@@ -103,8 +103,8 @@ class HankoSealPainter extends CustomPainter {
     // inner circle inward toward the center.
     final List<Offset> directions = [
       const Offset(0, -1), // north
-      const Offset(0, 1),  // south
-      const Offset(1, 0),  // east
+      const Offset(0, 1), // south
+      const Offset(1, 0), // east
       const Offset(-1, 0), // west
     ];
 

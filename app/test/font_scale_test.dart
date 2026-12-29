@@ -457,7 +457,9 @@ void main() {
   // ── WordDetailScreen dark mode + 1.3× ─────────────────────────────────────────
 
   group('WordDetailScreen dark mode at 1.3× font scale', () {
-    testWidgets('renders "bank" without overflow in dark theme', (tester) async {
+    testWidgets('renders "bank" without overflow in dark theme', (
+      tester,
+    ) async {
       const WordDetailArgs args = WordDetailArgs(text: 'bank', dictLang: 'en');
 
       await tester.pumpWidget(

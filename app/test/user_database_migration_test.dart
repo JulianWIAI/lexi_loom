@@ -15,6 +15,47 @@ import 'package:lexi_loom/data/user_database.dart';
 
 void main() {
   test(
+    'schema v10 upgrade preserves vocabulary and adds transfer metadata',
+    () async {
+      final Directory directory = await Directory.systemTemp.createTemp(
+        'lexi-loom-user-db-v11-migration-',
+      );
+      final File databaseFile = File(p.join(directory.path, 'user.db'));
+      UserDatabase? database;
+      try {
+        database = UserDatabase.forTesting(NativeDatabase(databaseFile));
+        await DriftVocabListRepository(database).saveCustomCard(
+          listName: 'Shared',
+          sourceLanguage: 'en',
+          targetLanguage: 'ja',
+          sourceWord: 'cat',
+          targetWord: '猫',
+        );
+        await database.close();
+        database = null;
+
+        final sqlite3.Database legacy = sqlite3.sqlite3.open(databaseFile.path);
+        legacy.execute('ALTER TABLE vocab_entries DROP COLUMN reading');
+        legacy.execute('ALTER TABLE vocab_entries DROP COLUMN romanization');
+        legacy.execute('ALTER TABLE vocab_entries DROP COLUMN concept_id');
+        legacy.execute('PRAGMA user_version = 10');
+        legacy.close();
+
+        database = UserDatabase.forTesting(NativeDatabase(databaseFile));
+        final VocabEntry entry =
+            (await database.select(database.vocabEntries).get()).single;
+        expect(entry.headwordText, '猫');
+        expect(entry.reading, isNull);
+        expect(entry.romanization, isNull);
+        expect(entry.conceptId, isNull);
+      } finally {
+        await database?.close();
+        await directory.delete(recursive: true);
+      }
+    },
+  );
+
+  test(
     'schema v9 upgrade adds custom-card columns without losing entries',
     () async {
       final Directory directory = await Directory.systemTemp.createTemp(
@@ -43,6 +84,13 @@ void main() {
         );
         legacyDatabase.execute(
           'ALTER TABLE vocab_entries DROP COLUMN example_sentence',
+        );
+        legacyDatabase.execute('ALTER TABLE vocab_entries DROP COLUMN reading');
+        legacyDatabase.execute(
+          'ALTER TABLE vocab_entries DROP COLUMN romanization',
+        );
+        legacyDatabase.execute(
+          'ALTER TABLE vocab_entries DROP COLUMN concept_id',
         );
         legacyDatabase.execute('PRAGMA user_version = 9');
         legacyDatabase.close();

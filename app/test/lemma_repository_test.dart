@@ -67,6 +67,22 @@ void main() {
       expect(page1Texts.intersection(page2Texts), isEmpty);
     });
 
+    test('section start includes the first key for each script', () async {
+      for (final key in ['c', 'д', '中', 'あ', '한', '𠀀']) {
+        db.execute(
+          'INSERT INTO lemma(text, text_sort, text_unaccented, pos, freq_rank, is_core) VALUES (?, ?, ?, ?, ?, 1)',
+          ['$key-word', '$key-word', '$key-word', 'noun', 1],
+        );
+        final index = await repo.letterIndex(coreOnly: true);
+        final page = await repo.listHeadwords(
+          coreOnly: true,
+          startKey: index[key],
+          limit: 1,
+        );
+        expect(page.single.textSort, index[key]);
+      }
+    });
+
     test('"bank" appears exactly once (dedup of noun+verb rows)', () async {
       final all = await repo.listHeadwords(coreOnly: false, limit: 100);
       final bankEntries = all.where((h) => h.text == 'bank').toList();
@@ -423,13 +439,15 @@ void main() {
       expect(hw1?.text, isNot(equals(hw2?.text)));
     });
 
-    test('seed wraps around (seed = coreCount returns same as seed = 0)',
-        () async {
-      final count = await repo.headwordCount(coreOnly: true);
-      final hw0 = await repo.randomCoreHeadword(0);
-      final hwN = await repo.randomCoreHeadword(count);
-      expect(hw0?.text, equals(hwN?.text));
-    });
+    test(
+      'seed wraps around (seed = coreCount returns same as seed = 0)',
+      () async {
+        final count = await repo.headwordCount(coreOnly: true);
+        final hw0 = await repo.randomCoreHeadword(0);
+        final hwN = await repo.randomCoreHeadword(count);
+        expect(hw0?.text, equals(hwN?.text));
+      },
+    );
 
     test('"bank" (multi-POS) can be WOTD and has both noun and verb', () async {
       // Find the offset of "bank" in the sorted core list to use as seed.
@@ -493,21 +511,24 @@ void main() {
       }
     });
 
-    test('"come" (rank 22) has the lowest freqRank among C headwords', () async {
-      final headwords = await repo.listHeadwords(coreOnly: false, limit: 100);
-      final cWords = headwords.where((h) => h.text.startsWith('c')).toList();
-      if (cWords.isEmpty) return;
-      final come = cWords.firstWhere(
-        (h) => h.text == 'come',
-        orElse: () => cWords.first,
-      );
-      // 'come' has freq_rank=22 in the fixture — the lowest (most common)
-      // among the C headwords.
-      final minRank = cWords
-          .map((h) => h.freqRank ?? 999999)
-          .reduce((a, b) => a < b ? a : b);
-      expect(come.freqRank, equals(minRank));
-    });
+    test(
+      '"come" (rank 22) has the lowest freqRank among C headwords',
+      () async {
+        final headwords = await repo.listHeadwords(coreOnly: false, limit: 100);
+        final cWords = headwords.where((h) => h.text.startsWith('c')).toList();
+        if (cWords.isEmpty) return;
+        final come = cWords.firstWhere(
+          (h) => h.text == 'come',
+          orElse: () => cWords.first,
+        );
+        // 'come' has freq_rank=22 in the fixture — the lowest (most common)
+        // among the C headwords.
+        final minRank = cWords
+            .map((h) => h.freqRank ?? 999999)
+            .reduce((a, b) => a < b ? a : b);
+        expect(come.freqRank, equals(minRank));
+      },
+    );
   });
 
   // ── searchForms (Dutch pack — homograph test) ─────────────────────────────────
@@ -531,5 +552,61 @@ void main() {
       expect(results, isNotEmpty);
       expect(results.first.lemmaText, equals('kunnen'));
     });
+  });
+
+  group('romanizationForText (Russian pack)', () {
+    late Database russianDatabase;
+    late SqliteLemmaRepository russianRepository;
+
+    setUp(() {
+      russianDatabase = sqlite3.openInMemory();
+      // Create only the lemma columns used by the romanization lookup.
+      russianDatabase.execute('''
+        CREATE TABLE lemma(
+          id INTEGER PRIMARY KEY,
+          text TEXT NOT NULL,
+          text_unaccented TEXT NOT NULL,
+          romaji TEXT,
+          pos TEXT,
+          freq_rank INTEGER
+        )
+      ''');
+      // Seed one Russian headword with the stored Latin reading.
+      russianDatabase.execute('''
+        INSERT INTO lemma(text, text_unaccented, romaji, pos, freq_rank)
+        VALUES('привет', 'привет', 'privet', 'noun', 1)
+      ''');
+      russianRepository = SqliteLemmaRepository(
+        russianDatabase,
+        languageCode: 'ru',
+      );
+    });
+
+    tearDown(() => russianDatabase.close());
+
+    test('returns an exact Russian romanization', () async {
+      expect(await russianRepository.romanizationForText('привет'), 'privet');
+    });
+
+    test('ignores Russian case and combining stress marks', () async {
+      expect(
+        await russianRepository.romanizationForText('ПРИВЕ\u0301Т'),
+        'privet',
+      );
+    });
+
+    test(
+      'does not add Russian normalization to another language pack',
+      () async {
+        final SqliteLemmaRepository otherRepository = SqliteLemmaRepository(
+          russianDatabase,
+          languageCode: 'uk',
+        );
+        expect(
+          await otherRepository.romanizationForText('ПРИВЕ\u0301Т'),
+          isNull,
+        );
+      },
+    );
   });
 }

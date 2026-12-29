@@ -22,6 +22,7 @@ import 'package:lexi_loom/data/settings_providers.dart';
 import 'package:lexi_loom/features/word_detail/example_tile.dart';
 import 'package:lexi_loom/features/word_detail/language_card.dart';
 import 'package:lexi_loom/features/word_detail/speaker_button.dart';
+import 'package:lexi_loom/l10n/app_localizations.dart';
 import 'package:lexi_loom/services/settings_service.dart';
 import 'package:lexi_loom/services/tts_provider.dart';
 import 'package:lexi_loom/services/tts_service.dart';
@@ -81,7 +82,11 @@ class FakeTtsService implements TtsService {
 Widget _makeHarness(Widget widget, FakeTtsService fake) {
   return ProviderScope(
     overrides: [ttsProvider.overrideWithValue(fake)],
-    child: MaterialApp(home: Scaffold(body: widget)),
+    child: MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: widget),
+    ),
   );
 }
 
@@ -198,6 +203,8 @@ void main() {
       // The translation must be spoken in the card language, not dictLang.
       expect(fake.speakCalls, contains('Die Bank ist geschlossen.|de'));
       expect(fake.speakCalls, isNot(contains('Die Bank ist geschlossen.|en')));
+      expect(find.text('Example · EN'), findsOneWidget);
+      expect(find.text('Translation · DE'), findsOneWidget);
     });
 
     testWidgets('sentence speaker uses dict lang', (tester) async {

@@ -258,6 +258,7 @@ class FakeVocabListRepository implements VocabListRepository {
     required String source,
     required List<({String headwordText, String englishGloss, int? freqRank})>
     words,
+    Map<String, String> definitions = const {},
   }) async {
     final existing = _lists.where(
       (l) => l.name == name && l.language == language,
@@ -314,6 +315,11 @@ class _FakeVocabRepository implements VocabRepository {
     String? senseLabel,
     String? categoryName,
     String? note,
+    String? reading,
+    String? romanization,
+    int? conceptId,
+    String? wordType,
+    String? exampleSentence,
   }) async {
     await onAdd?.call(language, headwordText, englishGloss);
   }

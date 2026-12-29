@@ -69,9 +69,10 @@ class KanaStatsRepository {
     final Map<String, KanaCharStats> all = getAll();
     final KanaCharStats prev = all[character] ?? const KanaCharStats();
     all[character] = correct ? prev.withCorrect() : prev.withWrong();
-    await _prefs.setString(kKanaStatsKey, jsonEncode(
-      all.map((k, v) => MapEntry(k, v.toJson())),
-    ));
+    await _prefs.setString(
+      kKanaStatsKey,
+      jsonEncode(all.map((k, v) => MapEntry(k, v.toJson()))),
+    );
   }
 
   /// Clears all stored stats.
@@ -82,5 +83,6 @@ class KanaStatsRepository {
 ///
 /// The repository is a [FutureProvider] because [SharedPreferences.getInstance]
 /// is asynchronous on first access.
-final kanaStatsRepositoryProvider =
-    FutureProvider<KanaStatsRepository>((ref) => KanaStatsRepository.create());
+final kanaStatsRepositoryProvider = FutureProvider<KanaStatsRepository>(
+  (ref) => KanaStatsRepository.create(),
+);

@@ -1,8 +1,8 @@
 /// Winding-path visual for the structured learning path.
 ///
 /// Renders all lessons across all levels as circular nodes arranged in a
-/// winding column: nodes alternate left and right, connected by straight lines
-/// drawn with [PathNodePainter].  A [PathLevelTrophy] appears after the last
+/// winding column: nodes alternate left and right, connected by organic curves
+/// drawn with [PathNodePainter]. A [PathLevelTrophy] appears after the last
 /// lesson of each level.
 ///
 /// The widget is non-scrollable itself; it is inserted into the outer
@@ -97,6 +97,7 @@ class PathWindingView extends StatelessWidget {
       completedLessons,
       language,
       pathMode,
+      Theme.of(context).brightness,
     );
     final List<_PathItem> items = previewLessonCount == null
         ? allItems
@@ -131,12 +132,6 @@ class PathWindingView extends StatelessWidget {
         .map((p) => Offset(p.cx, p.y))
         .toList();
 
-    // Count completed nodes from the front for line colouring.
-    final int completedCount = positioned
-        .whereType<_PositionedLesson>()
-        .where((p) => p.item.state == LessonNodeState.completed)
-        .length;
-
     // Build per-segment accent colors.  Segment i runs from lesson node i to
     // lesson node i+1; we use the destination node's unit accent color so the
     // thread "arrives" at each node in its own hue.
@@ -160,7 +155,7 @@ class PathWindingView extends StatelessWidget {
             child: CustomPaint(
               painter: PathNodePainter(
                 centers: centers,
-                completedCount: completedCount,
+                nodeStates: lessonNodes.map((node) => node.item.state).toList(),
                 nodeRadius: _kNodeRadius,
                 segmentColors: segmentColors,
                 pendingColor: theme.colorScheme.outlineVariant,
@@ -257,6 +252,7 @@ class PathWindingView extends StatelessWidget {
     Set<LessonKey> completedLessons,
     String language,
     String pathMode,
+    Brightness brightness,
   ) {
     final List<_PathItem> items = [];
     bool nextAssigned = false;
@@ -267,14 +263,22 @@ class PathWindingView extends StatelessWidget {
 
     for (final PathLevel level in path.levels) {
       for (final PathUnit unit in level.units) {
-        // Accent color comes from the category palette; Basics and Everyday
-        // fall back to the CategoryAccent.fallback color.
-        final Color accent = unit.categoryKey != null
-            ? CategoryAccent.of(unit.categoryKey!).light
-            : CategoryAccent.fallback.light;
-
         for (final lesson in unit.lessons) {
           globalLessonNumber++;
+          final Color categoryAccent = unit.categoryKey != null
+              ? CategoryAccent.of(unit.categoryKey!).colorFor(brightness)
+              : CategoryAccent.fallback.colorFor(brightness);
+          // Every five lessons shifts very slightly toward its surface, giving
+          // long trails a quiet rhythm without introducing another semantic
+          // state or a hard-to-read color.
+          final int tonalBatch = ((globalLessonNumber - 1) ~/ 5) % 3;
+          final Color accentTone = Color.lerp(
+            categoryAccent,
+            brightness == Brightness.dark
+                ? const Color(0xFF0D1510)
+                : Colors.white,
+            tonalBatch * 0.045,
+          )!;
           final LessonKey key = LessonKey(
             language: language,
             level: level.number,
@@ -309,7 +313,7 @@ class PathWindingView extends StatelessWidget {
               ),
               globalNumber: globalLessonNumber,
               state: state,
-              accentColor: accent,
+              accentColor: accentTone,
               locked: locked,
               description: lesson.description,
             ),

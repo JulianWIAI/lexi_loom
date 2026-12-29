@@ -62,7 +62,11 @@ void main() {
     });
 
     test('onSecondary on secondary', () {
-      expectContrast('onSecondary / secondary', lightOnSecondary, lightSecondary);
+      expectContrast(
+        'onSecondary / secondary',
+        lightOnSecondary,
+        lightSecondary,
+      );
     });
 
     test('onError on error', () {
@@ -112,7 +116,11 @@ void main() {
     });
 
     test('onSecondary on secondary', () {
-      expectContrast('dark onSecondary / secondary', darkOnSecondary, darkSecondary);
+      expectContrast(
+        'dark onSecondary / secondary',
+        darkOnSecondary,
+        darkSecondary,
+      );
     });
 
     test('onError on error', () {
@@ -158,11 +166,19 @@ void main() {
 
   group('Practice semantic tokens', () {
     test('practiceOnCorrect on practiceCorrect', () {
-      expectContrast('practiceOnCorrect / practiceCorrect', practiceOnCorrect, practiceCorrect);
+      expectContrast(
+        'practiceOnCorrect / practiceCorrect',
+        practiceOnCorrect,
+        practiceCorrect,
+      );
     });
 
     test('practiceOnWrong on practiceWrong', () {
-      expectContrast('practiceOnWrong / practiceWrong', practiceOnWrong, practiceWrong);
+      expectContrast(
+        'practiceOnWrong / practiceWrong',
+        practiceOnWrong,
+        practiceWrong,
+      );
     });
   });
 }

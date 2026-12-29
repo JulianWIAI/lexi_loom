@@ -28,7 +28,7 @@ Future<void> _pumpTranslate(
   LanguageIdentificationService? languageIdentifier,
 }) async {
   SharedPreferences.setMockInitialValues({
-    kPrefJapaneseDisplay: kJapaneseDisplayKanaKanji,
+    kPrefScriptDisplay: kScriptDisplayBoth,
   });
   await tester.pumpWidget(
     ProviderScope(
@@ -120,7 +120,7 @@ void main() {
     await _translateText(tester, 'hello');
 
     expect(find.text('猫'), findsOneWidget);
-    expect(find.text('ねこ'), findsOneWidget);
+    expect(find.text('neko'), findsOneWidget);
     await tester.tap(
       find.byKey(const ValueKey<String>('translate-add-to-vocabulary')),
     );

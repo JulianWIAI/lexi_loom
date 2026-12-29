@@ -43,8 +43,7 @@ class KanaRepository {
   /// Static so unit tests can call it without an [AssetBundle] or a live
   /// Flutter engine.
   static List<KanaEntry> parseEntries(String json) {
-    final Map<String, dynamic> root =
-        jsonDecode(json) as Map<String, dynamic>;
+    final Map<String, dynamic> root = jsonDecode(json) as Map<String, dynamic>;
     final List<dynamic> characters = root['characters'] as List<dynamic>;
     return characters
         .cast<Map<String, dynamic>>()
@@ -65,5 +64,5 @@ final Provider<KanaRepository> kanaRepositoryProvider =
 /// data is released when no widget is listening.
 final FutureProvider<List<KanaEntry>> kanaEntriesProvider =
     FutureProvider.autoDispose<List<KanaEntry>>(
-  (ref) => ref.read(kanaRepositoryProvider).loadAll(),
-);
+      (ref) => ref.read(kanaRepositoryProvider).loadAll(),
+    );

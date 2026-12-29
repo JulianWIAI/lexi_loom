@@ -29,7 +29,7 @@ final lemmaRepositoryProvider = Provider.family<LemmaRepository?, String>((
   final pm = ref.watch(packManagerProvider);
   final db = pm.asData?.value.packFor(langCode);
   if (db == null) return null;
-  return SqliteLemmaRepository(db);
+  return SqliteLemmaRepository(db, languageCode: langCode);
 });
 
 /// Family provider that resolves the kana reading for a Japanese headword.
@@ -39,11 +39,10 @@ final lemmaRepositoryProvider = Provider.family<LemmaRepository?, String>((
 ///
 /// Used by [FlashcardWidget] and practice screens to show kana/romaji
 /// subtitles on cards whose headword is stored in kanji form.
-final headwordReadingProvider =
-    FutureProvider.autoDispose
-        .family<String?, ({String text, String langCode})>((ref, args) async {
-  if (args.langCode != 'ja') return null;
-  final repo = ref.watch(lemmaRepositoryProvider(args.langCode));
-  if (repo == null) return null;
-  return repo.readingForText(args.text);
-});
+final headwordReadingProvider = FutureProvider.autoDispose
+    .family<String?, ({String text, String langCode})>((ref, args) async {
+      if (args.langCode != 'ja') return null;
+      final repo = ref.watch(lemmaRepositoryProvider(args.langCode));
+      if (repo == null) return null;
+      return repo.readingForText(args.text);
+    });

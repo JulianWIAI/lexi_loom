@@ -23,6 +23,9 @@ class VocabListExportEntry {
     required this.language,
     required this.headwordText,
     required this.englishGloss,
+    this.reading,
+    this.romanization,
+    this.conceptId,
     required this.addedAt,
     this.senseDefinition,
     this.categoryName,
@@ -38,6 +41,15 @@ class VocabListExportEntry {
 
   /// English headword(s) used as the stable key, e.g. 'hand / arm'.
   final String englishGloss;
+
+  /// Optional source-script reading stored for portable display.
+  final String? reading;
+
+  /// Optional Latin reading or romanization.
+  final String? romanization;
+
+  /// Optional shared concept identifier from the source pack.
+  final int? conceptId;
 
   /// Long-form sense definition; null for entries that have not been re-resolved.
   final String? senseDefinition;
@@ -179,11 +191,16 @@ abstract class VocabListRepository {
   /// [alreadyExisted] will be true in that case. Each word is inserted into
   /// vocab_entries when absent before being added to the list, preserving
   /// existing vocabulary and spaced-repetition state.
+  ///
+  /// [definitions] optionally maps a headword to its long-form sense
+  /// definition; it is stored on new entries and fills a missing definition on
+  /// existing ones.
   Future<({int listId, bool alreadyExisted})> createListFromWords({
     required String name,
     required String language,
     required String source,
     required List<({String headwordText, String englishGloss, int? freqRank})>
     words,
+    Map<String, String> definitions = const {},
   });
 }

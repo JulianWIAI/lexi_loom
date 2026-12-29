@@ -197,7 +197,9 @@ class _PosSectionWidgetState extends ConsumerState<PosSectionWidget> {
                   fontStyle: FontStyle.italic,
                 ),
                 maxLines: _labelExpanded ? null : 2,
-                overflow: _labelExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
+                overflow: _labelExpanded
+                    ? TextOverflow.visible
+                    : TextOverflow.ellipsis,
               ),
             ),
           ],

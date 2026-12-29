@@ -153,7 +153,60 @@ class SettingsService {
   Future<void> setThemeMode(String mode) =>
       _prefs.setString(kPrefThemeMode, mode);
 
-  // ── Japanese display mode ─────────────────────────────────────────────────────
+  // ── Script display mode ───────────────────────────────────────────────────────
+
+  /// Returns the shared script mode, migrating the former Japanese-only value.
+  ///
+  /// Existing values are mapped so users retain the closest equivalent:
+  /// romaji-only becomes Latin, kana+romaji becomes Both, and kana+kanji
+  /// becomes Native. The default preserves the former kana+romaji preference.
+  String getScriptDisplay() {
+    final String? saved = _prefs.getString(kPrefScriptDisplay);
+    if (saved != null) {
+      return switch (saved) {
+        kScriptDisplayNative ||
+        kScriptDisplayLatin ||
+        kScriptDisplayBoth => saved,
+        _ => kScriptDisplayBoth,
+      };
+    }
+
+    final String? legacy = _prefs.getString(kPrefJapaneseDisplay);
+    return switch (legacy) {
+      kJapaneseDisplayRomaji => kScriptDisplayLatin,
+      kJapaneseDisplayKanaKanji => kScriptDisplayNative,
+      kJapaneseDisplayKanaRomaji || null => kScriptDisplayBoth,
+      _ => kScriptDisplayBoth,
+    };
+  }
+
+  /// Persists one of [kScriptDisplayNative], [kScriptDisplayLatin], or
+  /// [kScriptDisplayBoth] and makes it available to all supported languages.
+  Future<void> setScriptDisplay(String mode) {
+    if (mode != kScriptDisplayNative &&
+        mode != kScriptDisplayLatin &&
+        mode != kScriptDisplayBoth) {
+      throw ArgumentError.value(mode, 'mode', 'Unknown script display mode');
+    }
+    return _prefs.setString(kPrefScriptDisplay, mode);
+  }
+
+  /// Returns [kWordDisplayPair] or [kWordDisplayFocused]; unknown values fall
+  /// back to [kWordDisplayDefault].
+  String getWordDisplay() {
+    final String? saved = _prefs.getString(kPrefWordDisplay);
+    return saved == kWordDisplayFocused || saved == kWordDisplayPair
+        ? saved!
+        : kWordDisplayDefault;
+  }
+
+  /// Persists [mode], which must be [kWordDisplayPair] or [kWordDisplayFocused].
+  Future<void> setWordDisplay(String mode) {
+    if (mode != kWordDisplayPair && mode != kWordDisplayFocused) {
+      throw ArgumentError.value(mode, 'mode', 'Unknown word display mode');
+    }
+    return _prefs.setString(kPrefWordDisplay, mode);
+  }
 
   /// Returns the saved Japanese display mode, defaulting to [kJapaneseDisplayKanaRomaji].
   String getJapaneseDisplay() =>
@@ -230,6 +283,64 @@ class SettingsService {
   /// Persists [direction].  Must be one of the [kPracticeDirection*] constants.
   Future<void> setPracticeDirection(String direction) =>
       _prefs.setString(kPrefPracticeDirection, direction);
+
+  // ── Daily study goal and active time ───────────────────────────────────────
+
+  /// Returns the daily active-study goal, defaulting to 15 minutes.
+  ///
+  /// Unknown or non-positive stored values fall back to the default so a
+  /// malformed preference cannot produce an invalid progress denominator.
+  int getDailyMinuteGoal() {
+    final int stored =
+        _prefs.getInt(kPrefDailyMinuteGoal) ?? kDailyMinuteGoalDefault;
+    return stored > 0 ? stored : kDailyMinuteGoalDefault;
+  }
+
+  /// Persists the daily active-study goal after requiring a positive value.
+  Future<void> setDailyMinuteGoal(int minutes) {
+    if (minutes <= 0) {
+      throw ArgumentError.value(
+        minutes,
+        'minutes',
+        'Daily goal must be positive',
+      );
+    }
+    return _prefs.setInt(kPrefDailyMinuteGoal, minutes);
+  }
+
+  /// Returns the accumulated active foreground seconds for [day].
+  ///
+  /// A stored value from another local calendar day is reported as zero. The
+  /// date and seconds are reset together on the next call to [addDailyStudySeconds].
+  int getDailyStudySeconds([DateTime? day]) {
+    final DateTime currentDay = day ?? DateTime.now();
+    if (_prefs.getString(kPrefDailyStudyDate) != _localDayKey(currentDay)) {
+      return 0;
+    }
+    return _prefs.getInt(kPrefDailyStudySeconds) ?? 0;
+  }
+
+  /// Adds [seconds] of active foreground study and returns today's total.
+  ///
+  /// When the stored date differs from [now], the day restarts from zero.
+  Future<int> addDailyStudySeconds(int seconds, [DateTime? now]) async {
+    if (seconds <= 0) return getDailyStudySeconds(now);
+    final DateTime timestamp = now ?? DateTime.now();
+    final String dayKey = _localDayKey(timestamp);
+    final int current = _prefs.getString(kPrefDailyStudyDate) == dayKey
+        ? (_prefs.getInt(kPrefDailyStudySeconds) ?? 0)
+        : 0;
+    final int next = current + seconds;
+    await _prefs.setString(kPrefDailyStudyDate, dayKey);
+    await _prefs.setInt(kPrefDailyStudySeconds, next);
+    return next;
+  }
+
+  /// Stable local-calendar key that intentionally ignores time and timezone text.
+  String _localDayKey(DateTime day) =>
+      '${day.year.toString().padLeft(4, '0')}-'
+      '${day.month.toString().padLeft(2, '0')}-'
+      '${day.day.toString().padLeft(2, '0')}';
 
   // ── Daily reminder ───────────────────────────────────────────────────────────
 

@@ -49,8 +49,7 @@ class LessonKey {
       other.lessonIndex == lessonIndex;
 
   @override
-  int get hashCode =>
-      Object.hash(language, level, unitKey, lessonIndex);
+  int get hashCode => Object.hash(language, level, unitKey, lessonIndex);
 }
 
 /// Repository for path lesson progress, backed by [UserDatabase].
@@ -67,12 +66,9 @@ class PathProgressRepository {
   /// stream from the Learn tab UI causes lesson tiles to redraw immediately
   /// after a lesson is finished.
   Stream<Set<LessonKey>> watchCompletedLessons(String language) {
-    return (_db.select(_db.pathProgressEntries)
-          ..where(
-            (t) =>
-                t.language.equals(language) &
-                t.completedAt.isNotNull(),
-          ))
+    return (_db.select(_db.pathProgressEntries)..where(
+          (t) => t.language.equals(language) & t.completedAt.isNotNull(),
+        ))
         .watch()
         .map(
           (rows) => rows
@@ -106,25 +102,26 @@ class PathProgressRepository {
       completedAt: Value(DateTime.now()),
       bestScore: Value(score),
     );
-    return _db.into(_db.pathProgressEntries).insert(
-      companion,
-      onConflict: DoUpdate(
-        (_) => companion,
-        target: [
-          _db.pathProgressEntries.language,
-          _db.pathProgressEntries.level,
-          _db.pathProgressEntries.unitKey,
-          _db.pathProgressEntries.lessonIndex,
-        ],
-      ),
-    );
+    return _db
+        .into(_db.pathProgressEntries)
+        .insert(
+          companion,
+          onConflict: DoUpdate(
+            (_) => companion,
+            target: [
+              _db.pathProgressEntries.language,
+              _db.pathProgressEntries.level,
+              _db.pathProgressEntries.unitKey,
+              _db.pathProgressEntries.lessonIndex,
+            ],
+          ),
+        );
   }
 
   /// Removes all progress rows for [language].
   ///
   /// Called from Settings ("Reset path progress for this language").
-  Future<int> resetLanguage(String language) =>
-      (_db.delete(_db.pathProgressEntries)
-            ..where((t) => t.language.equals(language)))
-          .go();
+  Future<int> resetLanguage(String language) => (_db.delete(
+    _db.pathProgressEntries,
+  )..where((t) => t.language.equals(language))).go();
 }

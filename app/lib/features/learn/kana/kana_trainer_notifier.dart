@@ -46,10 +46,10 @@ class KanaTrainerNotifier extends Notifier<KanaTrainerState> {
     required bool weakOnly,
     required int sessionLength,
   }) async {
-    final List<KanaEntry> all =
-        await ref.read(kanaEntriesProvider.future);
-    final KanaStatsRepository statsRepo =
-        await ref.read(kanaStatsRepositoryProvider.future);
+    final List<KanaEntry> all = await ref.read(kanaEntriesProvider.future);
+    final KanaStatsRepository statsRepo = await ref.read(
+      kanaStatsRepositoryProvider.future,
+    );
 
     // Filter by script.
     final List<KanaEntry> scriptFiltered = script == 'both'
@@ -129,12 +129,11 @@ class KanaTrainerNotifier extends Notifier<KanaTrainerState> {
 
     // Persist to SharedPreferences in the background; session continues
     // regardless of whether the write completes immediately.
-    ref.read(kanaStatsRepositoryProvider.future).then(
-      (repo) => repo.record(done.character, correct: correct),
-    );
+    ref
+        .read(kanaStatsRepositoryProvider.future)
+        .then((repo) => repo.record(done.character, correct: correct));
 
-    final int newCorrect =
-        state.correctCount + (correct ? 1 : 0);
+    final int newCorrect = state.correctCount + (correct ? 1 : 0);
     List<KanaEntry> remaining = List<KanaEntry>.from(state.queue);
 
     // Re-add wrong answers to the end of the queue.

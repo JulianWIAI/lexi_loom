@@ -23,6 +23,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/browse/browse_screen.dart';
 import '../features/browse/explore_screen.dart';
+import '../features/browse/frequency_level_screen.dart';
 import '../features/categories/categories_screen.dart';
 import '../features/learn/learn_screen.dart';
 import '../features/categories/category_detail_args.dart';
@@ -61,6 +62,9 @@ const String kRouteExplore = 'explore';
 
 /// Route name for the A-Z browse screen.
 const String kRouteBrowse = 'browse';
+
+/// Route name for one Most Common frequency band.
+const String kRouteFrequencyLevel = 'frequency-level';
 
 /// Route name for the categories screen.
 const String kRouteCategories = 'categories';
@@ -292,6 +296,14 @@ final GoRouter appRouter = GoRouter(
           name: kRouteBrowse,
           builder: (BuildContext context, GoRouterState state) =>
               const BrowseScreen(),
+        ),
+        GoRoute(
+          path: '/browse-level/:level',
+          name: kRouteFrequencyLevel,
+          builder: (BuildContext context, GoRouterState state) =>
+              FrequencyLevelScreen(
+                level: int.parse(state.pathParameters['level']!),
+              ),
         ),
         GoRoute(
           path: '/categories',

@@ -20,8 +20,8 @@ void main() {
 
   setUpAll(() {
     // Path relative to the app package root where `flutter test` is invoked.
-    final String json =
-        File('${Directory.current.path}/assets/kana.json').readAsStringSync();
+    final String json = File('${Directory.current.path}/assets/kana.json')
+        .readAsStringSync();
     entries = KanaRepository.parseEntries(json);
   });
 
@@ -33,14 +33,12 @@ void main() {
     });
 
     test('T1b — hiragana count is 104', () {
-      final int count =
-          entries.where((e) => e.script == 'hiragana').length;
+      final int count = entries.where((e) => e.script == 'hiragana').length;
       expect(count, 104);
     });
 
     test('T1c — katakana count is 104', () {
-      final int count =
-          entries.where((e) => e.script == 'katakana').length;
+      final int count = entries.where((e) => e.script == 'katakana').length;
       expect(count, 104);
     });
 
@@ -111,16 +109,12 @@ void main() {
     // ── T4: allRomaji includes primary and variants ───────────────────────
 
     test('T4 — allRomaji for し contains shi and si', () {
-      final KanaEntry shi = entries.firstWhere(
-        (e) => e.character == 'し',
-      );
+      final KanaEntry shi = entries.firstWhere((e) => e.character == 'し');
       expect(shi.allRomaji, containsAll(['shi', 'si']));
     });
 
     test('T4b — allRomaji for つ contains tsu and tu', () {
-      final KanaEntry tsu = entries.firstWhere(
-        (e) => e.character == 'つ',
-      );
+      final KanaEntry tsu = entries.firstWhere((e) => e.character == 'つ');
       expect(tsu.allRomaji, containsAll(['tsu', 'tu']));
     });
 

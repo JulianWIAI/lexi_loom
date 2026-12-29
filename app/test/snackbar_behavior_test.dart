@@ -43,6 +43,11 @@ class _StubVocab implements VocabRepository {
     String? senseLabel,
     String? categoryName,
     String? note,
+    String? reading,
+    String? romanization,
+    int? conceptId,
+    String? wordType,
+    String? exampleSentence,
   }) async {
     addCount++;
   }

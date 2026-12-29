@@ -238,10 +238,9 @@ class SoundEffectsNotifier extends AsyncNotifier<bool> {
 }
 
 /// Provider for the sound-effects toggle.
-final soundEffectsProvider =
-    AsyncNotifierProvider<SoundEffectsNotifier, bool>(
-      SoundEffectsNotifier.new,
-    );
+final soundEffectsProvider = AsyncNotifierProvider<SoundEffectsNotifier, bool>(
+  SoundEffectsNotifier.new,
+);
 
 // ── Similarity highlight ──────────────────────────────────────────────────────
 
@@ -551,8 +550,10 @@ final debugClockOffsetDaysProvider =
 ///
 /// Reading: `ref.watch(pathModeProvider(lang))` → `AsyncValue<String>`.
 /// Writing: call [setPathMode] which persists and invalidates the provider.
-final pathModeProvider = FutureProvider.autoDispose
-    .family<String, String>((ref, lang) async {
+final pathModeProvider = FutureProvider.autoDispose.family<String, String>((
+  ref,
+  lang,
+) async {
   final SettingsService svc = await ref.watch(settingsServiceProvider.future);
   return svc.getPathMode(lang);
 });
@@ -563,8 +564,7 @@ final pathModeProvider = FutureProvider.autoDispose
 /// Calling [ProviderRef.invalidate] after writing causes [pathModeProvider]
 /// to re-read the new value from [SettingsService] on the next frame.
 Future<void> setPathMode(WidgetRef ref, String lang, String mode) async {
-  final SettingsService svc =
-      await ref.read(settingsServiceProvider.future);
+  final SettingsService svc = await ref.read(settingsServiceProvider.future);
   await svc.setPathMode(lang, mode);
   ref.invalidate(pathModeProvider(lang));
 }

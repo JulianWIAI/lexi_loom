@@ -70,7 +70,7 @@ Future<void> _pumpFrames(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('Learn path starts with four preview nodes and expands on tap', (
+  testWidgets('Learn path caps the preview and expands all 54 lessons', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(360, 640);
@@ -94,7 +94,7 @@ void main() {
             () => StubPackManagerNotifier(packManager),
           ),
           learningPathProvider('fr')
-              .overrideWith((ref) async => _buildPath('fr')),
+              .overrideWith((ref) async => _buildPath('fr', lessonCount: 54)),
           completedLessonsProvider('fr')
               .overrideWith((ref) => Stream.value(const <LessonKey>{})),
           pathModeProvider('fr').overrideWith((ref) async => 'guided'),
@@ -118,14 +118,20 @@ void main() {
     expect(find.text('Guided'), findsOneWidget);
     expect(find.text('Free'), findsOneWidget);
     expect(find.text('Continue'), findsOneWidget);
+    expect(find.text('Show all 54 lessons'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Show all 54 lessons'));
+    await _pumpFrames(tester);
+
+    expect(find.byType(PathLessonNode), findsNWidgets(54));
+    expect(find.text('Show fewer'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.byKey(const ValueKey<String>('path-level-header-1')));
     await _pumpFrames(tester);
-
-    expect(find.byType(PathLessonNode), findsNWidgets(10));
-    expect(find.text('Continue'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    expect(find.byType(PathLessonNode), findsNWidgets(4));
   });
 
   testWidgets('Continue opens the first incomplete lesson directly', (

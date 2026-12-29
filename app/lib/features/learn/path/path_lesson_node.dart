@@ -4,7 +4,7 @@
 ///   - [LessonNodeState.completed]: accent-coloured fill, check-mark icon,
 ///     full progress ring.
 ///   - [LessonNodeState.next]: accent-coloured fill, play icon, pulsing
-///     scale animation.  Respects [MediaQueryData.disableAnimations].
+///     breathing animation. Respects [MediaQueryData.disableAnimations].
 ///   - [LessonNodeState.notStarted]: grey surface fill, lesson number, no ring.
 ///   - locked ([PathLessonNode.locked] == true): muted grey surface fill with
 ///     ONLY a lock icon — no lesson number is shown, since the content is
@@ -86,7 +86,7 @@ class _PathLessonNodeState extends State<PathLessonNode>
   /// Drives the gentle scale pulse for the [LessonNodeState.next] state.
   late final AnimationController _controller;
 
-  /// Scale animation: 1.0 ↔ 1.10, reversed, using [Curves.easeInOut].
+  /// Scale animation: a restrained 1.0 ↔ 1.04 breath.
   late final Animation<double> _scale;
 
   @override
@@ -94,11 +94,12 @@ class _PathLessonNodeState extends State<PathLessonNode>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 850),
+      duration: const Duration(milliseconds: 1400),
     );
-    _scale = Tween<double>(begin: 1.0, end: 1.10).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-    );
+    _scale = Tween<double>(
+      begin: 1.0,
+      end: 1.04,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
   }
 
   @override
@@ -168,7 +169,11 @@ class _PathLessonNodeState extends State<PathLessonNode>
           );
         case LessonNodeState.next:
           ringColor = widget.accentColor;
-          bodyColor = widget.accentColor;
+          bodyColor = Color.lerp(
+            widget.accentColor,
+            theme.colorScheme.surface,
+            0.08,
+          )!;
           ringValue = 0.0; // ring track visible but not filled
           centerChild = const Icon(
             Icons.play_arrow_rounded,
@@ -209,8 +214,9 @@ class _PathLessonNodeState extends State<PathLessonNode>
                 value: ringValue,
                 strokeWidth: 3.5,
                 color: ringColor,
-                backgroundColor:
-                    theme.colorScheme.outlineVariant.withValues(alpha: 0.25),
+                backgroundColor: theme.colorScheme.outlineVariant.withValues(
+                  alpha: 0.25,
+                ),
                 strokeCap: StrokeCap.round,
               ),
             ),
@@ -241,7 +247,7 @@ class _PathLessonNodeState extends State<PathLessonNode>
       ),
     );
 
-    // Wrap in a ScaleTransition for the pulsing "next" animation.
+    // Wrap in a ScaleTransition for the restrained "next" breathing animation.
     // Locked nodes never pulse regardless of their underlying state.
     if (widget.state == LessonNodeState.next && !widget.locked) {
       node = ScaleTransition(scale: _scale, child: node);

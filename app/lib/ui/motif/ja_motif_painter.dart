@@ -25,9 +25,9 @@ class JaMotifPainter extends MotifPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const double r = 22.0;       // radius of each scale semi-circle
+    const double r = 22.0; // radius of each scale semi-circle
     const double scaleW = r * 2; // full width of one scale
-    const double scaleH = r;     // height of one scale (semi-circle)
+    const double scaleH = r; // height of one scale (semi-circle)
 
     // Row step: scales overlap by half their height.
     const double rowStep = scaleH;

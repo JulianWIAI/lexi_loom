@@ -12,9 +12,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants.dart';
 import '../../../core/kana_to_romaji.dart';
-import '../../../data/settings_providers.dart';
+import '../../../data/script_display_provider.dart';
+import '../../../data/word_display_provider.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../word_detail/language_card.dart';
+import '../../word_detail/script_display.dart';
+import '../../word_detail/word_meaning.dart';
 import '../path/path_word.dart';
 import 'lesson_flow_notifier.dart';
 import 'lesson_flow_state.dart';
@@ -35,32 +37,32 @@ class LessonLearnStep extends ConsumerWidget {
     final PathWord word = args.words[state.wordIndex];
     final bool isChecked = state.checkedWordIds.contains(word.lemmaId);
 
-    // Use the configured Japanese presentation so hidden romaji never leaks
-    // into the front face when the learner selects kana+kanji.
-    String displayText = word.text;
-    String? jaSubtitle;
-    if (args.language == 'ja') {
-      final String jaMode =
-          ref.watch(japaneseDisplayProvider).asData?.value ??
-          kJapaneseDisplayKanaRomaji;
-      final String? romaji = word.reading == null
-          ? null
-          : kanaToRomaji(word.reading!);
-      displayText = japaneseDisplayText(
-        text: word.text,
-        reading: word.reading,
-        romaji: romaji,
-        displayMode: jaMode,
-      );
-      if (word.reading != null) {
-        jaSubtitle = japaneseDisplaySubtitle(
-          text: word.text,
-          reading: word.reading,
-          romaji: romaji,
-          displayMode: jaMode,
-        );
-      }
-    }
+    final String displayMode =
+        ref.watch(scriptDisplayProvider).asData?.value ?? kScriptDisplayBoth;
+    final String? latinText =
+        word.romaji ??
+        (args.language == 'ja' && word.reading != null
+            ? kanaToRomaji(word.reading!)
+            : null);
+    final String displayText = scriptDisplayText(
+      nativeText: word.text,
+      latinText: latinText,
+      displayMode: displayMode,
+    );
+    final String? latinSubtitle = scriptDisplaySubtitle(
+      nativeText: word.text,
+      latinText: latinText,
+      displayMode: displayMode,
+    );
+
+    final bool isPair =
+        (ref.watch(wordDisplayProvider).asData?.value ?? kWordDisplayDefault) ==
+        kWordDisplayPair;
+    final WordMeaning meaning = resolveWordMeaning(
+      translation: word.translation,
+      definition: word.definition,
+      mode: isPair ? kWordDisplayPair : kWordDisplayFocused,
+    );
 
     return Column(
       children: [
@@ -103,15 +105,61 @@ class LessonLearnStep extends ConsumerWidget {
                                 key: const ValueKey<String>('meaning'),
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  if (word.englishGloss?.isNotEmpty ?? false)
+                                  // Word + Definition shows the word above its
+                                  // meaning so the card is a complete pairing.
+                                  if (isPair) ...[
                                     Text(
-                                      word.englishGloss!,
+                                      displayText,
+                                      key: const ValueKey<String>(
+                                        'lesson-pair-word',
+                                      ),
+                                      style: theme.textTheme.titleMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                    if (latinSubtitle != null)
+                                      Text(
+                                        latinSubtitle,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    const SizedBox(height: 12),
+                                  ],
+                                  if (meaning.primary != null)
+                                    Text(
+                                      meaning.primary!,
+                                      key: const ValueKey<String>(
+                                        'lesson-meaning-primary',
+                                      ),
                                       style: theme.textTheme.titleLarge
                                           ?.copyWith(
                                             color: theme.colorScheme.primary,
                                           ),
                                       textAlign: TextAlign.center,
                                     ),
+                                  if (meaning.secondary != null) ...[
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      meaning.secondary!,
+                                      key: const ValueKey<String>(
+                                        'lesson-meaning-secondary',
+                                      ),
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ],
                                   if (word.categoryName != null) ...[
                                     const SizedBox(height: 12),
                                     Chip(
@@ -136,11 +184,10 @@ class LessonLearnStep extends ConsumerWidget {
                                         ),
                                     textAlign: TextAlign.center,
                                   ),
-                                  if (jaSubtitle != null &&
-                                      jaSubtitle.isNotEmpty) ...[
+                                  if (latinSubtitle != null) ...[
                                     const SizedBox(height: 4),
                                     Text(
-                                      jaSubtitle,
+                                      latinSubtitle,
                                       style: theme.textTheme.bodyMedium
                                           ?.copyWith(
                                             color: theme

@@ -93,6 +93,11 @@ class DriftVocabRepository implements VocabRepository {
     String? senseLabel,
     String? categoryName,
     String? note,
+    String? reading,
+    String? romanization,
+    int? conceptId,
+    String? wordType,
+    String? exampleSentence,
   }) =>
       // INSERT OR IGNORE: if (language, headwordText, englishGloss) already
       // exists the row is left untouched.  We cannot use insertOnConflictUpdate
@@ -110,6 +115,11 @@ class DriftVocabRepository implements VocabRepository {
               senseLabel: Value(senseLabel),
               categoryName: Value(categoryName),
               note: Value(note),
+              reading: Value(reading),
+              romanization: Value(romanization),
+              conceptId: Value(conceptId),
+              wordType: Value(wordType),
+              exampleSentence: Value(exampleSentence),
             ),
             mode: InsertMode.insertOrIgnore,
           );
@@ -119,9 +129,9 @@ class DriftVocabRepository implements VocabRepository {
     // Remove list memberships before deleting the entry (no FK CASCADE in
     // the schema; must be handled in code to satisfy the spec invariant that
     // "deleting an entry removes it from all lists").
-    await (_db.delete(_db.vocabListEntries)
-          ..where((t) => t.vocabEntryId.equals(id)))
-        .go();
+    await (_db.delete(
+      _db.vocabListEntries,
+    )..where((t) => t.vocabEntryId.equals(id))).go();
     await (_db.delete(_db.vocabEntries)..where((t) => t.id.equals(id))).go();
   });
 
@@ -132,14 +142,14 @@ class DriftVocabRepository implements VocabRepository {
     String englishGloss,
   ) async {
     // Find the row's id so removeById can handle the cascade uniformly.
-    final existing = await (_db.select(_db.vocabEntries)
-          ..where(
-            (t) =>
-                t.language.equals(language) &
-                t.headwordText.equals(headwordText) &
-                t.englishGloss.equals(englishGloss),
-          ))
-        .getSingleOrNull();
+    final existing =
+        await (_db.select(_db.vocabEntries)..where(
+              (t) =>
+                  t.language.equals(language) &
+                  t.headwordText.equals(headwordText) &
+                  t.englishGloss.equals(englishGloss),
+            ))
+            .getSingleOrNull();
     if (existing != null) await removeById(existing.id);
   }
 
@@ -221,7 +231,9 @@ class DriftVocabRepository implements VocabRepository {
     // constraint would fire before the PK conflict with insertOnConflictUpdate,
     // causing a UNIQUE constraint error).  The subsequent UPDATE then sets
     // learned_at and freq_rank on whichever row owns the triple.
-    await _db.into(_db.vocabEntries).insert(
+    await _db
+        .into(_db.vocabEntries)
+        .insert(
           VocabEntriesCompanion.insert(
             language: language,
             headwordText: headwordText,
@@ -231,15 +243,18 @@ class DriftVocabRepository implements VocabRepository {
           ),
           mode: InsertMode.insertOrIgnore,
         );
-    await (_db.update(_db.vocabEntries)
-          ..where((e) =>
+    await (_db.update(_db.vocabEntries)..where(
+          (e) =>
               e.language.equals(language) &
               e.headwordText.equals(headwordText) &
-              e.englishGloss.equals(englishGloss)))
-        .write(VocabEntriesCompanion(
-      learnedAt: Value(now),
-      freqRank: Value(freqRank),
-    ));
+              e.englishGloss.equals(englishGloss),
+        ))
+        .write(
+          VocabEntriesCompanion(
+            learnedAt: Value(now),
+            freqRank: Value(freqRank),
+          ),
+        );
   }
 
   /// Clears learned_at for the entry identified by the (language, headword,
@@ -249,11 +264,12 @@ class DriftVocabRepository implements VocabRepository {
     required String headwordText,
     required String englishGloss,
   }) async {
-    await (_db.update(_db.vocabEntries)
-          ..where((e) =>
+    await (_db.update(_db.vocabEntries)..where(
+          (e) =>
               e.language.equals(language) &
               e.headwordText.equals(headwordText) &
-              e.englishGloss.equals(englishGloss)))
+              e.englishGloss.equals(englishGloss),
+        ))
         .write(const VocabEntriesCompanion(learnedAt: Value(null)));
   }
 
@@ -270,10 +286,11 @@ class DriftVocabRepository implements VocabRepository {
     final countExp = _db.vocabEntries.id.count();
     return (_db.selectOnly(_db.vocabEntries)
           ..addColumns([countExp])
-          ..where(_db.vocabEntries.language.equals(language) &
-              _db.vocabEntries.learnedAt.isNotNull() &
-              _db.vocabEntries.freqRank
-                  .isBetweenValues(rankFrom, rankTo)))
+          ..where(
+            _db.vocabEntries.language.equals(language) &
+                _db.vocabEntries.learnedAt.isNotNull() &
+                _db.vocabEntries.freqRank.isBetweenValues(rankFrom, rankTo),
+          ))
         .watchSingle()
         .map((row) => row.read(countExp) ?? 0);
   }
@@ -291,8 +308,10 @@ class DriftVocabRepository implements VocabRepository {
               _db.vocabListEntries.vocabEntryId.equalsExp(_db.vocabEntries.id),
             ),
           ])
-          ..where(_db.vocabListEntries.listId.equals(listId) &
-              _db.vocabEntries.learnedAt.isNotNull()))
+          ..where(
+            _db.vocabListEntries.listId.equals(listId) &
+                _db.vocabEntries.learnedAt.isNotNull(),
+          ))
         .watchSingle()
         .map((row) => row.read(countExp) ?? 0);
   }
@@ -380,7 +399,8 @@ class DriftVocabRepository implements VocabRepository {
           t.dueAt.isSmallerOrEqualValue(dueBefore) &
           t.masteredAt.isNull();
       cond = _applyExprFilters(
-        t, cond,
+        t,
+        cond,
         language: language,
         category: category,
         listEntryIds: listEntryIds,
@@ -399,7 +419,8 @@ class DriftVocabRepository implements VocabRepository {
     newStmt.where((t) {
       Expression<bool> cond = t.box.equals(0) & t.masteredAt.isNull();
       cond = _applyExprFilters(
-        t, cond,
+        t,
+        cond,
         language: language,
         category: category,
         listEntryIds: listEntryIds,
@@ -463,9 +484,9 @@ class DriftVocabRepository implements VocabRepository {
   /// empty set will return no rows, which is the correct behaviour.
   Future<Set<int>?> _loadListEntryIds(int? listId) async {
     if (listId == null) return null;
-    final rows = await (_db.select(_db.vocabListEntries)
-          ..where((t) => t.listId.equals(listId)))
-        .get();
+    final rows = await (_db.select(
+      _db.vocabListEntries,
+    )..where((t) => t.listId.equals(listId))).get();
     return {for (final r in rows) r.vocabEntryId};
   }
 

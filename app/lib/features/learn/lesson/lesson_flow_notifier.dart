@@ -143,13 +143,14 @@ class LessonFlowNotifier extends Notifier<LessonFlowState> {
         language: args.language,
         headwordText: word.text,
         lemmaId: word.lemmaId,
-        englishGloss: word.englishGloss ?? '',
+        englishGloss: word.vocabGloss,
+        senseDefinition: word.definition,
         categoryName: word.categoryName,
       );
       await vocabRepo.markLearned(
         language: args.language,
         headwordText: word.text,
-        englishGloss: word.englishGloss ?? '',
+        englishGloss: word.vocabGloss,
         freqRank: word.freqRank,
       );
 
@@ -271,14 +272,15 @@ class LessonFlowNotifier extends Notifier<LessonFlowState> {
         language: args.language,
         headwordText: word.text,
         lemmaId: word.lemmaId,
-        englishGloss: word.englishGloss ?? '',
+        englishGloss: word.vocabGloss,
+        senseDefinition: word.definition,
         categoryName: word.categoryName,
       );
       // Write the learned timestamp so progress rings and list counters update.
       await vocabRepo.markLearned(
         language: args.language,
         headwordText: word.text,
-        englishGloss: word.englishGloss ?? '',
+        englishGloss: word.vocabGloss,
         freqRank: word.freqRank,
       );
     }
@@ -365,7 +367,8 @@ VocabEntry pathWordToVocabEntry(PathWord w, String language) => VocabEntry(
   language: language,
   headwordText: w.text,
   lemmaId: w.lemmaId,
-  englishGloss: w.englishGloss ?? '',
+  englishGloss: w.vocabGloss,
+  senseDefinition: w.definition,
   categoryName: w.categoryName,
   addedAt: DateTime.now(),
   box: 1,

@@ -410,36 +410,38 @@ void main() {
       expect(await vocab.watchLearnedCountInList(listId).first, 1);
     });
 
-    test('markLearned on a word not in the list does not change list count',
-        () async {
-      await vocab.add(
-        language: 'de',
-        headwordText: 'Brot',
-        englishGloss: 'bread',
-      );
-      await vocab.add(
-        language: 'de',
-        headwordText: 'Milch',
-        englishGloss: 'milk',
-      );
+    test(
+      'markLearned on a word not in the list does not change list count',
+      () async {
+        await vocab.add(
+          language: 'de',
+          headwordText: 'Brot',
+          englishGloss: 'bread',
+        );
+        await vocab.add(
+          language: 'de',
+          headwordText: 'Milch',
+          englishGloss: 'milk',
+        );
 
-      final milchEntries = await vocab.findByWord('de', 'Milch');
-      final int milchId = milchEntries.first.id;
+        final milchEntries = await vocab.findByWord('de', 'Milch');
+        final int milchId = milchEntries.first.id;
 
-      // List contains only Milch.
-      final int listId = await lists.createList('Food', 'de');
-      await lists.addEntryToList(listId, milchId);
+        // List contains only Milch.
+        final int listId = await lists.createList('Food', 'de');
+        await lists.addEntryToList(listId, milchId);
 
-      // Mark Brot (not in the list) as learned.
-      await vocab.markLearned(
-        language: 'de',
-        headwordText: 'Brot',
-        englishGloss: 'bread',
-        freqRank: 200,
-      );
+        // Mark Brot (not in the list) as learned.
+        await vocab.markLearned(
+          language: 'de',
+          headwordText: 'Brot',
+          englishGloss: 'bread',
+          freqRank: 200,
+        );
 
-      // List counter stays 0 because Brot is not a list member.
-      expect(await vocab.watchLearnedCountInList(listId).first, 0);
-    });
+        // List counter stays 0 because Brot is not a list member.
+        expect(await vocab.watchLearnedCountInList(listId).first, 0);
+      },
+    );
   });
 }

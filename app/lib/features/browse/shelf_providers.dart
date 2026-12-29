@@ -57,11 +57,8 @@ class LevelShelfArgs {
 /// Returns the first [kShelfPreviewLimit] headwords whose freq_rank falls
 /// within the band for [LevelShelfArgs.level].  Returns an empty list while
 /// the pack is loading or if the level has no headwords.
-final levelHeadwordsProvider =
-    FutureProvider.autoDispose.family<List<Headword>, LevelShelfArgs>((
-      ref,
-      args,
-    ) async {
+final levelHeadwordsProvider = FutureProvider.autoDispose
+    .family<List<Headword>, LevelShelfArgs>((ref, args) async {
       ref.keepAlive();
       final repo = ref.watch(lemmaRepositoryProvider(args.dictLang));
       if (repo == null) return const [];
@@ -98,11 +95,8 @@ class CategoriesShelfArgs {
 /// Returns the full category list; the shelf widget clips to [kShelfPreviewLimit].
 /// Cached with [ref.keepAlive] since the category list changes only on pack
 /// rebuild.
-final categoriesShelfProvider =
-    FutureProvider.autoDispose.family<List<CategoryInfo>, CategoriesShelfArgs>((
-      ref,
-      args,
-    ) async {
+final categoriesShelfProvider = FutureProvider.autoDispose
+    .family<List<CategoryInfo>, CategoriesShelfArgs>((ref, args) async {
       ref.keepAlive();
       final repo = ref.watch(categoryRepositoryProvider(args.dictLang));
       if (repo == null) return const [];
@@ -191,14 +185,17 @@ final savedShelfProvider = StreamProvider.autoDispose
 ///
 /// Used by [HeadwordTile] to show a "saved" status dot for words the user
 /// has added to their vocabulary.
-final savedHeadwordTextsProvider =
-    StreamProvider.family<Set<String>, String>((ref, dictLang) async* {
-      final VocabRepository repo = ref.watch(vocabRepositoryProvider);
-      await for (final List<VocabEntry> entries
-          in repo.watchAll(language: dictLang)) {
-        yield entries.map((e) => e.headwordText).toSet();
-      }
-    });
+final savedHeadwordTextsProvider = StreamProvider.family<Set<String>, String>((
+  ref,
+  dictLang,
+) async* {
+  final VocabRepository repo = ref.watch(vocabRepositoryProvider);
+  await for (final List<VocabEntry> entries in repo.watchAll(
+    language: dictLang,
+  )) {
+    yield entries.map((e) => e.headwordText).toSet();
+  }
+});
 
 /// Stream of the set of mastered headword texts for [dictLang].
 ///
@@ -206,8 +203,9 @@ final savedHeadwordTextsProvider =
 final masteredHeadwordTextsProvider =
     StreamProvider.family<Set<String>, String>((ref, dictLang) async* {
       final VocabRepository repo = ref.watch(vocabRepositoryProvider);
-      await for (final List<VocabEntry> entries
-          in repo.watchAll(language: dictLang)) {
+      await for (final List<VocabEntry> entries in repo.watchAll(
+        language: dictLang,
+      )) {
         yield entries
             .where((e) => e.masteredAt != null)
             .map((e) => e.headwordText)
@@ -218,13 +216,15 @@ final masteredHeadwordTextsProvider =
 /// Stream of the set of seen headword texts for [dictLang].
 ///
 /// A word is "seen" when it appears in the history for the given language.
-final seenHeadwordTextsProvider =
-    StreamProvider.family<Set<String>, String>((ref, dictLang) async* {
-      final HistoryRepository repo = ref.watch(historyRepositoryProvider);
-      await for (final List<HistoryData> entries in repo.watchAll()) {
-        yield entries
-            .where((e) => e.lang == dictLang)
-            .map((e) => e.lemmaText)
-            .toSet();
-      }
-    });
+final seenHeadwordTextsProvider = StreamProvider.family<Set<String>, String>((
+  ref,
+  dictLang,
+) async* {
+  final HistoryRepository repo = ref.watch(historyRepositoryProvider);
+  await for (final List<HistoryData> entries in repo.watchAll()) {
+    yield entries
+        .where((e) => e.lang == dictLang)
+        .map((e) => e.lemmaText)
+        .toSet();
+  }
+});

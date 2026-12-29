@@ -70,8 +70,9 @@ class _KanaTrainerScreenState extends ConsumerState<KanaTrainerScreen> {
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
     final KanaTrainerState state = ref.watch(kanaTrainerNotifierProvider);
-    final KanaTrainerNotifier notifier =
-        ref.read(kanaTrainerNotifierProvider.notifier);
+    final KanaTrainerNotifier notifier = ref.read(
+      kanaTrainerNotifierProvider.notifier,
+    );
 
     // During a session, intercept the system/AppBar back action and return to
     // the setup view rather than popping the KanaTrainerScreen route entirely.
@@ -83,31 +84,41 @@ class _KanaTrainerScreenState extends ConsumerState<KanaTrainerScreen> {
         }
       },
       child: Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.kanaTrainerTitle),
-        actions: state.phase == KanaTrainerPhase.session
-            ? [
-                Padding(
-                  padding: const EdgeInsets.only(right: 16),
-                  child: Center(
-                    child: Text(
-                      l10n.kanaTrainerProgress(
-                        state.correctCount,
-                        state.totalInSession,
+        appBar: AppBar(
+          title: Text(l10n.kanaTrainerTitle),
+          actions: state.phase == KanaTrainerPhase.session
+              ? [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 16),
+                    child: Center(
+                      child: Text(
+                        l10n.kanaTrainerProgress(
+                          state.correctCount,
+                          state.totalInSession,
+                        ),
+                        style: Theme.of(context).textTheme.bodyMedium,
                       ),
-                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
                   ),
-                ),
-              ]
-            : null,
+                ]
+              : null,
+        ),
+        body: switch (state.phase) {
+          KanaTrainerPhase.setup => _buildSetup(context, l10n, notifier),
+          KanaTrainerPhase.session => _buildSession(
+            context,
+            l10n,
+            state,
+            notifier,
+          ),
+          KanaTrainerPhase.summary => _buildSummary(
+            context,
+            l10n,
+            state,
+            notifier,
+          ),
+        },
       ),
-      body: switch (state.phase) {
-        KanaTrainerPhase.setup => _buildSetup(context, l10n, notifier),
-        KanaTrainerPhase.session => _buildSession(context, l10n, state, notifier),
-        KanaTrainerPhase.summary => _buildSummary(context, l10n, state, notifier),
-      },
-    ),
     );
   }
 
@@ -411,9 +422,8 @@ class _SectionLabel extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: 8),
     child: Text(
       text,
-      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-        color: Theme.of(context).colorScheme.primary,
-      ),
+      style: Theme.of(context).textTheme.labelLarge
+          ?.copyWith(color: Theme.of(context).colorScheme.primary),
     ),
   );
 }
@@ -451,10 +461,7 @@ class _TypingArea extends StatelessWidget {
       ),
       if (enabled) ...[
         const SizedBox(height: 8),
-        FilledButton(
-          onPressed: onCheck,
-          child: Text(l10n.kanaTrainerCheck),
-        ),
+        FilledButton(onPressed: onCheck, child: Text(l10n.kanaTrainerCheck)),
       ],
     ],
   );
@@ -513,10 +520,10 @@ class _ChoiceArea extends StatelessWidget {
         // Wrong-selection tile: "[character], [romaji], your selection, wrong answer"
         final String semanticsLabel = answered
             ? (isCorrect
-                ? '${entry.character}, ${entry.romaji}, correct answer'
-                : wasSelected
-                    ? '${entry.character}, ${entry.romaji}, your selection, wrong answer'
-                    : '${entry.character}, ${entry.romaji}')
+                  ? '${entry.character}, ${entry.romaji}, correct answer'
+                  : wasSelected
+                  ? '${entry.character}, ${entry.romaji}, your selection, wrong answer'
+                  : '${entry.character}, ${entry.romaji}')
             : '${entry.character}, ${entry.romaji}';
 
         // Each choice tile is a 88×88 dp rounded square with a seigaiha
@@ -617,14 +624,11 @@ class _FeedbackRow extends StatelessWidget {
     children: [
       Icon(
         correct ? Icons.check_circle_outline : Icons.cancel_outlined,
-        color:
-            correct ? theme.colorScheme.secondary : theme.colorScheme.error,
+        color: correct ? theme.colorScheme.secondary : theme.colorScheme.error,
       ),
       const SizedBox(width: 8),
       Text(
-        correct
-            ? l10n.kanaTrainerCorrectBanner
-            : l10n.kanaTrainerWrongBanner,
+        correct ? l10n.kanaTrainerCorrectBanner : l10n.kanaTrainerWrongBanner,
         style: theme.textTheme.bodyLarge?.copyWith(
           color: correct
               ? theme.colorScheme.secondary

@@ -29,6 +29,7 @@ import '../lesson/lesson_navigation.dart';
 import 'learning_path.dart';
 import 'path_level.dart';
 import 'path_level_section.dart';
+import 'path_level_accent.dart';
 import 'path_repository_provider.dart';
 import 'path_winding_view.dart';
 import 'path_word.dart';
@@ -313,6 +314,7 @@ class _PathSectionState extends ConsumerState<PathSection> {
     String pathMode, {
     required bool showPreview,
   }) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final int totalLessons = level.units.fold(
       0,
       (s, u) => s + u.lessons.length,
@@ -324,103 +326,148 @@ class _PathSectionState extends ConsumerState<PathSection> {
     final bool levelDone = totalLessons > 0 && doneLessons >= totalLessons;
     final String levelName =
         kPathLevelNames[level.number] ?? 'Level ${level.number}';
+    final Color accent = PathLevelAccent.of(level.number)
+        .colorFor(theme.brightness);
+    final Color surfaceTint = accent.withValues(
+      alpha: theme.brightness == Brightness.dark ? 0.12 : 0.07,
+    );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // ── Tappable header row ──────────────────────────────────────────
-        InkWell(
-          key: ValueKey<String>('path-level-header-${level.number}'),
-          onTap: () {
-            final int? next = isExpanded ? null : level.number;
-            setState(() {
-              _expandedLevel = next;
-            });
-          },
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
-            child: Row(
-              children: [
-                // Circle badge: filled when the level is complete.
-                Container(
-                  width: 28,
-                  height: 28,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: levelDone
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.surfaceContainerHighest,
-                  ),
-                  child: Text(
-                    '${level.number}',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: levelDone
-                          ? theme.colorScheme.onPrimary
-                          : theme.colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        levelName,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        '$doneLessons / $totalLessons lessons',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                // Chevron rotates 180° when expanded.
-                AnimatedRotation(
-                  turns: isExpanded ? 0.5 : 0.0,
-                  duration: const Duration(milliseconds: 200),
-                  child: Icon(
-                    Icons.expand_more,
-                    size: 20,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        decoration: BoxDecoration(
+          color: Color.alphaBlend(surfaceTint, theme.colorScheme.surface),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: accent.withValues(alpha: isExpanded ? 0.34 : 0.18),
           ),
         ),
-        // ── Expandable winding content ───────────────────────────────────
-        if (isExpanded)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: PathWindingView(
-              // Single-level path so only this level's nodes and trophy render.
-              path: LearningPath(language: path.language, levels: [level]),
-              completedLessons: completed,
-              language: widget.language,
-              pathMode: pathMode,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // ── Tappable header row ──────────────────────────────────────────
+            InkWell(
+              key: ValueKey<String>('path-level-header-${level.number}'),
+              onTap: () {
+                final int? next = isExpanded ? null : level.number;
+                setState(() {
+                  _expandedLevel = next;
+                });
+              },
+              borderRadius: BorderRadius.circular(18),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+                child: Row(
+                  children: [
+                    // Circle badge: filled when the level is complete.
+                    Container(
+                      width: 28,
+                      height: 28,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: levelDone
+                            ? accent
+                            : accent.withValues(alpha: 0.16),
+                      ),
+                      child: Text(
+                        '${level.number}',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: levelDone
+                              ? theme.colorScheme.onPrimary
+                              : accent,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            levelName,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            l10n.learnPathLessonProgress(
+                              doneLessons.clamp(0, totalLessons),
+                              totalLessons,
+                            ),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    // Chevron rotates 180° when expanded.
+                    AnimatedRotation(
+                      turns: isExpanded ? 0.5 : 0.0,
+                      duration: const Duration(milliseconds: 200),
+                      child: Icon(
+                        Icons.expand_more,
+                        size: 20,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-        if (showPreview)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: PathWindingView(
-              path: LearningPath(language: path.language, levels: [level]),
-              completedLessons: completed,
-              language: widget.language,
-              pathMode: pathMode,
-              previewLessonCount: 4,
-            ),
-          ),
-        const Divider(indent: 16, endIndent: 16, height: 1),
-      ],
+            // ── Expandable winding content ───────────────────────────────────
+            if (isExpanded) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: PathWindingView(
+                  // Single-level path so only this level's nodes and trophy render.
+                  path: LearningPath(language: path.language, levels: [level]),
+                  completedLessons: completed,
+                  language: widget.language,
+                  pathMode: pathMode,
+                ),
+              ),
+              _buildDisclosureButton(
+                l10n.learnPathShowFewer,
+                () => setState(() => _expandedLevel = null),
+              ),
+            ],
+            if (showPreview) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: PathWindingView(
+                  path: LearningPath(language: path.language, levels: [level]),
+                  completedLessons: completed,
+                  language: widget.language,
+                  pathMode: pathMode,
+                  previewLessonCount: 4,
+                ),
+              ),
+              if (totalLessons > 4)
+                _buildDisclosureButton(
+                  l10n.learnPathShowAll(totalLessons),
+                  () => setState(() => _expandedLevel = level.number),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Builds the explicit full/capped lesson disclosure control.
+  Widget _buildDisclosureButton(String label, VoidCallback onPressed) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      child: OutlinedButton.icon(
+        key: ValueKey<String>(label),
+        onPressed: onPressed,
+        icon: const Icon(Icons.unfold_more_rounded, size: 18),
+        label: Text(label),
+      ),
     );
   }
 

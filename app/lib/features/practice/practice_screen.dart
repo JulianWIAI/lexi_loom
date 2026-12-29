@@ -113,7 +113,7 @@ class _SessionBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final notifier = ref.read(practiceSessionProvider.notifier);
     final item = state.currentItem!;
-    final mode = state.effectiveMode;
+    final mode = item.mode ?? state.effectiveMode;
 
     // Show a one-time info banner when multiple-choice was requested but falls
     // back to flashcard because there are fewer than 4 saved vocab entries.

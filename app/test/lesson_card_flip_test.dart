@@ -70,7 +70,8 @@ void main() {
 
       expect(find.text('hand'), findsOneWidget);
       expect(find.text('Body'), findsOneWidget);
-      expect(find.text('Hand'), findsNothing);
+      // Default Word + Definition mode keeps the word on the meaning side.
+      expect(find.byKey(const ValueKey('lesson-pair-word')), findsOneWidget);
 
       await tester.tap(find.widgetWithText(FilledButton, 'Next'));
       await tester.pumpAndSettle();
@@ -85,7 +86,7 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({
-      kPrefJapaneseDisplay: kJapaneseDisplayKanaKanji,
+      kPrefScriptDisplay: kScriptDisplayBoth,
     });
     final LessonArgs args = LessonArgs(
       language: 'ja',
@@ -130,14 +131,108 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('猫'), findsOneWidget);
-    expect(find.text('ねこ'), findsOneWidget);
-    expect(find.text('neko'), findsNothing);
+    expect(find.text('neko'), findsOneWidget);
+    expect(find.text('ねこ'), findsNothing);
 
     await tester.tap(find.byType(Card).first);
     await tester.pumpAndSettle();
 
     expect(find.text('cat'), findsOneWidget);
     expect(find.text('Animals'), findsOneWidget);
-    expect(find.text('neko'), findsNothing);
+    expect(find.byKey(const ValueKey('lesson-pair-word')), findsOneWidget);
+  });
+
+  testWidgets('focused display mode shows only the meaning on the back', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      kPrefWordDisplay: kWordDisplayFocused,
+    });
+    final LessonArgs args = LessonArgs(
+      language: 'de',
+      level: 1,
+      unitKey: 'basics',
+      unitName: 'Basics',
+      lessonIndex: 0,
+      words: const [
+        PathWord(
+          lemmaId: 1,
+          text: 'Hand',
+          pos: 'noun',
+          freqRank: 1,
+          englishGloss: 'body part at the end of the arm',
+          translation: 'hand',
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          lessonArgsProvider.overrideWithValue(args),
+          lessonFlowProvider.overrideWith(LessonFlowNotifier.new),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: LessonScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Card).first);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('lesson-meaning-primary')),
+      findsOneWidget,
+    );
+    expect(find.text('hand'), findsOneWidget);
+    expect(find.byKey(const ValueKey('lesson-pair-word')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('lesson-meaning-secondary')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('pair display mode shows translation and definition', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final LessonArgs args = LessonArgs(
+      language: 'de',
+      level: 1,
+      unitKey: 'basics',
+      unitName: 'Basics',
+      lessonIndex: 0,
+      words: const [
+        PathWord(
+          lemmaId: 1,
+          text: 'Hand',
+          pos: 'noun',
+          freqRank: 1,
+          englishGloss: 'body part at the end of the arm',
+          translation: 'hand',
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          lessonArgsProvider.overrideWithValue(args),
+          lessonFlowProvider.overrideWith(LessonFlowNotifier.new),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: LessonScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Card).first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('hand'), findsOneWidget);
+    expect(find.text('body part at the end of the arm'), findsOneWidget);
   });
 }

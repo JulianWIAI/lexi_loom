@@ -65,17 +65,14 @@ class LanguageMotifHeader extends StatelessWidget {
     final Color accent = data.accentFor(brightness);
 
     // Respect the system "reduce motion" setting — instant when true.
-    final bool reduceMotion =
-        MediaQuery.of(context).disableAnimations;
+    final bool reduceMotion = MediaQuery.of(context).disableAnimations;
     final Duration duration = reduceMotion ? Duration.zero : _fadeDuration;
 
     return AnimatedContainer(
       duration: duration,
       height: height,
       // Tint the background very faintly toward the language accent.
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.06),
-      ),
+      decoration: BoxDecoration(color: accent.withValues(alpha: 0.06)),
       child: Stack(
         fit: StackFit.expand,
         children: [

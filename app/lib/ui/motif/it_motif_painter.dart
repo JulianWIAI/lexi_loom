@@ -29,7 +29,12 @@ class ItMotifPainter extends MotifPainter {
   static const Color _slate = Color(0xFF6A6A80);
 
   static const List<Color> _chips = [
-    _plum, _terracotta, _warmWhite, _slate, _plum, _terracotta,
+    _plum,
+    _terracotta,
+    _warmWhite,
+    _slate,
+    _plum,
+    _terracotta,
   ];
 
   @override
@@ -39,8 +44,7 @@ class ItMotifPainter extends MotifPainter {
     final Paint paint = Paint()..style = PaintingStyle.fill;
 
     // Scatter ~120 chips across the canvas; density ≈ 1 per 300 px².
-    final int count =
-        ((size.width * size.height) / 300).clamp(40, 200).toInt();
+    final int count = ((size.width * size.height) / 300).clamp(40, 200).toInt();
 
     for (int i = 0; i < count; i++) {
       final double x = rng.nextDouble() * size.width;

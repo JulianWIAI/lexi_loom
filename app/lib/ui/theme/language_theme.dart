@@ -82,7 +82,7 @@ abstract final class LanguageTheme {
     // ── English — neutral ink, minimal motif ────────────────────────────────
     'en': LanguageThemeData(
       accentLight: const Color(0xFF1B1A17), // ink — readable on cream
-      accentDark: const Color(0xFFE8DFD3),  // warm near-white on dark
+      accentDark: const Color(0xFFE8DFD3), // warm near-white on dark
       motifPainter: const EnMotifPainter(),
     ),
 
@@ -91,42 +91,42 @@ abstract final class LanguageTheme {
     // is reserved for purely decorative use (motif, opaque backgrounds).
     'de': LanguageThemeData(
       accentLight: const Color(0xFF8C5E00), // dark saffron-gold — 5.5:1 ✓
-      accentDark: const Color(0xFFF2C240),  // bright saffron on dark — 11.6:1 ✓
+      accentDark: const Color(0xFFF2C240), // bright saffron on dark — 11.6:1 ✓
       motifPainter: const DeMotifPainter(),
     ),
 
     // ── Spanish — vermilion / terracotta ─────────────────────────────────────
     'es': LanguageThemeData(
       accentLight: const Color(0xFFC04020), // dark vermilion on cream
-      accentDark: const Color(0xFFE4572E),  // vermilion on dark
+      accentDark: const Color(0xFFE4572E), // vermilion on dark
       motifPainter: const EsMotifPainter(),
     ),
 
     // ── French — cobalt blue ─────────────────────────────────────────────────
     'fr': LanguageThemeData(
       accentLight: const Color(0xFF2244B8), // deep cobalt on cream
-      accentDark: const Color(0xFF6680EE),  // lighter cobalt on dark
+      accentDark: const Color(0xFF6680EE), // lighter cobalt on dark
       motifPainter: const FrMotifPainter(),
     ),
 
     // ── Italian — plum / aubergine ───────────────────────────────────────────
     'it': LanguageThemeData(
       accentLight: const Color(0xFF702880), // dark plum on cream
-      accentDark: const Color(0xFFB06EC0),  // lighter plum on dark
+      accentDark: const Color(0xFFB06EC0), // lighter plum on dark
       motifPainter: const ItMotifPainter(),
     ),
 
     // ── Dutch — sky blue ─────────────────────────────────────────────────────
     'nl': LanguageThemeData(
       accentLight: const Color(0xFF007AAA), // deep sky on cream
-      accentDark: const Color(0xFF30BADE),  // bright sky on dark
+      accentDark: const Color(0xFF30BADE), // bright sky on dark
       motifPainter: const NlMotifPainter(),
     ),
 
     // ── Japanese — sakura pink with indigo depth ─────────────────────────────
     'ja': LanguageThemeData(
       accentLight: const Color(0xFFC04870), // deep sakura on cream
-      accentDark: const Color(0xFFE87AA0),  // soft sakura on dark
+      accentDark: const Color(0xFFE87AA0), // soft sakura on dark
       motifPainter: const JaMotifPainter(),
     ),
   };

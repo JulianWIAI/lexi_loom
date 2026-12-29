@@ -15,9 +15,10 @@ import '../../core/constants.dart';
 import '../../core/empty_view.dart';
 import '../../core/error_view.dart';
 import '../../core/kana_to_romaji.dart';
+import '../../data/models/lemma_row.dart';
 import '../../data/models/sense_group.dart';
 import '../../data/models/word_detail.dart';
-import '../../data/settings_providers.dart';
+import '../../data/script_display_provider.dart';
 import '../../data/user_database.dart';
 import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
@@ -25,10 +26,11 @@ import '../compare/compare_entry.dart';
 import '../compare/compare_tray_notifier.dart';
 import '../vocab/add_to_list_sheet.dart';
 import '../vocab/add_vocab_button.dart';
-import 'language_card.dart';
 import 'pos_section_widget.dart';
 import 'related_words_section.dart';
+import 'script_display.dart';
 import 'speaker_button.dart';
+import 'word_breadcrumb.dart';
 import 'word_detail_args.dart';
 import 'word_detail_providers.dart';
 
@@ -120,33 +122,29 @@ class _WordDetailScaffoldState extends ConsumerState<_WordDetailScaffold> {
     final String firstGloss = firstGroup?.englishGlossLabel ?? '';
     final String? firstSenseDefinition = firstGroup?.label;
 
-    // Japanese display: derive reading and romaji from the first lemma row.
-    final String? jaReading = widget.detail.posSections.isNotEmpty
-        ? widget.detail.posSections.first.lemmaRow.reading
+    // Prefer the pack romanization; Japanese can fall back to its kana reading.
+    final LemmaRow? primaryLemma = widget.detail.posSections.isNotEmpty
+        ? widget.detail.posSections.first.lemmaRow
         : null;
-    final String? jaRomaji = widget.detail.posSections.isNotEmpty
-        ? (widget.detail.posSections.first.lemmaRow.romaji ??
-            (jaReading != null ? kanaToRomaji(jaReading) : null))
-        : null;
-    final String jaDisplayMode = widget.detail.dictLang == 'ja'
-        ? (ref.watch(japaneseDisplayProvider).asData?.value ??
-              kJapaneseDisplayKanaRomaji)
-        : '';
-
+    final String? jaReading = primaryLemma?.reading;
+    final String? latinReading =
+        primaryLemma?.romaji ??
+        (widget.detail.dictLang == 'ja' && jaReading != null
+            ? kanaToRomaji(jaReading)
+            : null);
+    final String displayMode =
+        ref.watch(scriptDisplayProvider).asData?.value ?? kScriptDisplayBoth;
     final Widget appBarTitle;
-    if (widget.detail.dictLang == 'ja' && jaReading != null) {
-      // Show kanji headword with kana/romaji reading below, per display mode.
-      final String primary = japaneseDisplayText(
-        text: widget.detail.text,
-        reading: jaReading,
-        romaji: jaRomaji,
-        displayMode: jaDisplayMode,
+    if (latinReading != null) {
+      final String primary = scriptDisplayText(
+        nativeText: widget.detail.text,
+        latinText: latinReading,
+        displayMode: displayMode,
       );
-      final String? subtitle = japaneseDisplaySubtitle(
-        text: widget.detail.text,
-        reading: jaReading,
-        romaji: jaRomaji,
-        displayMode: jaDisplayMode,
+      final String? subtitle = scriptDisplaySubtitle(
+        nativeText: widget.detail.text,
+        latinText: latinReading,
+        displayMode: displayMode,
       );
       appBarTitle = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -154,12 +152,10 @@ class _WordDetailScaffoldState extends ConsumerState<_WordDetailScaffold> {
         children: [
           Text(
             primary,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              fontFamily: 'Fraunces',
-              fontWeight: FontWeight.w700,
-            ),
+            style: Theme.of(context).textTheme.headlineSmall
+                ?.copyWith(fontFamily: 'Fraunces', fontWeight: FontWeight.w700),
           ),
-          if (subtitle != null && subtitle.isNotEmpty)
+          if (subtitle != null)
             Text(
               subtitle,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -171,10 +167,8 @@ class _WordDetailScaffoldState extends ConsumerState<_WordDetailScaffold> {
     } else {
       appBarTitle = Text(
         widget.detail.text,
-        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-          fontFamily: 'Fraunces',
-          fontWeight: FontWeight.w700,
-        ),
+        style: Theme.of(context).textTheme.headlineMedium
+            ?.copyWith(fontFamily: 'Fraunces', fontWeight: FontWeight.w700),
       );
     }
 
@@ -214,9 +208,9 @@ class _WordDetailScaffoldState extends ConsumerState<_WordDetailScaffold> {
                 enabled: !tray.isFull || inTray,
                 child: Row(
                   children: [
-                    Icon(inTray
-                        ? Icons.compare_arrows
-                        : Icons.add_chart_outlined),
+                    Icon(
+                      inTray ? Icons.compare_arrows : Icons.add_chart_outlined,
+                    ),
                     const SizedBox(width: 12),
                     Text(
                       inTray
@@ -249,7 +243,7 @@ class _WordDetailScaffoldState extends ConsumerState<_WordDetailScaffold> {
               message: AppLocalizations.of(context)!
                   .wordDetailNotFound(widget.detail.text),
             )
-          : _WordDetailBody(detail: widget.detail),
+          : _WordDetailBody(args: widget.args, detail: widget.detail),
     );
   }
 
@@ -261,26 +255,35 @@ class _WordDetailScaffoldState extends ConsumerState<_WordDetailScaffold> {
   ) async {
     switch (action) {
       case _WordDetailMenuAction.addToCompare:
-        ref.read(compareTrayProvider.notifier).add(
-          CompareEntry(
-            text: widget.detail.text,
-            dictLang: widget.detail.dictLang,
-          ),
-        );
+        ref
+            .read(compareTrayProvider.notifier)
+            .add(
+              CompareEntry(
+                text: widget.detail.text,
+                dictLang: widget.detail.dictLang,
+              ),
+            );
       case _WordDetailMenuAction.removeFromCompare:
-        ref.read(compareTrayProvider.notifier).remove(
-          CompareEntry(
-            text: widget.detail.text,
-            dictLang: widget.detail.dictLang,
-          ),
-        );
+        ref
+            .read(compareTrayProvider.notifier)
+            .remove(
+              CompareEntry(
+                text: widget.detail.text,
+                dictLang: widget.detail.dictLang,
+              ),
+            );
       case _WordDetailMenuAction.addToList:
         final String gloss =
             widget.detail.posSections.isNotEmpty &&
-                    widget.detail.posSections.first.senseGroups.isNotEmpty
-                ? (widget.detail.posSections.first.senseGroups.first
-                        .englishGlossLabel)
-                : '';
+                widget.detail.posSections.first.senseGroups.isNotEmpty
+            ? (widget
+                  .detail
+                  .posSections
+                  .first
+                  .senseGroups
+                  .first
+                  .englishGlossLabel)
+            : '';
         await _openAddToListSheet(
           context,
           ref,
@@ -310,24 +313,27 @@ enum _WordDetailMenuAction {
 /// a labeled divider is inserted between sections so the user can see at a
 /// glance that the second set of language cards belongs to a different part
 /// of speech — not a duplicate of the first.
+///
+/// [args] carries the full route args including the breadcrumb [trail], which
+/// is forwarded to [WordBreadcrumb] and [RelatedWordsSection].
 class _WordDetailBody extends StatelessWidget {
-  const _WordDetailBody({required this.detail});
+  const _WordDetailBody({required this.args, required this.detail});
 
+  final WordDetailArgs args;
   final WordDetail detail;
 
   @override
   Widget build(BuildContext context) {
     final bool multiSection = detail.posSections.length > 1;
-    final WordDetailArgs args = WordDetailArgs(
-      text: detail.text,
-      dictLang: detail.dictLang,
-    );
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Breadcrumb trail — only visible when the user arrived via a
+          // related-word link (trail is non-empty).
+          WordBreadcrumb(trail: args.trail),
           for (int i = 0; i < detail.posSections.length; i++) ...[
             // Between sections in a multi-POS word: labeled divider so the
             // second "DE / ES / IT" group is clearly attributed to its POS.

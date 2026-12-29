@@ -66,8 +66,7 @@ void main() {
       expect(await repo.watchCompletedLessons('de').first, isEmpty);
     });
 
-    test('watchCompletedLessons emits the completed lesson after markLessonComplete',
-        () async {
+    test('watchCompletedLessons emits the completed lesson after markLessonComplete', () async {
       final key = _key();
       await repo.markLessonComplete(lesson: key, score: 7);
 
@@ -77,20 +76,22 @@ void main() {
       expect(completed, {key});
     });
 
-    test('watchCompletedLessons only returns lessons for the requested language',
-        () async {
-      final deKey = _key(language: 'de');
-      final esKey = _key(language: 'es');
-      await repo.markLessonComplete(lesson: deKey, score: 5);
-      await repo.markLessonComplete(lesson: esKey, score: 8);
+    test(
+      'watchCompletedLessons only returns lessons for the requested language',
+      () async {
+        final deKey = _key(language: 'de');
+        final esKey = _key(language: 'es');
+        await repo.markLessonComplete(lesson: deKey, score: 5);
+        await repo.markLessonComplete(lesson: esKey, score: 8);
 
-      final Set<LessonKey> de = await repo.watchCompletedLessons('de').first;
-      final Set<LessonKey> es = await repo.watchCompletedLessons('es').first;
+        final Set<LessonKey> de = await repo.watchCompletedLessons('de').first;
+        final Set<LessonKey> es = await repo.watchCompletedLessons('es').first;
 
-      expect(de, {deKey});
-      expect(es, {esKey});
-      expect(de, isNot(contains(esKey)));
-    });
+        expect(de, {deKey});
+        expect(es, {esKey});
+        expect(de, isNot(contains(esKey)));
+      },
+    );
 
     test('watchCompletedLessons emits multiple completed lessons', () async {
       final k1 = _key(lessonIndex: 0);
@@ -108,17 +109,20 @@ void main() {
 
     // ── markLessonComplete ─────────────────────────────────────────────────
 
-    test('markLessonComplete can be called twice (upsert updates score)', () async {
-      final key = _key();
-      await repo.markLessonComplete(lesson: key, score: 5);
-      await repo.markLessonComplete(lesson: key, score: 9);
+    test(
+      'markLessonComplete can be called twice (upsert updates score)',
+      () async {
+        final key = _key();
+        await repo.markLessonComplete(lesson: key, score: 5);
+        await repo.markLessonComplete(lesson: key, score: 9);
 
-      // Still only one entry — the upsert replaced the first row.
-      final Set<LessonKey> completed = await repo
-          .watchCompletedLessons('de')
-          .first;
-      expect(completed.length, 1);
-    });
+        // Still only one entry — the upsert replaced the first row.
+        final Set<LessonKey> completed = await repo
+            .watchCompletedLessons('de')
+            .first;
+        expect(completed.length, 1);
+      },
+    );
 
     // ── resetLanguage ──────────────────────────────────────────────────────
 
@@ -135,10 +139,13 @@ void main() {
       expect(es, isNotEmpty); // Spanish rows untouched.
     });
 
-    test('resetLanguage returns 0 when no rows exist for the language', () async {
-      final int deleted = await repo.resetLanguage('fr');
-      expect(deleted, 0);
-    });
+    test(
+      'resetLanguage returns 0 when no rows exist for the language',
+      () async {
+        final int deleted = await repo.resetLanguage('fr');
+        expect(deleted, 0);
+      },
+    );
 
     // ── LessonKey equality ─────────────────────────────────────────────────
 

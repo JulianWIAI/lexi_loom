@@ -100,7 +100,9 @@ class JapaneseSectionCard extends ConsumerWidget {
                     painter: KanaCardPaperPainter(theme.colorScheme.onSurface),
                   ),
                   // Ink-wash brushstroke layer.
-                  CustomPaint(painter: _InkWashPainter(theme.colorScheme.onSurface)),
+                  CustomPaint(
+                    painter: _InkWashPainter(theme.colorScheme.onSurface),
+                  ),
                   // Section title.
                   Positioned(
                     left: 16,
@@ -271,8 +273,10 @@ class _InkWashPainter extends CustomPainter {
     final Path s1 = Path()
       ..moveTo(0, size.height * 0.42)
       ..quadraticBezierTo(
-        size.width * 0.55, size.height * 0.18,
-        size.width, size.height * 0.50,
+        size.width * 0.55,
+        size.height * 0.18,
+        size.width,
+        size.height * 0.50,
       )
       ..lineTo(size.width, size.height)
       ..lineTo(0, size.height)
@@ -286,8 +290,10 @@ class _InkWashPainter extends CustomPainter {
     final Path s2 = Path()
       ..moveTo(0, 0)
       ..quadraticBezierTo(
-        size.width * 0.40, size.height * 0.65,
-        size.width, size.height * 0.25,
+        size.width * 0.40,
+        size.height * 0.65,
+        size.width,
+        size.height * 0.25,
       )
       ..lineTo(size.width, 0)
       ..close();

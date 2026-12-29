@@ -19,6 +19,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router.dart';
 import '../../../data/repositories/vocab_list_repository.dart';
 import '../../../data/user_database_provider.dart';
+import '../../../l10n/app_localizations.dart';
 
 /// Static utilities for saving path content as a study list.
 abstract final class SaveAsListButton {
@@ -40,6 +41,7 @@ abstract final class SaveAsListButton {
     required String language,
     required List<({String headwordText, String englishGloss, int? freqRank})>
     words,
+    Map<String, String> definitions = const {},
     required String source,
   }) async {
     final String? confirmedName = await showModalBottomSheet<String>(
@@ -71,9 +73,11 @@ abstract final class SaveAsListButton {
       language: language,
       source: source,
       words: words,
+      definitions: definitions,
     );
 
     if (!context.mounted) return;
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
     messenger.clearSnackBars();
 
@@ -81,7 +85,9 @@ abstract final class SaveAsListButton {
       // List already exists: offer to open the Learn tab where it is visible.
       messenger.showSnackBar(
         SnackBar(
-          content: Text('"$confirmedName" is already saved'),
+          content: Text(
+            l10n.vocabListAlreadySaved(words.length, confirmedName),
+          ),
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 4),
           action: SnackBarAction(
@@ -93,7 +99,7 @@ abstract final class SaveAsListButton {
     } else {
       messenger.showSnackBar(
         SnackBar(
-          content: Text('Saved as "$confirmedName"'),
+          content: Text(l10n.vocabListSaved(words.length, confirmedName)),
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 3),
         ),

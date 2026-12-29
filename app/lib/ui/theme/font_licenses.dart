@@ -27,12 +27,9 @@ void registerFontLicenses() {
         'assets/fonts/licenses/OFL-PlusJakartaSans.txt',
       ),
     );
-    yield LicenseEntryWithLineBreaks(
-      ['Fraunces'],
-      await rootBundle.loadString(
-        'assets/fonts/licenses/OFL-Fraunces.txt',
-      ),
-    );
+    yield LicenseEntryWithLineBreaks([
+      'Fraunces',
+    ], await rootBundle.loadString('assets/fonts/licenses/OFL-Fraunces.txt'));
     yield LicenseEntryWithLineBreaks(
       ['Zen Maru Gothic (kana subset)'],
       await rootBundle.loadString(

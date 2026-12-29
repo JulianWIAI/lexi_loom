@@ -23,12 +23,17 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/empty_view.dart';
 import '../../core/router.dart';
+import '../../data/models/vocabulary_export_deck.dart';
+import '../../data/headword_romanization_provider.dart';
+import '../../data/lemma_repository_provider.dart';
 import '../../data/pack_manager_provider.dart';
 import '../../data/repositories/vocab_repository.dart';
 import '../../data/user_database.dart';
 import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/srs_service.dart';
+import '../../services/vocabulary_file_service_provider.dart';
+import '../../services/vocabulary_transfer_service.dart';
 import '../practice/practice_session_args.dart';
 import '../practice/practice_start_sheet.dart';
 import 'add_to_list_sheet.dart';
@@ -59,6 +64,9 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
 
   /// When true, only mastered entries (masteredAt != null) are shown.
   bool _filterMastered = false;
+
+  /// Prevents overlapping picker/share operations.
+  bool _transferring = false;
 
   /// Free-text search term applied client-side after the DB filter.
   String _search = '';
@@ -169,6 +177,32 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.vocabTitle),
+        actions: [
+          PopupMenuButton<_VocabTransferAction>(
+            key: const ValueKey<String>('vocab-transfer-menu'),
+            tooltip: l10n.vocabTransferActions,
+            enabled: !_transferring,
+            onSelected: (action) => action == _VocabTransferAction.export
+                ? _exportVocabulary(context)
+                : _importVocabulary(context),
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: _VocabTransferAction.export,
+                child: ListTile(
+                  leading: const Icon(Icons.ios_share_outlined),
+                  title: Text(l10n.vocabExport),
+                ),
+              ),
+              PopupMenuItem(
+                value: _VocabTransferAction.import,
+                child: ListTile(
+                  leading: const Icon(Icons.file_download_outlined),
+                  title: Text(l10n.vocabImport),
+                ),
+              ),
+            ],
+          ),
+        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(48),
           child: Padding(
@@ -471,6 +505,136 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
     });
   }
 
+  /// Exports the selected list, or all saved vocabulary when no list is active.
+  Future<void> _exportVocabulary(BuildContext context) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final VocabRepository repository = ref.read(vocabRepositoryProvider);
+    final List<VocabEntry> entries;
+    VocabularyExportDeck? deck;
+    if (_filterListId == null) {
+      entries = await repository.watchAll().first;
+    } else {
+      final VocabList? list = ref
+          .read(_allListsProvider)
+          .asData
+          ?.value
+          .where((item) => item.id == _filterListId)
+          .firstOrNull;
+      entries = await ref
+          .read(vocabListRepositoryProvider)
+          .watchEntriesForList(_filterListId!)
+          .first;
+      if (list != null) {
+        deck = VocabularyExportDeck(
+          name: list.name,
+          language: list.language.isEmpty ? null : list.language,
+        );
+      }
+    }
+    if (entries.isEmpty) {
+      if (context.mounted) _showTransferMessage(context, l10n.vocabExportEmpty);
+      return;
+    }
+
+    setState(() => _transferring = true);
+    try {
+      const service = VocabularyTransferService();
+      final String json = await service.encode(
+        entries: entries,
+        deck: deck,
+        resolveReading: (entry) async {
+          final String? reading = entry.language == 'ja'
+              ? await ref.read(
+                  headwordReadingProvider((
+                    text: entry.headwordText,
+                    langCode: 'ja',
+                  )).future,
+                )
+              : null;
+          final String? romanization = await ref.read(
+            headwordRomanizationProvider((
+              text: entry.headwordText,
+              langCode: entry.language,
+            )).future,
+          );
+          return (reading: reading, romanization: romanization);
+        },
+      );
+      final String baseName = deck?.name ?? 'Lexi Loom vocabulary';
+      // Keep the share-sheet filename portable across Android and Windows.
+      final String safeName = baseName
+          .replaceAll(RegExp(r'[^A-Za-z0-9_-]+'), '-')
+          .replaceAll(RegExp(r'-+'), '-')
+          .replaceAll(RegExp(r'^-+|-+$'), '');
+      await ref
+          .read(vocabularyFileServiceProvider)
+          .shareJson(
+            json,
+            fileName: '${safeName.isEmpty ? 'vocabulary' : safeName}.json',
+          );
+    } catch (error) {
+      debugPrint('Vocabulary export failed: $error');
+      if (context.mounted) {
+        _showTransferMessage(context, l10n.vocabExportFailed);
+      }
+    } finally {
+      if (mounted) setState(() => _transferring = false);
+    }
+  }
+
+  /// Picks, validates and merges one vocabulary JSON document.
+  Future<void> _importVocabulary(BuildContext context) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    setState(() => _transferring = true);
+    try {
+      final String? json = await ref
+          .read(vocabularyFileServiceProvider)
+          .pickJson();
+      if (json == null) return;
+      const service = VocabularyTransferService();
+      final content = service.parse(json);
+      final Set<String> installedLanguages =
+          ref.read(packManagerProvider).asData?.value.openPackCodes.toSet() ??
+          const {};
+      final summary = await service.import(
+        content,
+        ref.read(vocabRepositoryProvider),
+        installedLanguages: installedLanguages,
+      );
+      if (!context.mounted) return;
+      _showTransferMessage(
+        context,
+        l10n.vocabImportSummary(
+          summary.imported,
+          summary.duplicates,
+          summary.invalid,
+          summary.missingPackEntries,
+        ),
+      );
+    } on FormatException catch (error) {
+      debugPrint('Vocabulary import rejected: $error');
+      if (context.mounted) {
+        _showTransferMessage(context, l10n.vocabImportInvalid);
+      }
+    } catch (error) {
+      debugPrint('Vocabulary import failed: $error');
+      if (context.mounted) {
+        _showTransferMessage(context, l10n.vocabImportFailed);
+      }
+    } finally {
+      if (mounted) setState(() => _transferring = false);
+    }
+  }
+
+  /// Shows a single transfer status message without stacking snackbars.
+  void _showTransferMessage(BuildContext context, String message) {
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
+  }
+
   /// Opens the add-to-list sheet for all currently selected entries.
   Future<void> _addSelectedToList(BuildContext ctx) async {
     final List<int> ids = _selectedIds.toList();
@@ -694,6 +858,9 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
         .createList(result.name, result.language);
   }
 }
+
+/// Actions offered by the Vocabulary AppBar overflow menu.
+enum _VocabTransferAction { export, import }
 
 /// Computes aggregate practice stats for entries in a selected list.
 VocabStats _statsForListEntries(List<VocabEntry> entries, int dueBefore) =>

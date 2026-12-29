@@ -245,11 +245,8 @@ class SenseMerger {
     // byLang['en'] is populated only when the English pack was included in the
     // query (see SqliteWordDetailRepository Step 4).  Translations are already
     // sorted (support-count desc, freq_rank asc) so the most useful word leads.
-    final List<String> englishHeadwords = byLang['en']
-            ?.take(3)
-            .map((t) => t.lemmaText)
-            .toList() ??
-        const [];
+    final List<String> englishHeadwords =
+        byLang['en']?.take(3).map((t) => t.lemmaText).toList() ?? const [];
 
     return SenseGroup(
       conceptIds: {for (final c in members) c.id},

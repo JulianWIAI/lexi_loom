@@ -44,19 +44,13 @@ class KanaDetailSheet extends ConsumerWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Text(
-                  entry.character,
-                  style: theme.textTheme.displayMedium,
-                ),
+                Text(entry.character, style: theme.textTheme.displayMedium),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        entry.romaji,
-                        style: theme.textTheme.headlineMedium,
-                      ),
+                      Text(entry.romaji, style: theme.textTheme.headlineMedium),
                       if (entry.romajiVariants.isNotEmpty)
                         Text(
                           'also: ${entry.romajiVariants.join(', ')}',
@@ -69,8 +63,7 @@ class KanaDetailSheet extends ConsumerWidget {
                 ),
                 _SpeakerButton(
                   character: entry.character,
-                  onError: (String msg) =>
-                      _showError(context, msg),
+                  onError: (String msg) => _showError(context, msg),
                 ),
               ],
             ),
@@ -114,12 +107,7 @@ class KanaDetailSheet extends ConsumerWidget {
                 runSpacing: 4,
                 children: [
                   for (final String c in entry.confusedWith)
-                    Chip(
-                      label: Text(
-                        c,
-                        style: theme.textTheme.titleLarge,
-                      ),
-                    ),
+                    Chip(label: Text(c, style: theme.textTheme.titleLarge)),
                 ],
               ),
             ],
@@ -150,10 +138,7 @@ class KanaDetailSheet extends ConsumerWidget {
 /// Shows a SnackBar if the Japanese TTS voice is not installed instead of
 /// silently failing.
 class _SpeakerButton extends ConsumerWidget {
-  const _SpeakerButton({
-    required this.character,
-    required this.onError,
-  });
+  const _SpeakerButton({required this.character, required this.onError});
 
   final String character;
   final void Function(String message) onError;

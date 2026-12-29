@@ -87,18 +87,17 @@ Future<void> _pumpFlashcard(
 
 void main() {
   group('FlashcardWidget accessibility and animations', () {
-    testWidgets('textScale 2.0 — front face renders without overflow',
-        (tester) async {
-      await _pumpFlashcard(
-        tester,
-        textScaler: const TextScaler.linear(2.0),
-      );
+    testWidgets('textScale 2.0 — front face renders without overflow', (
+      tester,
+    ) async {
+      await _pumpFlashcard(tester, textScaler: const TextScaler.linear(2.0));
       // No RenderFlex overflow exception should be thrown.
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('textScale 2.0 — back face renders without overflow',
-        (tester) async {
+    testWidgets('textScale 2.0 — back face renders without overflow', (
+      tester,
+    ) async {
       await _pumpFlashcard(
         tester,
         flipped: true,
@@ -108,49 +107,51 @@ void main() {
     });
 
     testWidgets(
-        'reduce-motion: correct answer fires immediately without animation',
-        (tester) async {
-      bool onCorrectCalled = false;
+      'reduce-motion: correct answer fires immediately without animation',
+      (tester) async {
+        bool onCorrectCalled = false;
 
-      // Start with the back face already showing so the action buttons are
-      // visible without having to tap "Tap to reveal" first.
-      await _pumpFlashcard(
-        tester,
-        flipped: true,
-        disableAnimations: true,
-        onCorrect: () => onCorrectCalled = true,
-      );
+        // Start with the back face already showing so the action buttons are
+        // visible without having to tap "Tap to reveal" first.
+        await _pumpFlashcard(
+          tester,
+          flipped: true,
+          disableAnimations: true,
+          onCorrect: () => onCorrectCalled = true,
+        );
 
-      await tester.tap(find.text('Got it'));
-      // A single frame is enough — reduce-motion skips the slide animation so
-      // the callback fires synchronously within [_handleCorrect].
-      await tester.pump();
+        await tester.tap(find.text('Got it'));
+        // A single frame is enough — reduce-motion skips the slide animation so
+        // the callback fires synchronously within [_handleCorrect].
+        await tester.pump();
 
-      expect(onCorrectCalled, isTrue);
-    });
-
-    testWidgets(
-        'reduce-motion: wrong answer fires immediately without animation',
-        (tester) async {
-      bool onWrongCalled = false;
-
-      await _pumpFlashcard(
-        tester,
-        flipped: true,
-        disableAnimations: true,
-        onWrong: () => onWrongCalled = true,
-      );
-
-      await tester.tap(find.text('Again'));
-      // Reduce-motion skips the shake animation; callback fires immediately.
-      await tester.pump();
-
-      expect(onWrongCalled, isTrue);
-    });
+        expect(onCorrectCalled, isTrue);
+      },
+    );
 
     testWidgets(
-        'normal mode: wrong answer plays shake then fires onWrong',
-        (tester) async {
+      'reduce-motion: wrong answer fires immediately without animation',
+      (tester) async {
+        bool onWrongCalled = false;
+
+        await _pumpFlashcard(
+          tester,
+          flipped: true,
+          disableAnimations: true,
+          onWrong: () => onWrongCalled = true,
+        );
+
+        await tester.tap(find.text('Again'));
+        // Reduce-motion skips the shake animation; callback fires immediately.
+        await tester.pump();
+
+        expect(onWrongCalled, isTrue);
+      },
+    );
+
+    testWidgets('normal mode: wrong answer plays shake then fires onWrong', (
+      tester,
+    ) async {
       bool onWrongCalled = false;
 
       // No disableAnimations — shake animation runs at full duration (~300 ms).

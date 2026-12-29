@@ -207,8 +207,7 @@ void main() {
 
       // Switch to a different item.
       outerSetState(
-        () =>
-            item = SessionItem(entry: _entry(id: 2, headword: 'Katze')),
+        () => item = SessionItem(entry: _entry(id: 2, headword: 'Katze')),
       );
       await tester.pumpAndSettle();
 

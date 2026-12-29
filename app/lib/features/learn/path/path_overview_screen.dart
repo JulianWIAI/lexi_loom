@@ -16,6 +16,7 @@ import '../../../core/constants.dart';
 import '../../../data/user_database_provider.dart';
 import '../../../l10n/app_localizations.dart';
 import 'learning_path.dart';
+import 'path_level_accent.dart';
 import 'path_repository_provider.dart';
 
 // ── Providers ─────────────────────────────────────────────────────────────────
@@ -24,12 +25,13 @@ import 'path_repository_provider.dart';
 typedef _BandKey = ({String language, int rankFrom, int rankTo});
 
 /// Streams the count of learned words in a [language] frequency band.
-final _learnedInBandProvider = StreamProvider.autoDispose
-    .family<int, _BandKey>((ref, key) {
-      return ref
-          .watch(vocabRepositoryProvider)
-          .watchLearnedCountInBand(key.language, key.rankFrom, key.rankTo);
-    });
+final _learnedInBandProvider = StreamProvider.autoDispose.family<int, _BandKey>(
+  (ref, key) {
+    return ref
+        .watch(vocabRepositoryProvider)
+        .watchLearnedCountInBand(key.language, key.rankFrom, key.rankTo);
+  },
+);
 
 // ── Screen ────────────────────────────────────────────────────────────────────
 
@@ -56,10 +58,7 @@ class PathOverviewScreen extends ConsumerWidget {
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text(
-                  l10n.learnPathNoData,
-                  textAlign: TextAlign.center,
-                ),
+                child: Text(l10n.learnPathNoData, textAlign: TextAlign.center),
               ),
             )
           : ListView.separated(
@@ -96,7 +95,8 @@ class _LevelCard extends ConsumerWidget {
     final int rankTo = level.rankTo as int;
     final int totalWords = level.wordCount as int;
 
-    final int learnedCount = ref
+    final int learnedCount =
+        ref
             .watch(
               _learnedInBandProvider((
                 language: language,
@@ -108,13 +108,22 @@ class _LevelCard extends ConsumerWidget {
             ?.value ??
         0;
 
-    final double progress =
-        totalWords > 0 ? (learnedCount / totalWords).clamp(0.0, 1.0) : 0.0;
+    final double progress = totalWords > 0
+        ? (learnedCount / totalWords).clamp(0.0, 1.0)
+        : 0.0;
 
     final String levelName =
         kPathLevelNames[levelNumber] ?? 'Level $levelNumber';
+    final Color accent = PathLevelAccent.of(levelNumber)
+        .colorFor(theme.brightness);
 
     return Card(
+      color: Color.alphaBlend(
+        accent.withValues(
+          alpha: theme.brightness == Brightness.dark ? 0.10 : 0.05,
+        ),
+        theme.colorScheme.surface,
+      ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
@@ -129,9 +138,8 @@ class _LevelCard extends ConsumerWidget {
                   CircularProgressIndicator(
                     value: progress,
                     strokeWidth: 5,
-                    backgroundColor:
-                        theme.colorScheme.surfaceContainerHighest,
-                    color: theme.colorScheme.primary,
+                    backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                    color: accent,
                   ),
                   Text(
                     '$levelNumber',

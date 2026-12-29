@@ -50,7 +50,8 @@ class _TestBar extends StatelessWidget {
         children: [
           // Replicate _DictionarySegmentedBar's MediaQuery override.
           MediaQuery(
-            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.noScaling),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               child: SegmentedButton<String>(
@@ -110,7 +111,8 @@ void main() {
         expect(
           overflowMessages,
           isEmpty,
-          reason: 'SegmentedButton labels must not overflow at 360 dp × 1.3× — '
+          reason:
+              'SegmentedButton labels must not overflow at 360 dp × 1.3× — '
               'the TextScaler.noScaling override inside the bar must be in place.',
         );
       },

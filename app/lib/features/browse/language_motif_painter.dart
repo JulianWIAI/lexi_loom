@@ -33,11 +33,19 @@ class EnglishMotifPainter extends CustomPainter {
     const double gap = 20.0;
     // Draw diagonal lines at 45° from bottom-left to top-right.
     for (double d = -size.height; d < size.width; d += gap) {
-      canvas.drawLine(Offset(d, size.height), Offset(d + size.height, 0), paint);
+      canvas.drawLine(
+        Offset(d, size.height),
+        Offset(d + size.height, 0),
+        paint,
+      );
     }
     // Second set at −45°.
     for (double d = 0; d < size.width + size.height; d += gap) {
-      canvas.drawLine(Offset(d, 0), Offset(d - size.height, size.height), paint);
+      canvas.drawLine(
+        Offset(d, 0),
+        Offset(d - size.height, size.height),
+        paint,
+      );
     }
   }
 
@@ -179,7 +187,11 @@ class DutchMotifPainter extends CustomPainter {
         final Offset c = Offset(x, y);
         for (int i = 0; i < 4; i++) {
           final double angle = math.pi / 4 + (math.pi / 2) * i;
-          canvas.drawLine(c, c + Offset(math.cos(angle) * arm, math.sin(angle) * arm), paint);
+          canvas.drawLine(
+            c,
+            c + Offset(math.cos(angle) * arm, math.sin(angle) * arm),
+            paint,
+          );
         }
       }
     }
@@ -215,8 +227,8 @@ class ItalianMotifPainter extends CustomPainter {
         // Draw a semicircle opening upward.
         canvas.drawArc(
           Rect.fromCircle(center: Offset(x, y), radius: r),
-          math.pi,  // start at 180° (left of centre)
-          math.pi,  // sweep 180° clockwise
+          math.pi, // start at 180° (left of centre)
+          math.pi, // sweep 180° clockwise
           false,
           paint,
         );
@@ -247,9 +259,9 @@ class JapaneseMotifPainter extends CustomPainter {
       ..strokeWidth = 1.0
       ..style = PaintingStyle.stroke;
 
-    const double r = 14.0;    // scale radius
-    const double stepX = r;   // horizontal step = radius (scales overlap by half)
-    const double stepY = r;   // vertical step
+    const double r = 14.0; // scale radius
+    const double stepX = r; // horizontal step = radius (scales overlap by half)
+    const double stepY = r; // vertical step
 
     int row = 0;
     for (double y = 0; y < size.height + r; y += stepY) {
@@ -258,7 +270,7 @@ class JapaneseMotifPainter extends CustomPainter {
       for (double x = offsetX; x < size.width + r; x += stepX * 2) {
         canvas.drawArc(
           Rect.fromCircle(center: Offset(x, y), radius: r),
-          math.pi,  // upper semicircle
+          math.pi, // upper semicircle
           math.pi,
           false,
           paint,

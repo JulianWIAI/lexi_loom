@@ -30,8 +30,7 @@ import 'package:lexi_loom/ui/theme/app_typography.dart';
 
 void main() {
   // Build a base TextTheme as AppTheme does (Material 3 defaults).
-  final TextTheme base =
-      ThemeData(useMaterial3: true).textTheme;
+  final TextTheme base = ThemeData(useMaterial3: true).textTheme;
   final TextTheme themed = AppTypography.textTheme(base);
 
   // ── Display / headline → Fraunces ─────────────────────────────────────────

@@ -1,0 +1,1674 @@
+{
+  "@@locale": "ko",
+  "@@last_modified": "2026-11-24",
+  "appTitle": "Lexi Loom",
+  "@appTitle": {
+    "description": "The name of the application shown in the title bar and about screen."
+  },
+  "navDictionary": "사전",
+  "@navDictionary": {
+    "description": "Bottom navigation / rail label for the Dictionary tab (Browse + Categories + History)."
+  },
+  "navBrowse": "찾아보기",
+  "@navBrowse": {
+    "description": "Segmented button label for the A-Z browse sub-screen inside the Dictionary tab."
+  },
+  "navCategories": "카테고리",
+  "@navCategories": {
+    "description": "Segmented button label for the Categories sub-screen inside the Dictionary tab."
+  },
+  "navLearn": "학습",
+  "@navLearn": {
+    "description": "Bottom navigation / rail label for the Learn tab (vocabulary, practice)."
+  },
+  "navSettings": "설정",
+  "@navSettings": {
+    "description": "Bottom navigation / rail label for the Settings tab."
+  },
+  "learnMyVocab": "내 단어장",
+  "@learnMyVocab": {
+    "description": "Section heading on the Learn screen for the user's saved words."
+  },
+  "learnPractice": "연습",
+  "@learnPractice": {
+    "description": "Section heading on the Learn screen for practice modes."
+  },
+  "learnJapanese": "Japanese",
+  "@learnJapanese": {
+    "description": "Section heading on the Learn screen for Japanese content (shown only when the Japanese pack is installed)."
+  },
+  "learnJaPlaceholder": "Japanese content is coming in Phase 2.",
+  "@learnJaPlaceholder": {
+    "description": "Placeholder text for the Japanese section on the Learn screen."
+  },
+  "splashLoading": "불러오는 중…",
+  "@splashLoading": {
+    "description": "Status text shown on the splash screen while packs are being initialised."
+  },
+  "splashErrorTitle": "언어 팩을 열 수 없습니다",
+  "@splashErrorTitle": {
+    "description": "Heading shown on the splash error screen when pack initialisation fails."
+  },
+  "splashErrorBody": "앱 데이터를 불러오지 못했습니다. 앱을 다시 설치해 주세요.",
+  "@splashErrorBody": {
+    "description": "Detail text shown below the splash error heading."
+  },
+  "splashErrorSchemaTitle": "Data format mismatch",
+  "@splashErrorSchemaTitle": {
+    "description": "Heading shown when the pack schema_version is outside the supported range."
+  },
+  "splashErrorSchemaBody": "The language pack format ({packVersion}) is not supported by this version of the app (requires {minVersion}–{maxVersion}). Please update the app or reinstall the packs.",
+  "@splashErrorSchemaBody": {
+    "description": "Detail text explaining a schema-version mismatch.",
+    "placeholders": {
+      "packVersion": {
+        "type": "String"
+      },
+      "minVersion": {
+        "type": "String"
+      },
+      "maxVersion": {
+        "type": "String"
+      }
+    }
+  },
+  "splashRetry": "다시 시도",
+  "@splashRetry": {
+    "description": "Button label that retries pack initialisation after an error."
+  },
+  "splashErrorDebugMixedPacksTitle": "Debug pack mismatch",
+  "@splashErrorDebugMixedPacksTitle": {
+    "description": "Splash error title when debug folder has packs but no base_app.db."
+  },
+  "splashErrorDebugMixedPacksBody": "{details}",
+  "@splashErrorDebugMixedPacksBody": {
+    "description": "Detail body for the debug pack mismatch error. Shows the technical reason from DebugMixedPacksException.",
+    "placeholders": {
+      "details": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsTitle": "설정",
+  "@settingsTitle": {
+    "description": "AppBar title for the Settings screen."
+  },
+  "settingsSectionDisplay": "표시",
+  "@settingsSectionDisplay": {
+    "description": "Section header for display-related settings (theme, font size)."
+  },
+  "settingsSectionLanguage": "언어",
+  "@settingsSectionLanguage": {
+    "description": "Section header for language-related settings."
+  },
+  "settingsSectionVocabulary": "어휘",
+  "@settingsSectionVocabulary": {
+    "description": "Section header for vocabulary-related settings (mode)."
+  },
+  "settingsUiLanguage": "인터페이스 언어",
+  "@settingsUiLanguage": {
+    "description": "Label for the UI language picker."
+  },
+  "settingsDictionaryLanguage": "사전 언어",
+  "@settingsDictionaryLanguage": {
+    "description": "Label for the dictionary language selector. This is the language the user looks words up in."
+  },
+  "settingsDictionaryLanguageHint": "단어를 찾을 언어",
+  "@settingsDictionaryLanguageHint": {
+    "description": "Help text shown below the dictionary language selector."
+  },
+  "settingsTargetLanguages": "번역 언어",
+  "@settingsTargetLanguages": {
+    "description": "Label for the target-language multi-select. These are the languages shown on the word detail screen."
+  },
+  "settingsTargetLanguagesHint": "단어를 선택했을 때 표시할 언어",
+  "@settingsTargetLanguagesHint": {
+    "description": "Help text shown below the target-language selector."
+  },
+  "settingsTargetLanguagesAtLeastOne": "번역 언어를 하나 이상 선택하세요.",
+  "@settingsTargetLanguagesAtLeastOne": {
+    "description": "Validation message shown when the user deselects all target languages."
+  },
+  "settingsVocabMode": "어휘 모드",
+  "@settingsVocabMode": {
+    "description": "Label for the Core 3000 / Full vocabulary toggle."
+  },
+  "settingsVocabCore": "핵심 3,000",
+  "@settingsVocabCore": {
+    "description": "Label for the Core 3000 vocabulary mode option."
+  },
+  "settingsVocabFull": "전체 사전",
+  "@settingsVocabFull": {
+    "description": "Label for the Full vocabulary mode option."
+  },
+  "settingsTheme": "테마",
+  "@settingsTheme": {
+    "description": "Label for the theme selector."
+  },
+  "settingsThemeSystem": "시스템 설정",
+  "@settingsThemeSystem": {
+    "description": "Theme option that follows the OS light/dark setting."
+  },
+  "settingsThemeLight": "밝게",
+  "@settingsThemeLight": {
+    "description": "Light theme option."
+  },
+  "settingsThemeDark": "어둡게",
+  "@settingsThemeDark": {
+    "description": "Dark theme option."
+  },
+  "settingsFontSize": "글자 크기",
+  "@settingsFontSize": {
+    "description": "Label for the font-size slider."
+  },
+  "settingsFontSizeSmall": "작게",
+  "@settingsFontSizeSmall": {
+    "description": "Small end label for the font-size slider."
+  },
+  "settingsFontSizeLarge": "크게",
+  "@settingsFontSizeLarge": {
+    "description": "Large end label for the font-size slider."
+  },
+  "browseTitle": "찾아보기",
+  "@browseTitle": {
+    "description": "AppBar title for the A-Z browse screen."
+  },
+  "categoriesTitle": "카테고리",
+  "@categoriesTitle": {
+    "description": "AppBar title for the Categories screen."
+  },
+  "errorGeneric": "Something went wrong.",
+  "@errorGeneric": {
+    "description": "Generic error fallback text."
+  },
+  "tooltipSettings": "설정 열기",
+  "@tooltipSettings": {
+    "description": "Tooltip for the settings icon button in the top bar."
+  },
+  "searchHint": "단어 검색…",
+  "@searchHint": {
+    "description": "Placeholder text in the Browse screen search field."
+  },
+  "wordDetailSensesLabel": "의미",
+  "@wordDetailSensesLabel": {
+    "description": "Label above the sense-chip bar on the word detail screen."
+  },
+  "wordDetailExampleLabel": "예문",
+  "@wordDetailExampleLabel": {
+    "description": "Label above the example sentence on the word detail screen."
+  },
+  "wordDetailNoTranslation": "직접 번역을 찾을 수 없습니다",
+  "@wordDetailNoTranslation": {
+    "description": "Text shown on a language card when no direct translation exists."
+  },
+  "wordDetailNoDirectLabel": "직접 번역 없음",
+  "@wordDetailNoDirectLabel": {
+    "description": "Sense-chip label for the no-translation group."
+  },
+  "browseSelectDictLang": "사전 언어",
+  "@browseSelectDictLang": {
+    "description": "Label on the dict-lang selector button in the Browse app bar."
+  },
+  "settingsPackNotInstalled": "(not installed)",
+  "@settingsPackNotInstalled": {
+    "description": "Suffix shown in the dictionary-language dropdown next to a language whose pack is not installed."
+  },
+  "settingsPackNotInstalledLabel": "(pack not installed)",
+  "@settingsPackNotInstalledLabel": {
+    "description": "Subtitle hint shown next to a target language whose pack is not installed."
+  },
+  "settingsFontSizeReset": "기본값으로 재설정",
+  "@settingsFontSizeReset": {
+    "description": "Button label that resets the font size to the default value."
+  },
+  "errorGoBack": "Go back",
+  "@errorGoBack": {
+    "description": "Button label on the release-mode error widget that pops the navigator."
+  },
+  "settingsSectionTts": "음성 합성",
+  "@settingsSectionTts": {
+    "description": "Section header for text-to-speech settings."
+  },
+  "settingsSpeechRate": "말하기 속도",
+  "@settingsSpeechRate": {
+    "description": "Label for the speech rate slider."
+  },
+  "settingsSpeechRateSlow": "느리게",
+  "@settingsSpeechRateSlow": {
+    "description": "Slow end label for the speech rate slider."
+  },
+  "settingsSpeechRateFast": "빠르게",
+  "@settingsSpeechRateFast": {
+    "description": "Fast end label for the speech rate slider."
+  },
+  "settingsSpeechRateReset": "말하기 속도 재설정",
+  "@settingsSpeechRateReset": {
+    "description": "Tooltip for the reset button on the speech rate slider."
+  },
+  "speechModelsTitle": "음성 모델",
+  "@speechModelsTitle": {
+    "description": "App bar title for the offline speech-model manager."
+  },
+  "speechModelsSubtitle": "오프라인 음성 모델 다운로드",
+  "@speechModelsSubtitle": {
+    "description": "Settings hint for the offline speech-model manager."
+  },
+  "speechModelNoOffline": "사용 가능한 오프라인 모델이 없습니다",
+  "@speechModelNoOffline": {
+    "description": "Status for a language without a verified downloadable offline recognition model."
+  },
+  "speechModelNotDownloaded": "약 {size} · 다운로드되지 않음",
+  "@speechModelNotDownloaded": {
+    "description": "Status showing an available speech model's approximate size.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "speechModelDownloading": "다운로드 중… {percent}%",
+  "@speechModelDownloading": {
+    "description": "Progress label for an offline speech-model download.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "speechModelExtracting": "압축 해제 중…",
+  "@speechModelExtracting": {
+    "description": "Status shown while an offline speech model archive is extracted."
+  },
+  "speechModelDiskUsage": "저장 공간 {size}",
+  "@speechModelDiskUsage": {
+    "description": "Downloaded speech model's storage use.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "speechModelDownloaded": "다운로드됨",
+  "@speechModelDownloaded": {
+    "description": "Status shown when an offline speech model is ready."
+  },
+  "speechModelDownloadFailed": "다운로드 실패",
+  "@speechModelDownloadFailed": {
+    "description": "Fallback error shown when an offline speech-model download fails."
+  },
+  "speechModelDownload": "모델 다운로드",
+  "@speechModelDownload": {
+    "description": "Tooltip for downloading an offline speech model."
+  },
+  "speechModelCancel": "다운로드 취소",
+  "@speechModelCancel": {
+    "description": "Tooltip for cancelling a speech-model download."
+  },
+  "speechModelDelete": "모델 삭제",
+  "@speechModelDelete": {
+    "description": "Tooltip for deleting a downloaded speech model."
+  },
+  "categoriesEmptyCategory": "이 카테고리에 단어가 없습니다.",
+  "@categoriesEmptyCategory": {
+    "description": "Shown on the category detail screen when no headwords are linked to the category."
+  },
+  "ttsVoiceNotAvailable": "No voice installed for {langCode}. Install it in Settings > Accessibility > Text-to-speech.",
+  "@ttsVoiceNotAvailable": {
+    "description": "SnackBar message shown when TTS has no voice for the requested language.",
+    "placeholders": {
+      "langCode": {
+        "type": "String"
+      }
+    }
+  },
+  "navTranslate": "번역",
+  "@navTranslate": {
+    "description": "Nav label for the Translate tab."
+  },
+  "translateTitle": "번역",
+  "@translateTitle": {
+    "description": "AppBar title for the translate screen."
+  },
+  "translateBeta": "베타",
+  "@translateBeta": {
+    "description": "Chip label marking the translate feature as Beta."
+  },
+  "translateSourceLang": "원본 언어",
+  "@translateSourceLang": {
+    "description": "Dropdown label for source language picker."
+  },
+  "translateAutoDetect": "자동 감지",
+  "@translateAutoDetect": {
+    "description": "Source-language option that detects the language of the input text."
+  },
+  "translateDetectedLanguage": "Detected: {language}",
+  "@translateDetectedLanguage": {
+    "description": "Action chip showing the automatically detected source language; tapping it locks that language as the manual source.",
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "translateTargetLang": "대상 언어",
+  "@translateTargetLang": {
+    "description": "Dropdown label for target language picker."
+  },
+  "translateSearchLanguages": "언어 검색",
+  "@translateSearchLanguages": {
+    "description": "Search hint in the translator language picker."
+  },
+  "translatePickerModelInstalled": "모델 설치됨",
+  "@translatePickerModelInstalled": {
+    "description": "Language picker status when the on-device translation model is installed."
+  },
+  "translatePickerModelNeedsDownload": "모델 다운로드 필요",
+  "@translatePickerModelNeedsDownload": {
+    "description": "Language picker status when the on-device translation model is not installed."
+  },
+  "translatePickerModelStatusUnavailable": "상태를 확인할 수 없음",
+  "@translatePickerModelStatusUnavailable": {
+    "description": "Language picker status when checking a model fails."
+  },
+  "translateInputHint": "번역할 텍스트 입력…",
+  "@translateInputHint": {
+    "description": "Hint text for the source text input field."
+  },
+  "translateButton": "번역",
+  "@translateButton": {
+    "description": "Button label that triggers translation."
+  },
+  "translateCopy": "복사",
+  "@translateCopy": {
+    "description": "Tooltip for the copy button on translation output."
+  },
+  "translateModelNotInstalled": "Model for {lang} is not installed",
+  "@translateModelNotInstalled": {
+    "description": "Banner text shown when ML Kit models for the selected source or target languages are missing.",
+    "placeholders": {
+      "lang": {
+        "type": "String"
+      }
+    }
+  },
+  "translateDownload": "다운로드",
+  "@translateDownload": {
+    "description": "Button label to download a missing ML Kit model."
+  },
+  "translateRetryDownload": "다시 시도",
+  "@translateRetryDownload": {
+    "description": "Button label to retry a failed ML Kit model download."
+  },
+  "translateModelDownloadFailed": "Download failed. Check your connection or mobile-data setting, then retry.",
+  "@translateModelDownloadFailed": {
+    "description": "Inline error shown when an ML Kit model download fails."
+  },
+  "translateModelDownloadTimedOut": "The download timed out. Check your connection or mobile-data setting, then retry.",
+  "@translateModelDownloadTimedOut": {
+    "description": "User-friendly feedback shown when an ML Kit model download times out."
+  },
+  "translateModelCheckFailed": "Could not check installed models. Try again.",
+  "@translateModelCheckFailed": {
+    "description": "Inline feedback shown when installed ML Kit model status cannot be checked."
+  },
+  "translateModelDownloadUnverified": "Download finished, but the model is still unavailable. Check your connection and retry.",
+  "@translateModelDownloadUnverified": {
+    "description": "Inline error shown when a completed model download is not visible as installed."
+  },
+  "translateDownloading": "다운로드 중…",
+  "@translateDownloading": {
+    "description": "In-progress state text for model download."
+  },
+  "translateCellularDownloadTitle": "Allow model downloads over mobile data",
+  "@translateCellularDownloadTitle": {
+    "description": "Opt-in toggle for allowing translation models to download over cellular data."
+  },
+  "translateCellularDownloadHint": "Off by default. When enabled, downloads may use mobile data.",
+  "@translateCellularDownloadHint": {
+    "description": "Explains that translation model downloads use mobile data only when the user opts in."
+  },
+  "translateHistory": "History ({count})",
+  "@translateHistory": {
+    "description": "Expansion tile header showing number of history entries.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "translateHistoryClear": "기록 지우기",
+  "@translateHistoryClear": {
+    "description": "Button to clear all translation history."
+  },
+  "translateHistoryEmpty": "번역 기록이 없습니다.",
+  "@translateHistoryEmpty": {
+    "description": "Empty state text for the history list."
+  },
+  "translateNotAvailablePlatform": "이 플랫폼에서는 번역을 사용할 수 없습니다.",
+  "@translateNotAvailablePlatform": {
+    "description": "Shown when ML Kit is unavailable on the current platform."
+  },
+  "settingsSectionJapanese": "Japanese",
+  "@settingsSectionJapanese": {
+    "description": "Section header for Japanese-specific display settings."
+  },
+  "settingsJapaneseDisplay": "Japanese text display",
+  "@settingsJapaneseDisplay": {
+    "description": "Label for the Japanese display mode selector (romaji / kana+romaji / kana+kanji)."
+  },
+  "settingsJpRomaji": "Romaji only",
+  "@settingsJpRomaji": {
+    "description": "Japanese display option: show only the romanized reading."
+  },
+  "settingsJpKanaRomaji": "Kana + romaji",
+  "@settingsJpKanaRomaji": {
+    "description": "Japanese display option: show kana reading with romaji below (default)."
+  },
+  "settingsJpKanaKanji": "Kana + kanji (full)",
+  "@settingsJpKanaKanji": {
+    "description": "Japanese display option: show kanji text with kana reading below."
+  },
+  "settingsScriptDisplay": "문자 표시",
+  "@settingsScriptDisplay": {
+    "description": "Shared script-display mode setting for languages with a Latin romanization."
+  },
+  "settingsScriptNative": "원문 문자",
+  "@settingsScriptNative": {
+    "description": "Display only the language's native writing system."
+  },
+  "settingsScriptLatin": "라틴 문자",
+  "@settingsScriptLatin": {
+    "description": "Display only the Latin romanization or transliteration when available."
+  },
+  "settingsScriptBoth": "둘 다 (라틴 문자 아래)",
+  "@settingsScriptBoth": {
+    "description": "Display the native writing system with its Latin form below."
+  },
+  "scriptModeChange": "문자 표시 변경",
+  "recallToday": "오늘",
+  "recallYesterday": "어제",
+  "recallDaysAgo": "{days}일 전",
+  "recallWeeksAgo": "{weeks}주 전",
+  "recallSeenTimes": "{count}회 확인 · {time}",
+  "recallSaved": "{time} 저장",
+  "recallReviewed": "{time} 복습",
+  "navFavorites": "즐겨찾기",
+  "@navFavorites": {
+    "description": "Nav label for the Favorites tab."
+  },
+  "navHistory": "기록",
+  "@navHistory": {
+    "description": "Nav label for the History tab (recently viewed)."
+  },
+  "favoritesEmpty": "저장된 즐겨찾기가 없습니다.\n별표를 눌러 단어를 여기에 저장하세요.",
+  "@favoritesEmpty": {
+    "description": "Placeholder shown on the Favorites screen when the list is empty."
+  },
+  "historyEmpty": "최근에 본 단어가 없습니다.",
+  "@historyEmpty": {
+    "description": "Placeholder shown on the History screen when the list is empty."
+  },
+  "historyDeletedSnackbar": "기록에서 삭제됨",
+  "@historyDeletedSnackbar": {
+    "description": "Snackbar message after a history entry is swiped to delete."
+  },
+  "settingsClearHistory": "기록 지우기",
+  "@settingsClearHistory": {
+    "description": "Settings action that deletes all recently-viewed words."
+  },
+  "settingsClearHistoryConfirm": "기록을 모두 지울까요?",
+  "@settingsClearHistoryConfirm": {
+    "description": "Confirmation dialog title for clearing history."
+  },
+  "settingsClearHistoryConfirmBody": "This will permanently delete all recently viewed words.",
+  "@settingsClearHistoryConfirmBody": {
+    "description": "Confirmation dialog body for clearing history."
+  },
+  "browseNoWords": "단어를 찾을 수 없습니다.",
+  "@browseNoWords": {
+    "description": "Shown in the A-Z list when no headwords are loaded for the current language."
+  },
+  "browseNoResults": "No results for \"{query}\"",
+  "@browseNoResults": {
+    "description": "Shown in the search list when neither headword nor form-index search returns anything.",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "exploreWordOfTheDay": "Word of the Day",
+  "@exploreWordOfTheDay": {
+    "description": "Section label above the Word of the Day card in the Browse header."
+  },
+  "exploreSurpriseMe": "Surprise me",
+  "@exploreSurpriseMe": {
+    "description": "Button that navigates to a random core word."
+  },
+  "exploreProgress": "{explored} of {total} explored",
+  "@exploreProgress": {
+    "description": "Progress label in the Browse header ring. e.g. '142 of 3,000 explored'.",
+    "placeholders": {
+      "explored": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "exploreSpeakWord": "Speak word",
+  "@exploreSpeakWord": {
+    "description": "Tooltip for the speaker icon on the Word of the Day card."
+  },
+  "exploreSaveWord": "Save to vocabulary",
+  "@exploreSaveWord": {
+    "description": "Tooltip for the save icon on the Word of the Day card."
+  },
+  "wordDetailNotFound": "No entry found for \"{text}\"",
+  "@wordDetailNotFound": {
+    "description": "Shown on the word detail screen when no lemma rows match the headword.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "wordDetailCouldNotLoad": "Could not load \"{text}\"",
+  "@wordDetailCouldNotLoad": {
+    "description": "Error heading on the word detail screen when the data fetch fails.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "wordDetailPackUnavailable": "The dictionary pack for this language is not installed.",
+  "@wordDetailPackUnavailable": {
+    "description": "Shown when the word detail screen cannot load because the pack is missing."
+  },
+  "relatedWordsSectionTitle": "Related words",
+  "@relatedWordsSectionTitle": {
+    "description": "Section heading for the related-words list at the bottom of the word detail screen."
+  },
+  "dialogCancel": "취소",
+  "@dialogCancel": {
+    "description": "Generic cancel label for confirmation dialogs."
+  },
+  "dialogClear": "지우기",
+  "@dialogClear": {
+    "description": "Generic clear/confirm label for destructive dialogs."
+  },
+  "speechAllowOnline": "Allow online speech recognition",
+  "@speechAllowOnline": {
+    "description": "Label for the toggle that permits the platform STT engine (which may send audio to external servers)."
+  },
+  "speechOnlineNotice": "Audio is sent to Google's servers when this is on.",
+  "@speechOnlineNotice": {
+    "description": "Privacy notice shown beneath the online-speech toggle."
+  },
+  "micListeningOffline": "OFFLINE",
+  "@micListeningOffline": {
+    "description": "Badge label on the mic button when listening via the offline (Vosk) engine."
+  },
+  "micListeningOnline": "ONLINE",
+  "@micListeningOnline": {
+    "description": "Badge label on the mic button when listening via the platform (online) engine."
+  },
+  "micUnavailableHint": "Download an offline speech model in Settings → Speech models",
+  "@micUnavailableHint": {
+    "description": "Tooltip/hint shown on the disabled mic button when no engine is available."
+  },
+  "translateSpeakSource": "입력 텍스트 읽기",
+  "@translateSpeakSource": {
+    "description": "Tooltip for the speaker button that reads the translate-screen input text."
+  },
+  "translateSpeakTarget": "번역문 읽기",
+  "@translateSpeakTarget": {
+    "description": "Tooltip for the speaker button that reads the translate-screen output text."
+  },
+  "translateSlowSpeed": "Slow speed",
+  "@translateSlowSpeed": {
+    "description": "Tooltip for the slow-speed toggle on the Translate screen speaker buttons."
+  },
+  "translateNoVoice": "No voice installed for {language}",
+  "@translateNoVoice": {
+    "description": "Message shown when TTS has no voice for a language on the Translate screen.",
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "translateMicInput": "Dictate input",
+  "@translateMicInput": {
+    "description": "Tooltip for the mic button in the Translate screen input field."
+  },
+  "navVocab": "단어장",
+  "@navVocab": {
+    "description": "Bottom-nav / rail label for the Vocabulary tab (kept short so it fits on narrow phones)."
+  },
+  "vocabTitle": "단어장",
+  "@vocabTitle": {
+    "description": "AppBar title for the Vocabulary screen."
+  },
+  "vocabEmpty": "저장된 단어가 없습니다.",
+  "@vocabEmpty": {
+    "description": "Empty-state headline when the vocabulary list is empty."
+  },
+  "vocabEmptyHint": "Open any non-English word and tap “Add to vocabulary”.",
+  "@vocabEmptyHint": {
+    "description": "Empty-state hint shown below the empty headline."
+  },
+  "vocabAddButton": "단어장에 추가",
+  "@vocabAddButton": {
+    "description": "Tooltip/label for the add-to-vocabulary button on the word detail screen and browse list."
+  },
+  "vocabAddThisSense": "Add this meaning",
+  "@vocabAddThisSense": {
+    "description": "Label on the per-sense 'add this meaning' button inside a POS section."
+  },
+  "vocabAdded": "단어장에 추가됨",
+  "@vocabAdded": {
+    "description": "Snackbar message after a word is added to vocabulary."
+  },
+  "vocabRemoved": "단어장에서 삭제됨",
+  "@vocabRemoved": {
+    "description": "Snackbar message after a word is removed from vocabulary (swipe-delete)."
+  },
+  "vocabUndo": "실행 취소",
+  "@vocabUndo": {
+    "description": "Snackbar action label to undo the last vocabulary add or remove."
+  },
+  "vocabFilterAll": "All",
+  "@vocabFilterAll": {
+    "description": "Language filter chip label meaning 'show all languages'."
+  },
+  "vocabCategoryAll": "All categories",
+  "@vocabCategoryAll": {
+    "description": "Category dropdown option meaning 'show all categories'."
+  },
+  "vocabCategoryUncategorized": "Uncategorized",
+  "@vocabCategoryUncategorized": {
+    "description": "Category dropdown option for entries where categoryName is null."
+  },
+  "vocabSearchHint": "단어장 검색",
+  "vocabTransferActions": "Vocabulary file actions",
+  "vocabExport": "Export vocabulary",
+  "vocabImport": "Import vocabulary",
+  "vocabExportEmpty": "Add vocabulary before exporting.",
+  "vocabExportFailed": "Could not share the vocabulary file. Please try again.",
+  "vocabImportInvalid": "That file is not a valid Lexi Loom vocabulary file.",
+  "vocabImportFailed": "Could not import the vocabulary file. Please try again.",
+  "vocabImportSummary": "{imported} imported · {duplicates} already saved · {invalid} invalid · {missing} without installed pack",
+  "@vocabSearchHint": {
+    "description": "Placeholder text in the vocab-screen search field."
+  },
+  "vocabDeletedSnackbar": "Deleted",
+  "@vocabDeletedSnackbar": {
+    "description": "Snackbar message after a vocab entry is swiped to delete."
+  },
+  "vocabAlreadyAdded": "Already in vocabulary",
+  "@vocabAlreadyAdded": {
+    "description": "Tooltip on the add button when the word is already in the vocabulary list."
+  },
+  "vocabStatsTotal": "Total: {count}",
+  "@vocabStatsTotal": {
+    "description": "Vocab tab stats chip: total saved entries.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vocabStatsDueToday": "Due: {count}",
+  "@vocabStatsDueToday": {
+    "description": "Vocab tab stats chip: entries due for review today.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vocabStatsMastered": "Mastered: {count}",
+  "@vocabStatsMastered": {
+    "description": "Vocab tab stats chip: entries that have reached mastery.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vocabFilterMastered": "Mastered",
+  "@vocabFilterMastered": {
+    "description": "Filter chip label showing only mastered vocabulary entries."
+  },
+  "vocabPracticeButton": "Practice ({count} due)",
+  "@vocabPracticeButton": {
+    "description": "Practice button on the Vocab tab showing how many entries are due today.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vocabResetMasteredTooltip": "Reset mastered entries to unlearned",
+  "@vocabResetMasteredTooltip": {
+    "description": "Tooltip on the reset icon shown next to the Mastered filter chip."
+  },
+  "vocabResetMasteredTitle": "Reset mastered entries?",
+  "@vocabResetMasteredTitle": {
+    "description": "Title of the confirmation dialog for resetting mastered entries."
+  },
+  "vocabResetMasteredBody": "This will move all mastered entries back to unlearned so they appear in practice sessions again.",
+  "@vocabResetMasteredBody": {
+    "description": "Body text of the confirmation dialog for resetting mastered entries."
+  },
+  "vocabResetMasteredConfirm": "Reset",
+  "@vocabResetMasteredConfirm": {
+    "description": "Confirm button label in the reset-mastered dialog."
+  },
+  "cancel": "취소",
+  "@cancel": {
+    "description": "Generic cancel button label."
+  },
+  "vocabAddToList": "Add to list",
+  "@vocabAddToList": {
+    "description": "Snackbar action / button that opens the add-to-list bottom sheet."
+  },
+  "vocabAddToListTitle": "Add to list",
+  "@vocabAddToListTitle": {
+    "description": "Title row of the add-to-list bottom sheet."
+  },
+  "vocabAddToListDone": "Done",
+  "@vocabAddToListDone": {
+    "description": "Done button at the bottom of the add-to-list sheet."
+  },
+  "vocabNewList": "New list",
+  "@vocabNewList": {
+    "description": "Action chip / list tile that opens the new-list dialog."
+  },
+  "vocabListNameHint": "List name",
+  "@vocabListNameHint": {
+    "description": "Placeholder text in the new-list name text field."
+  },
+  "vocabCreateList": "Create",
+  "@vocabCreateList": {
+    "description": "Confirm button in the new-list dialog."
+  },
+  "vocabListRename": "Rename",
+  "@vocabListRename": {
+    "description": "Long-press menu option to rename a vocab list chip."
+  },
+  "vocabListDelete": "Delete",
+  "@vocabListDelete": {
+    "description": "Long-press menu option to delete a vocab list."
+  },
+  "vocabListDeleteTitle": "Delete \"{name}\"?",
+  "@vocabListDeleteTitle": {
+    "description": "Title of the delete-list confirmation dialog.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "vocabListDeleteBody": "Your saved words will not be deleted.",
+  "@vocabListDeleteBody": {
+    "description": "Body text explaining that deleting a list does not delete vocab entries."
+  },
+  "vocabMyLists": "My lists",
+  "@vocabMyLists": {
+    "description": "Section label above the list filter chips on the vocab screen."
+  },
+  "vocabListSelected": "{count} selected",
+  "@vocabListSelected": {
+    "description": "Bottom bar label showing how many entries are selected in multi-select mode.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "practiceStartFrom": "Practice from",
+  "@practiceStartFrom": {
+    "description": "Label above the 'Practice from' list selector in the practice start sheet."
+  },
+  "practiceFromAll": "All my vocabulary",
+  "@practiceFromAll": {
+    "description": "Option in the 'Practice from' selector meaning no list filter."
+  },
+  "practiceSummaryListFilter": "List: {name}",
+  "@practiceSummaryListFilter": {
+    "description": "Subtitle on the session summary screen when practicing from a specific list.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "learnMyLists": "My Lists",
+  "@learnMyLists": {
+    "description": "Section header on the Learn screen for the My Lists section."
+  },
+  "learnListWords": "{count, plural, =1{1 word} other{{count} words}}",
+  "@learnListWords": {
+    "description": "Word count badge on a My Lists card.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "learnListDue": "{count, plural, =0{all done} =1{1 due} other{{count} due}}",
+  "@learnListDue": {
+    "description": "Due-count badge on a My Lists card.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "practiceStartTitle": "연습 시작",
+  "@practiceStartTitle": {
+    "description": "Title row of the practice start bottom sheet."
+  },
+  "practiceStartButton": "시작",
+  "@practiceStartButton": {
+    "description": "Button that launches a practice session from the start sheet."
+  },
+  "practiceStartChoiceDisabledHint": "Multiple choice needs at least 4 saved words.",
+  "@practiceStartChoiceDisabledHint": {
+    "description": "Tooltip/hint shown when the Multiple choice option is disabled in the start sheet because fewer than 4 vocab entries exist."
+  },
+  "practiceTitle": "연습",
+  "@practiceTitle": {
+    "description": "AppBar title for the practice screen."
+  },
+  "practiceEmptySession": "오늘 복습할 항목이 없습니다",
+  "@practiceEmptySession": {
+    "description": "Headline when no entries are due and no new entries are queued."
+  },
+  "practiceEmptySessionHint": "Come back tomorrow, or add more words to your vocabulary.",
+  "@practiceEmptySessionHint": {
+    "description": "Hint text shown below the empty-session headline."
+  },
+  "practiceChoiceFallbackBanner": "Multiple-choice needs at least 4 saved words — using flashcard mode instead.",
+  "@practiceChoiceFallbackBanner": {
+    "description": "One-line info banner shown at the top of the practice screen when multiple-choice mode falls back to flashcard because fewer than 4 vocab entries exist."
+  },
+  "practiceProgress": "{current} / {total}",
+  "@practiceProgress": {
+    "description": "Progress counter shown in the practice AppBar subtitle.",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "practiceCorrect": "정답",
+  "@practiceCorrect": {
+    "description": "Button label to mark a flashcard answer as correct."
+  },
+  "practiceWrong": "오답",
+  "@practiceWrong": {
+    "description": "Button label to mark a flashcard answer as wrong."
+  },
+  "practiceAgain": "다시",
+  "@practiceAgain": {
+    "description": "Flashcard 'Again' button — word not recalled, return to deck."
+  },
+  "practiceGotIt": "알겠습니다",
+  "@practiceGotIt": {
+    "description": "Flashcard 'Got it' button — word recalled correctly."
+  },
+  "practiceReveal": "정답 보기",
+  "@practiceReveal": {
+    "description": "Button label to flip a flashcard and reveal the answer."
+  },
+  "practiceNext": "다음",
+  "@practiceNext": {
+    "description": "Button label to advance to the next practice item after showing feedback."
+  },
+  "practiceCheck": "확인",
+  "@practiceCheck": {
+    "description": "Button label to submit a typed answer for evaluation."
+  },
+  "practiceResultCorrect": "Correct!",
+  "@practiceResultCorrect": {
+    "description": "Feedback label shown after a fully correct answer."
+  },
+  "practiceResultClose": "Almost right!",
+  "@practiceResultClose": {
+    "description": "Feedback label shown after a close (one-typo) answer."
+  },
+  "practiceResultWrong": "Incorrect",
+  "@practiceResultWrong": {
+    "description": "Feedback label shown after a wrong answer."
+  },
+  "practiceResultExpected": "Expected: {word}",
+  "@practiceResultExpected": {
+    "description": "Shown below the feedback label with the correct answer.",
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "practiceTypingHint": "Type your answer",
+  "@practiceTypingHint": {
+    "description": "Placeholder text in the typing-mode text field."
+  },
+  "practiceChoiceWhatMeans": "What does this mean?",
+  "@practiceChoiceWhatMeans": {
+    "description": "Question prompt in multiple-choice mode (foreign-first direction)."
+  },
+  "practiceChoiceHowSay": "How do you say this?",
+  "@practiceChoiceHowSay": {
+    "description": "Question prompt in multiple-choice mode (English-first direction)."
+  },
+  "practiceSummaryTitle": "학습 완료",
+  "@practiceSummaryTitle": {
+    "description": "Heading on the session summary screen."
+  },
+  "practiceSummaryCorrect": "Correct: {count}",
+  "@practiceSummaryCorrect": {
+    "description": "Session summary stat row for correct answers.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "practiceSummaryClose": "Almost right: {count}",
+  "@practiceSummaryClose": {
+    "description": "Session summary stat row for close (one-typo) answers.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "practiceSummaryWrong": "Wrong: {count}",
+  "@practiceSummaryWrong": {
+    "description": "Session summary stat row for wrong answers.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "practiceSummaryMastered": "Mastered this session: {count}",
+  "@practiceSummaryMastered": {
+    "description": "Session summary stat row for entries that reached mastery.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "practiceSummaryDone": "완료",
+  "@practiceSummaryDone": {
+    "description": "Button on the session summary screen that returns to the Vocab tab."
+  },
+  "settingsSoundEffects": "Sound effects",
+  "@settingsSoundEffects": {
+    "description": "Settings toggle for optional practice sound effects."
+  },
+  "settingsSoundEffectsHint": "Play sounds on correct and wrong answers",
+  "@settingsSoundEffectsHint": {
+    "description": "Hint text below the sound effects toggle."
+  },
+  "settingsSectionPractice": "Practice",
+  "@settingsSectionPractice": {
+    "description": "Settings section header for practice/SRS settings."
+  },
+  "settingsPracticeCap": "Cards per session",
+  "@settingsPracticeCap": {
+    "description": "Settings label for the daily-session card cap selector."
+  },
+  "settingsPracticeMode": "Practice mode",
+  "@settingsPracticeMode": {
+    "description": "Settings label for the practice mode selector (flashcard/choice/typing)."
+  },
+  "settingsPracticeDirection": "Direction",
+  "@settingsPracticeDirection": {
+    "description": "Settings label for the practice direction selector."
+  },
+  "settingsPracticeModeFlashcard": "Flashcard",
+  "@settingsPracticeModeFlashcard": {
+    "description": "Practice mode option: show a card and self-rate correct/wrong."
+  },
+  "settingsPracticeModeChoice": "Multiple choice",
+  "@settingsPracticeModeChoice": {
+    "description": "Practice mode option: pick the correct answer from 4 options."
+  },
+  "settingsPracticeModeTyping": "Typing",
+  "@settingsPracticeModeTyping": {
+    "description": "Practice mode option: type the foreign word from memory."
+  },
+  "settingsPracticeModeMixed": "Mixed",
+  "settingsWordDisplay": "Word and definition",
+  "settingsWordDisplayHint": "Applies to the learning path, flashcards and My Vocabulary.",
+  "settingsWordDisplayPair": "Word + Definition",
+  "settingsWordDisplayFocused": "Word / Definition",
+  "settingsPracticeModeDictation": "Dictation",
+  "@settingsPracticeModeDictation": {
+    "description": "Practice mode option: app speaks the foreign word, user types it."
+  },
+  "practiceDictationHint": "Type what you hear",
+  "@practiceDictationHint": {
+    "description": "Placeholder text in the dictation mode text field."
+  },
+  "practiceDictationReplay": "Replay",
+  "@practiceDictationReplay": {
+    "description": "Tooltip for the replay-at-normal-speed button in dictation mode."
+  },
+  "practiceDictationSlow": "Slow",
+  "@practiceDictationSlow": {
+    "description": "Tooltip for the slow-speed replay button in dictation mode."
+  },
+  "settingsPracticeDirectionForeign": "Foreign → English",
+  "@settingsPracticeDirectionForeign": {
+    "description": "Practice direction: show the foreign word, recall the English meaning."
+  },
+  "settingsPracticeDirectionEn": "English → Foreign",
+  "@settingsPracticeDirectionEn": {
+    "description": "Practice direction: show the English meaning, recall the foreign word."
+  },
+  "settingsReminderEnabled": "Daily practice reminder",
+  "@settingsReminderEnabled": {
+    "description": "Settings toggle label for the daily practice reminder notification."
+  },
+  "settingsReminderTime": "Reminder time",
+  "@settingsReminderTime": {
+    "description": "Settings label for the reminder time picker tile."
+  },
+  "settingsDeveloper": "Developer",
+  "@settingsDeveloper": {
+    "description": "Settings section header for debug-only developer options."
+  },
+  "settingsAdvanceClock": "Advance practice clock by 1 day",
+  "@settingsAdvanceClock": {
+    "description": "Debug action that shifts the SRS clock forward by one day for testing intervals."
+  },
+  "settingsClockOffset": "Clock offset: {days} day(s)",
+  "@settingsClockOffset": {
+    "description": "Debug label showing the current SRS clock offset in days.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "learnPath": "학습 경로",
+  "@learnPath": {
+    "description": "Section heading on the Learn screen for the structured learning path."
+  },
+  "learnPathContinue": "계속",
+  "@learnPathContinue": {
+    "description": "Button label to continue to the next incomplete lesson in the learning path."
+  },
+  "learnPathAllDone": "모두 완료!",
+  "@learnPathAllDone": {
+    "description": "Button label shown on the Learn screen when all path lessons are complete."
+  },
+  "learnPathLevel": "Level {level}",
+  "@learnPathLevel": {
+    "description": "Title for a path level section (e.g. Level 1).",
+    "placeholders": {
+      "level": {
+        "type": "int",
+        "description": "1-based level number."
+      }
+    }
+  },
+  "learnPathLessonProgress": "{done}/{total} lessons",
+  "@learnPathLessonProgress": {
+    "description": "Subtitle showing how many lessons are complete in a level.",
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "description": "Number of completed lessons."
+      },
+      "total": {
+        "type": "int",
+        "description": "Total lessons in this level."
+      }
+    }
+  },
+  "learnPathLesson": "Lesson {n}",
+  "@learnPathLesson": {
+    "description": "Label for a single lesson tile.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "description": "1-based lesson number within the unit."
+      }
+    }
+  },
+  "learnPathNoData": "The language pack for this language doesn't have enough vocabulary data to build a learning path yet.",
+  "@learnPathNoData": {
+    "description": "Shown on the Learn tab when a pack is installed but has too few core words to build a path."
+  },
+  "learnPathToggleList": "Show as list",
+  "@learnPathToggleList": {
+    "description": "Tooltip on the icon button that switches the learning path to list view."
+  },
+  "learnPathToggleWinding": "Show as path",
+  "@learnPathToggleWinding": {
+    "description": "Tooltip on the icon button that switches the learning path back to the winding visual."
+  },
+  "lessonNextWord": "다음",
+  "@lessonNextWord": {
+    "description": "Button label to advance to the next word in the learn step."
+  },
+  "lessonCardFlipHint": "Tap card to flip",
+  "@lessonCardFlipHint": {
+    "description": "Subtle hint below a lesson vocabulary card explaining that tapping reveals its meaning."
+  },
+  "lessonMarkWordLearned": "Mark as learned",
+  "@lessonMarkWordLearned": {
+    "description": "Button label to add the revealed lesson word to vocabulary and mark it learned."
+  },
+  "lessonWordLearned": "Learned",
+  "@lessonWordLearned": {
+    "description": "Button label shown after a lesson word was added to vocabulary."
+  },
+  "lessonSavingWord": "Saving…",
+  "@lessonSavingWord": {
+    "description": "Button label shown while a lesson word is being saved to vocabulary."
+  },
+  "lessonMarkLearnedFailed": "Could not save word: {error}",
+  "@lessonMarkLearnedFailed": {
+    "description": "Error shown when adding a lesson word to vocabulary fails.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "lessonStartQuiz": "퀴즈 시작",
+  "@lessonStartQuiz": {
+    "description": "Button label on the last learn card — starts the quiz step."
+  },
+  "lessonNext": "Next",
+  "@lessonNext": {
+    "description": "Button label to advance past quiz feedback to the next question."
+  },
+  "lessonExitTitle": "Exit lesson?",
+  "@lessonExitTitle": {
+    "description": "Title of the confirmation dialog shown when the user tries to leave mid-lesson."
+  },
+  "lessonExitBody": "Your progress in this lesson will not be saved.",
+  "@lessonExitBody": {
+    "description": "Body text of the exit-lesson confirmation dialog."
+  },
+  "lessonExitConfirm": "Exit",
+  "@lessonExitConfirm": {
+    "description": "Confirm button in the exit-lesson dialog."
+  },
+  "lessonExitCancel": "Keep going",
+  "@lessonExitCancel": {
+    "description": "Cancel button in the exit-lesson dialog — stays in the lesson."
+  },
+  "lessonScore": "{correct} / {total} correct",
+  "@lessonScore": {
+    "description": "Score line on the lesson summary screen.",
+    "placeholders": {
+      "correct": {
+        "type": "int",
+        "description": "Number of words answered correctly."
+      },
+      "total": {
+        "type": "int",
+        "description": "Total words in the lesson."
+      }
+    }
+  },
+  "lessonSaveWords": "Save {n} words to vocabulary",
+  "@lessonSaveWords": {
+    "description": "Button on the lesson summary that saves all words to the user's vocabulary.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "description": "Number of words in the lesson."
+      }
+    }
+  },
+  "lessonDone": "완료",
+  "@lessonDone": {
+    "description": "Button on the lesson summary after words have been saved."
+  },
+  "settingsAbout": "정보 및 법률",
+  "@settingsAbout": {
+    "description": "Settings tile that opens the About/Legal screen."
+  },
+  "aboutTitle": "Lexi Loom 정보",
+  "@aboutTitle": {
+    "description": "AppBar title for the About screen."
+  },
+  "aboutVersion": "Version {version}",
+  "@aboutVersion": {
+    "description": "Version line on the About screen.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutDataSources": "Data sources",
+  "@aboutDataSources": {
+    "description": "Section header for data-source attributions."
+  },
+  "aboutWiktionaryLabel": "Dictionary data",
+  "@aboutWiktionaryLabel": {
+    "description": "Attribution label for Wiktionary."
+  },
+  "aboutWiktionaryDetail": "Wiktionary (CC BY-SA 3.0) via kaikki.org",
+  "@aboutWiktionaryDetail": {
+    "description": "Attribution detail for Wiktionary."
+  },
+  "aboutTatoebaLabel": "Example sentences",
+  "@aboutTatoebaLabel": {
+    "description": "Attribution label for Tatoeba."
+  },
+  "aboutTatoebaDetail": "Tatoeba (CC BY 2.0 FR)",
+  "@aboutTatoebaDetail": {
+    "description": "Attribution detail for Tatoeba."
+  },
+  "aboutPrivacy": "개인정보",
+  "@aboutPrivacy": {
+    "description": "Section header for the privacy statement."
+  },
+  "aboutPrivacyDetail": "All dictionary data is stored locally on your device. No personal data is collected or transmitted to external servers. If you enable online speech recognition in Settings, audio is sent to your device''s platform speech service (e.g. Google) and is subject to that service''s privacy policy.",
+  "@aboutPrivacyDetail": {
+    "description": "Full privacy statement shown on the About screen."
+  },
+  "aboutLicenses": "오픈 소스 라이선스",
+  "@aboutLicenses": {
+    "description": "Button that opens Flutter''s built-in license page."
+  },
+  "aboutLicensesSubtitle": "Packages used in this app",
+  "@aboutLicensesSubtitle": {
+    "description": "Subtitle under the open-source-licenses tile."
+  },
+  "settingsShowJapaneseLearning": "Show Japanese learning",
+  "@settingsShowJapaneseLearning": {
+    "description": "Settings toggle that shows the kana chart and trainer on the Learn tab even without the Japanese pack."
+  },
+  "settingsShowJapaneseLearningHint": "Show kana chart and trainer without installing the Japanese pack",
+  "@settingsShowJapaneseLearningHint": {
+    "description": "Subtitle for the Show Japanese learning toggle."
+  },
+  "kanaChartTitle": "Kana chart",
+  "@kanaChartTitle": {
+    "description": "AppBar title for the kana chart screen, also used as a tile label on the Learn screen."
+  },
+  "kanaChartSubtitle": "Hiragana and katakana reference",
+  "@kanaChartSubtitle": {
+    "description": "Subtitle for the kana chart tile on the Learn screen."
+  },
+  "kanaChartHiragana": "Hiragana",
+  "@kanaChartHiragana": {
+    "description": "Script selector chip label for hiragana on the kana chart screen."
+  },
+  "kanaChartKatakana": "Katakana",
+  "@kanaChartKatakana": {
+    "description": "Script selector chip label for katakana on the kana chart screen."
+  },
+  "kanaTypeBasic": "Basic",
+  "@kanaTypeBasic": {
+    "description": "Section header for the 46 basic kana characters."
+  },
+  "kanaTypeVoiced": "Voiced (dakuten)",
+  "@kanaTypeVoiced": {
+    "description": "Section header for voiced kana characters with dakuten marks."
+  },
+  "kanaTypeSemivoiced": "Semi-voiced (handakuten)",
+  "@kanaTypeSemivoiced": {
+    "description": "Section header for semi-voiced kana characters with handakuten marks."
+  },
+  "kanaTypeCombined": "Combined (youon)",
+  "@kanaTypeCombined": {
+    "description": "Section header for combined kana characters (youon)."
+  },
+  "kanaDetailSpeak": "Speak",
+  "@kanaDetailSpeak": {
+    "description": "Tooltip for the TTS speaker button in the kana detail bottom sheet."
+  },
+  "kanaDetailHintLabel": "Memory hint",
+  "@kanaDetailHintLabel": {
+    "description": "Label above the memory hint text in the kana detail sheet."
+  },
+  "kanaDetailConfusedLabel": "Often confused with",
+  "@kanaDetailConfusedLabel": {
+    "description": "Label above the confused-with chips in the kana detail sheet."
+  },
+  "kanaDetailReviewGenerated": "Hint is generated — not yet reviewed",
+  "@kanaDetailReviewGenerated": {
+    "description": "Small badge shown in the kana detail sheet when the hint has not been human-reviewed."
+  },
+  "kanaTrainerTitle": "Kana Trainer",
+  "@kanaTrainerTitle": {
+    "description": "AppBar title for the kana trainer screen, also used as a tile label on the Learn screen."
+  },
+  "kanaTrainerSubtitle": "Practice hiragana and katakana",
+  "@kanaTrainerSubtitle": {
+    "description": "Subtitle for the kana trainer tile on the Learn screen."
+  },
+  "kanaTrainerModeLabel": "Mode",
+  "@kanaTrainerModeLabel": {
+    "description": "Section label above the mode selector chips on the kana trainer setup view."
+  },
+  "kanaTrainerTyping": "Typing",
+  "@kanaTrainerTyping": {
+    "description": "Mode chip label — the user sees a character and types the romaji."
+  },
+  "kanaTrainerChoice": "Choice",
+  "@kanaTrainerChoice": {
+    "description": "Mode chip label — the user sees a romaji and picks the matching character from four options."
+  },
+  "kanaTrainerScriptLabel": "Script",
+  "@kanaTrainerScriptLabel": {
+    "description": "Section label above the script selector chips on the kana trainer setup view."
+  },
+  "kanaTrainerBoth": "Both",
+  "@kanaTrainerBoth": {
+    "description": "Script chip label meaning both hiragana and katakana are included."
+  },
+  "kanaTrainerWeakOnly": "Weak characters only",
+  "@kanaTrainerWeakOnly": {
+    "description": "Toggle label on the kana trainer setup view to restrict practice to high-error-rate characters."
+  },
+  "kanaTrainerWeakOnlyHint": "Focus on characters you get wrong most often",
+  "@kanaTrainerWeakOnlyHint": {
+    "description": "Subtitle for the weak-characters-only toggle."
+  },
+  "kanaTrainerSessionLengthLabel": "Session length",
+  "@kanaTrainerSessionLengthLabel": {
+    "description": "Section label above the session-length selector chips on the kana trainer setup view."
+  },
+  "kanaTrainerSessionCards": "{count} cards",
+  "@kanaTrainerSessionCards": {
+    "description": "Chip label showing a fixed session card count, e.g. '10 cards'.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "kanaTrainerSessionAll": "All",
+  "@kanaTrainerSessionAll": {
+    "description": "Session-length chip label meaning all matching characters are included."
+  },
+  "kanaTrainerStart": "Start",
+  "@kanaTrainerStart": {
+    "description": "Button label that starts the kana trainer session from the setup view."
+  },
+  "kanaTrainerTypingHint": "Type romaji…",
+  "@kanaTrainerTypingHint": {
+    "description": "Placeholder text in the kana trainer typing input field."
+  },
+  "kanaTrainerCheck": "Check",
+  "@kanaTrainerCheck": {
+    "description": "Button label that submits a typed romaji answer for evaluation."
+  },
+  "kanaTrainerCorrectBanner": "Correct!",
+  "@kanaTrainerCorrectBanner": {
+    "description": "Feedback label shown after a correct kana trainer answer."
+  },
+  "kanaTrainerWrongBanner": "Wrong",
+  "@kanaTrainerWrongBanner": {
+    "description": "Feedback label shown after an incorrect kana trainer answer."
+  },
+  "kanaTrainerExpected": "Correct: {romaji}",
+  "@kanaTrainerExpected": {
+    "description": "Feedback line showing the expected romaji after a wrong answer.",
+    "placeholders": {
+      "romaji": {
+        "type": "String"
+      }
+    }
+  },
+  "kanaTrainerNext": "Next",
+  "@kanaTrainerNext": {
+    "description": "Button label that advances to the next card after feedback is shown."
+  },
+  "kanaTrainerProgress": "{current} / {total}",
+  "@kanaTrainerProgress": {
+    "description": "Progress counter shown in the kana trainer AppBar (correct so far / total in session).",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "kanaTrainerWhichCharacter": "Which character reads as {romaji}?",
+  "@kanaTrainerWhichCharacter": {
+    "description": "Prompt shown above the four choice buttons in choice mode.",
+    "placeholders": {
+      "romaji": {
+        "type": "String"
+      }
+    }
+  },
+  "kanaTrainerSummaryTitle": "Session complete",
+  "@kanaTrainerSummaryTitle": {
+    "description": "Heading on the kana trainer summary screen."
+  },
+  "kanaTrainerScore": "{correct} / {total} correct",
+  "@kanaTrainerScore": {
+    "description": "Score line on the kana trainer summary screen.",
+    "placeholders": {
+      "correct": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "kanaTrainerPracticeAgain": "Practice again",
+  "@kanaTrainerPracticeAgain": {
+    "description": "Button on the kana trainer summary that returns to the setup view."
+  },
+  "kanaTrainerDone": "Done",
+  "@kanaTrainerDone": {
+    "description": "Button on the kana trainer summary that pops back to the Learn screen."
+  },
+  "exploreShelfMostCommon": "Most Common",
+  "@exploreShelfMostCommon": {
+    "description": "Shelf heading for the Level 1–6 frequency-band chips on the Explore screen."
+  },
+  "exploreShelfCategories": "By Category",
+  "@exploreShelfCategories": {
+    "description": "Shelf heading for the category chips on the Explore screen."
+  },
+  "exploreShelfRecent": "Recently Viewed",
+  "@exploreShelfRecent": {
+    "description": "Shelf heading for the recently-viewed words on the Explore screen."
+  },
+  "exploreShelfRecentEmpty": "No words viewed yet.",
+  "@exploreShelfRecentEmpty": {
+    "description": "Placeholder shown in the Recently Viewed shelf when history is empty."
+  },
+  "exploreShelfSaved": "Saved",
+  "@exploreShelfSaved": {
+    "description": "Shelf heading for the saved vocabulary words on the Explore screen."
+  },
+  "exploreShelfSavedEmpty": "No words saved yet.",
+  "@exploreShelfSavedEmpty": {
+    "description": "Placeholder shown in the Saved shelf when vocabulary is empty."
+  },
+  "exploreSeeAll": "See all",
+  "@exploreSeeAll": {
+    "description": "Button label that navigates from a shelf preview to the full list screen."
+  },
+  "exploreLevelLabel": "Level {level}",
+  "@exploreLevelLabel": {
+    "description": "Label on each frequency-band chip, e.g. 'Level 1'.",
+    "placeholders": {
+      "level": {
+        "type": "int"
+      }
+    }
+  },
+  "navExplore": "탐색",
+  "@navExplore": {
+    "description": "Segmented button label for the Explore sub-screen inside the Dictionary tab."
+  },
+  "learnPathModeGuided": "Guided",
+  "@learnPathModeGuided": {
+    "description": "Label for the 'Guided' segment of the path-mode toggle — lessons unlock in order."
+  },
+  "learnPathModeFree": "Free",
+  "@learnPathModeFree": {
+    "description": "Label for the 'Free' segment of the path-mode toggle — all lessons are open."
+  },
+  "learnPathViewAllLevels": "View all levels",
+  "@learnPathViewAllLevels": {
+    "description": "Tooltip on the overview icon button that opens the path overview screen."
+  },
+  "learnPathNotInstalled": "Install a language pack to unlock the learning path.",
+  "@learnPathNotInstalled": {
+    "description": "Placeholder text shown in the path section when no pack is installed for the selected language."
+  },
+  "learnTranslationLists": "Translation Lists",
+  "@learnTranslationLists": {
+    "description": "Section header on the Learn tab for Translator-created lists grouped by source language."
+  },
+  "learnGuidedLists": "Guided Lists",
+  "@learnGuidedLists": {
+    "description": "Section header on the Learn tab for lists created by the learning path (source ≠ 'user')."
+  },
+  "learnGuidedListsEmpty": "Save a unit or category from the path to see it here.",
+  "@learnGuidedListsEmpty": {
+    "description": "Empty-state hint shown under the Guided Lists header when no guided lists exist yet."
+  },
+  "learnNewCard": "New card",
+  "@learnNewCard": {
+    "description": "Action in Learn to create a custom vocabulary card."
+  },
+  "learnAddCustomCard": "Add custom card",
+  "@learnAddCustomCard": {
+    "description": "Tooltip for adding a custom card directly to a source-to-target vocabulary list."
+  },
+  "customCardTitle": "Create custom card",
+  "@customCardTitle": {
+    "description": "Title of the custom vocabulary card sheet."
+  },
+  "customCardTargetListName": "→ {language}",
+  "@customCardTargetListName": {
+    "description": "Name of the target-language child list for a custom card.",
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "customCardSourceLanguage": "Known / source language",
+  "@customCardSourceLanguage": {
+    "description": "Language selector label for the known/source side of a custom card."
+  },
+  "customCardTargetLanguage": "Target language",
+  "@customCardTargetLanguage": {
+    "description": "Language selector label for the target side of a custom card."
+  },
+  "customCardRequiredHint": "Fields marked * are required.",
+  "@customCardRequiredHint": {
+    "description": "Hint explaining the required-field marker on the custom card form."
+  },
+  "customCardSourceWord": "Word in known language",
+  "@customCardSourceWord": {
+    "description": "Required source-side word field on a custom card."
+  },
+  "customCardTargetWord": "Word in target language",
+  "@customCardTargetWord": {
+    "description": "Required target-side word field on a custom card."
+  },
+  "customCardCategory": "Category (optional)",
+  "@customCardCategory": {
+    "description": "Optional category field on a custom card."
+  },
+  "customCardDefinition": "Definition (optional)",
+  "@customCardDefinition": {
+    "description": "Optional definition field on a custom card."
+  },
+  "customCardWordType": "Word type (optional)",
+  "@customCardWordType": {
+    "description": "Optional part-of-speech field on a custom card."
+  },
+  "customCardExampleSentence": "Example sentence (optional)",
+  "@customCardExampleSentence": {
+    "description": "Optional example sentence field on a custom card."
+  },
+  "customCardSave": "Save card",
+  "@customCardSave": {
+    "description": "Submit action for the custom vocabulary card form."
+  },
+  "customCardRequired": "This field is required.",
+  "@customCardRequired": {
+    "description": "Validation message for required custom card fields."
+  },
+  "customCardLanguagesMustDiffer": "Choose two different languages.",
+  "@customCardLanguagesMustDiffer": {
+    "description": "Validation message when source and target languages match."
+  },
+  "customCardSaved": "Custom card saved",
+  "@customCardSaved": {
+    "description": "Snackbar after successfully saving a custom vocabulary card."
+  },
+  "customCardSaveError": "Couldn't save the card. Please try again.",
+  "@customCardSaveError": {
+    "description": "User-friendly error shown when saving a custom vocabulary card fails."
+  },
+  "learnListProgress": "{learned} / {total} learned",
+  "@learnListProgress": {
+    "description": "Progress subtitle on a vocab-list card showing how many words have been learned.",
+    "placeholders": {
+      "learned": {
+        "type": "int",
+        "description": "Number of words marked as learned."
+      },
+      "total": {
+        "type": "int",
+        "description": "Total words in the list."
+      }
+    }
+  },
+  "pathOverviewTitle": "Path Overview",
+  "@pathOverviewTitle": {
+    "description": "AppBar title for the learning-path overview screen."
+  },
+  "pathOverviewLevel": "Level {level}: {name}",
+  "@pathOverviewLevel": {
+    "description": "Heading for a level card on the path overview screen.",
+    "placeholders": {
+      "level": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pathOverviewProgress": "{learned} / {total} words",
+  "@pathOverviewProgress": {
+    "description": "Progress line on a level card showing learned / total word count.",
+    "placeholders": {
+      "learned": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  }
+}

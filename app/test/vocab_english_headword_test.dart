@@ -60,23 +60,26 @@ void main() {
 
   // ── 2. add() with multiple headwords joined ────────────────────────────────
   group('add() — multiple English headwords', () {
-    test('slash-joined headwords stored as a single englishGloss string', () async {
-      final db = _freshDb();
-      final repo = DriftVocabRepository(db);
+    test(
+      'slash-joined headwords stored as a single englishGloss string',
+      () async {
+        final db = _freshDb();
+        final repo = DriftVocabRepository(db);
 
-      await repo.add(
-        language: 'de',
-        headwordText: 'Hand',
-        englishGloss: 'hand / arm',
-        senseDefinition: 'body part at end of arm',
-      );
+        await repo.add(
+          language: 'de',
+          headwordText: 'Hand',
+          englishGloss: 'hand / arm',
+          senseDefinition: 'body part at end of arm',
+        );
 
-      final entries = await repo.findByWord('de', 'Hand');
-      expect(entries, hasLength(1));
-      expect(entries.first.englishGloss, 'hand / arm');
+        final entries = await repo.findByWord('de', 'Hand');
+        expect(entries, hasLength(1));
+        expect(entries.first.englishGloss, 'hand / arm');
 
-      await db.close();
-    });
+        await db.close();
+      },
+    );
   });
 
   // ── 3. Fallback: empty englishGloss still adds the entry ──────────────────
@@ -85,11 +88,7 @@ void main() {
       final db = _freshDb();
       final repo = DriftVocabRepository(db);
 
-      await repo.add(
-        language: 'de',
-        headwordText: 'Haus',
-        englishGloss: '',
-      );
+      await repo.add(language: 'de', headwordText: 'Haus', englishGloss: '');
 
       final entries = await repo.findByWord('de', 'Haus');
       expect(entries, hasLength(1));
@@ -229,26 +228,29 @@ void main() {
       await db.close();
     });
 
-    test('entry with empty englishGloss is skipped (migrated favorites)', () async {
-      final db = _freshDb();
-      await db
-          .into(db.vocabEntries)
-          .insert(
-            VocabEntriesCompanion.insert(
-              language: 'de',
-              headwordText: 'Hand',
-              // englishGloss defaults to '' — migrated favorite.
-            ),
-          );
+    test(
+      'entry with empty englishGloss is skipped (migrated favorites)',
+      () async {
+        final db = _freshDb();
+        await db
+            .into(db.vocabEntries)
+            .insert(
+              VocabEntriesCompanion.insert(
+                language: 'de',
+                headwordText: 'Hand',
+                // englishGloss defaults to '' — migrated favorite.
+              ),
+            );
 
-      final resolver = VocabReResolver(db: db, packManager: pm);
-      final count = await resolver.reResolve();
+        final resolver = VocabReResolver(db: db, packManager: pm);
+        final count = await resolver.reResolve();
 
-      // englishGloss = '' → skipped, nothing updated.
-      expect(count, 0);
+        // englishGloss = '' → skipped, nothing updated.
+        expect(count, 0);
 
-      await db.close();
-    });
+        await db.close();
+      },
+    );
 
     test('entry with missing pack falls back: senseDefinition is set to old gloss', () async {
       final db = _freshDb();
@@ -257,7 +259,7 @@ void main() {
           .into(db.vocabEntries)
           .insert(
             VocabEntriesCompanion.insert(
-              language: 'fr',  // French pack not in pm.
+              language: 'fr', // French pack not in pm.
               headwordText: 'maison',
               englishGloss: const Value('house (building)'),
             ),

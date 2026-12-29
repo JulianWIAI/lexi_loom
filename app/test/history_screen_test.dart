@@ -13,17 +13,25 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqlite3/sqlite3.dart';
 
+import 'package:lexi_loom/core/constants.dart';
+import 'package:lexi_loom/core/kana_to_romaji.dart';
+import 'package:lexi_loom/data/lemma_repository_provider.dart';
 import 'package:lexi_loom/data/repositories/history_repository.dart';
+import 'package:lexi_loom/data/repositories/sqlite_lemma_repository.dart';
+import 'package:lexi_loom/data/script_display_provider.dart';
 import 'package:lexi_loom/data/user_database.dart';
 import 'package:lexi_loom/data/user_database_provider.dart';
 import 'package:lexi_loom/features/favorites/history_screen.dart';
 import 'package:lexi_loom/l10n/app_localizations.dart';
 
+import 'fixtures/db_builder.dart';
+
 // ---------------------------------------------------------------------------
 // Stub HistoryRepository
 // ---------------------------------------------------------------------------
-
 
 class _StubHistoryRepo implements HistoryRepository {
   /// Entries that the stream will emit.
@@ -53,8 +61,11 @@ class _StubHistoryRepo implements HistoryRepository {
   }
 
   @override
-  Future<List<String>> distinctLemmasForLang(String lang) async =>
-      entries.where((e) => e.lang == lang).map((e) => e.lemmaText).toSet().toList();
+  Future<List<String>> distinctLemmasForLang(String lang) async => entries
+      .where((e) => e.lang == lang)
+      .map((e) => e.lemmaText)
+      .toSet()
+      .toList();
 
   @override
   Future<void> record(String lemmaText, String lang, {int? lemmaId}) async {
@@ -159,26 +170,27 @@ void main() {
     // caused the Navigator to pop the History *route* instead of the dialog,
     // turning the screen black.  After the fix the HistoryScreen AppBar must
     // still be visible and the dialog must be gone.
-    testWidgets('after confirm clear — HistoryScreen still visible (no black screen)', (
-      tester,
-    ) async {
-      final stub = _StubHistoryRepo([_entry(1, 'Hund', 'de')]);
-      await tester.pumpWidget(_buildApp(stub));
-      await tester.pumpAndSettle();
+    testWidgets(
+      'after confirm clear — HistoryScreen still visible (no black screen)',
+      (tester) async {
+        final stub = _StubHistoryRepo([_entry(1, 'Hund', 'de')]);
+        await tester.pumpWidget(_buildApp(stub));
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.byIcon(Icons.more_vert));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Clear history'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.more_vert));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Clear history'));
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Clear'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Clear'));
+        await tester.pumpAndSettle();
 
-      // The dialog must be gone — the screen, not the dialog, owns the AppBar.
-      expect(find.text('Clear all history?'), findsNothing);
-      // The HistoryScreen AppBar title must still be present.
-      expect(find.text('History'), findsOneWidget);
-    });
+        // The dialog must be gone — the screen, not the dialog, owns the AppBar.
+        expect(find.text('Clear all history?'), findsNothing);
+        // The HistoryScreen AppBar title must still be present.
+        expect(find.text('History'), findsOneWidget);
+      },
+    );
 
     testWidgets('after confirm clear — clearAll called and dialog dismissed', (
       tester,
@@ -243,4 +255,98 @@ void main() {
       expect(find.text('History'), findsOneWidget);
     });
   });
+
+  testWidgets(
+    'history entries follow Native, Latin, and Both modes across scripts',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const List<
+        ({String lang, String native, String? reading, String? romaji})
+      >
+      words = [
+        (lang: 'ja', native: '東京', reading: 'とうきょう', romaji: null),
+        (lang: 'zh', native: '你好', reading: null, romaji: 'nǐ hǎo'),
+        (lang: 'ko', native: '안녕하세요', reading: null, romaji: 'annyeonghaseyo'),
+        (lang: 'vi', native: 'xin chào', reading: null, romaji: 'xin chao'),
+        (lang: 'ru', native: 'привет', reading: null, romaji: 'privet'),
+      ];
+
+      final Map<String, Database> packDbs = {};
+      for (final word in words) {
+        final Database packDb = DbBuilder.buildFromFixture('pack_en');
+        packDbs[word.lang] = packDb;
+        packDb.execute(
+          '''
+          UPDATE lemma
+          SET text = ?, text_sort = ?, text_unaccented = ?, reading = ?,
+              romaji = ?
+          WHERE id = 23
+          ''',
+          [word.native, word.native, word.native, word.reading, word.romaji],
+        );
+      }
+      addTearDown(() {
+        for (final Database db in packDbs.values) {
+          db.close();
+        }
+      });
+
+      final _StubHistoryRepo historyRepo = _StubHistoryRepo([
+        for (int i = 0; i < words.length; i++)
+          _entry(i + 1, words[i].native, words[i].lang),
+      ]);
+      final overrides = [
+        historyRepositoryProvider.overrideWithValue(historyRepo),
+        for (final word in words)
+          lemmaRepositoryProvider(word.lang)
+              .overrideWithValue(SqliteLemmaRepository(packDbs[word.lang]!)),
+      ];
+      SharedPreferences.setMockInitialValues({});
+      final ProviderContainer container = ProviderContainer(
+        overrides: overrides,
+      );
+      addTearDown(container.dispose);
+      await container.read(scriptDisplayProvider.future);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const HistoryScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      for (final String mode in [
+        kScriptDisplayNative,
+        kScriptDisplayLatin,
+        kScriptDisplayBoth,
+      ]) {
+        await container.read(scriptDisplayProvider.notifier).set(mode);
+        await tester.pumpAndSettle();
+
+        for (final word in words) {
+          final String latin = word.romaji ?? kanaToRomaji(word.reading!);
+          if (mode == kScriptDisplayNative) {
+            expect(find.text(word.native), findsOneWidget);
+            expect(find.text(latin), findsNothing);
+          } else if (mode == kScriptDisplayLatin) {
+            expect(find.text(latin), findsOneWidget);
+            expect(find.text(word.native), findsNothing);
+          } else {
+            expect(find.text(word.native), findsOneWidget);
+            expect(find.text(latin), findsOneWidget);
+          }
+        }
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
 }

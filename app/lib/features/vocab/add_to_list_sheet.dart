@@ -63,11 +63,7 @@ final _memberListIdsProvider = StreamProvider.autoDispose
 /// Pass null to show all lists (used in multi-select mode with no filter).
 class AddToListSheet extends ConsumerWidget {
   /// Creates the add-to-list bottom sheet.
-  const AddToListSheet({
-    super.key,
-    required this.entryIds,
-    this.language,
-  });
+  const AddToListSheet({super.key, required this.entryIds, this.language});
 
   /// One or more vocab entry IDs to assign/remove from lists.
   final List<int> entryIds;
@@ -79,8 +75,9 @@ class AddToListSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
     final VocabListRepository listRepo = ref.watch(vocabListRepositoryProvider);
-    final AsyncValue<List<VocabList>> listsAsync =
-        ref.watch(_listsForLangProvider(language));
+    final AsyncValue<List<VocabList>> listsAsync = ref.watch(
+      _listsForLangProvider(language),
+    );
 
     // For multi-entry selection, pre-load member ids for the first entry only
     // (used as a proxy for "all entries in list" display).  Full correctness
@@ -197,8 +194,7 @@ class AddToListSheet extends ConsumerWidget {
       ),
     );
     if (result == null || !context.mounted) return;
-    final int listId =
-        await listRepo.createList(result.name, result.language);
+    final int listId = await listRepo.createList(result.name, result.language);
     for (final int id in entryIds) {
       await listRepo.addEntryToList(listId, id);
     }

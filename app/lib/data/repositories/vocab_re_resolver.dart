@@ -52,10 +52,9 @@ class VocabReResolver {
   Future<int> reResolve() async {
     // Find candidates: senseDefinition is NULL and englishGloss is non-empty.
     final List<VocabEntry> entries =
-        await (db.select(db.vocabEntries)
-              ..where(
-                (t) => t.senseDefinition.isNull() & t.englishGloss.isNotValue(''),
-              ))
+        await (db.select(db.vocabEntries)..where(
+              (t) => t.senseDefinition.isNull() & t.englishGloss.isNotValue(''),
+            ))
             .get();
 
     if (entries.isEmpty) return 0;
@@ -70,25 +69,23 @@ class VocabReResolver {
       if (headwords != null && headwords.isNotEmpty) {
         // Success: update englishGloss to headwords, move old value to senseDefinition.
         final String newGloss = headwords.take(3).join(' / ');
-        await (db.update(db.vocabEntries)
-              ..where((t) => t.id.equals(entry.id)))
-            .write(
-              VocabEntriesCompanion(
-                englishGloss: Value(newGloss),
-                senseDefinition: Value(entry.englishGloss),
-              ),
-            );
+        await (db.update(
+          db.vocabEntries,
+        )..where((t) => t.id.equals(entry.id))).write(
+          VocabEntriesCompanion(
+            englishGloss: Value(newGloss),
+            senseDefinition: Value(entry.englishGloss),
+          ),
+        );
       } else {
         // Pack not installed or word not found: set senseDefinition so the
         // row is not re-processed.  englishGloss keeps its current value
         // (the description) which at least shows something to the user.
-        await (db.update(db.vocabEntries)
-              ..where((t) => t.id.equals(entry.id)))
-            .write(
-              VocabEntriesCompanion(
-                senseDefinition: Value(entry.englishGloss),
-              ),
-            );
+        await (db.update(
+          db.vocabEntries,
+        )..where((t) => t.id.equals(entry.id))).write(
+          VocabEntriesCompanion(senseDefinition: Value(entry.englishGloss)),
+        );
       }
       updated++;
     }
@@ -135,17 +132,14 @@ class VocabReResolver {
 
     // Look up English lemmas that share any of these concepts.
     // Sorted by freq_rank ascending (nulls last) so the most common word leads.
-    final ResultSet enRows = enDb.select(
-      '''
+    final ResultSet enRows = enDb.select('''
       SELECT DISTINCT l.text, l.freq_rank
       FROM lemma l
       JOIN lemma_concept lc ON lc.lemma_id = l.id
       WHERE lc.concept_id IN ($placeholders)
       ORDER BY CASE WHEN l.freq_rank IS NULL THEN 1 ELSE 0 END, l.freq_rank
       LIMIT 3
-      ''',
-      conceptIds,
-    );
+      ''', conceptIds);
 
     return [for (final Row r in enRows) r['text'] as String];
   }

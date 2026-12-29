@@ -25,8 +25,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/constants.dart';
 import '../../core/router.dart';
+import '../../data/daily_minute_goal_provider.dart';
 import '../../data/pack_manager.dart';
 import '../../data/pack_manager_provider.dart';
+import '../../data/script_display_provider.dart';
+import '../../data/word_display_provider.dart';
+import 'word_display_tile.dart';
 import '../../data/settings_providers.dart';
 import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
@@ -36,7 +40,7 @@ import '../../services/notification_service_provider.dart';
 ///
 /// Extend this list when a new ARB file is added. It must NOT be derived from
 /// base.db because the UI must remain usable even if packs are absent.
-const List<String> _kAvailableUiLocales = ['en'];
+const List<String> _kAvailableUiLocales = ['en', 'zh', 'ko', 'vi', 'ru'];
 
 /// Full-page settings screen backed by Riverpod providers.
 ///
@@ -65,13 +69,15 @@ class SettingsScreen extends ConsumerWidget {
         ref.watch(speechRateProvider).asData?.value ?? kSpeechRateDefault;
     final bool showSimilarity =
         ref.watch(showSimilarityProvider).asData?.value ?? true;
-    final String japaneseDisplay =
-        ref.watch(japaneseDisplayProvider).asData?.value ??
-        kJapaneseDisplayKanaRomaji;
+    final String scriptDisplay =
+        ref.watch(scriptDisplayProvider).asData?.value ?? kScriptDisplayBoth;
     final bool allowOnlineSpeech =
         ref.watch(allowOnlineSpeechProvider).asData?.value ?? false;
     final bool showJapaneseLearning =
         ref.watch(showJapaneseLearningProvider).asData?.value ?? false;
+    final int dailyMinuteGoal =
+        ref.watch(dailyMinuteGoalProvider).asData?.value ??
+        kDailyMinuteGoalDefault;
 
     // Practice settings.
     final int practiceCap =
@@ -195,6 +201,24 @@ class SettingsScreen extends ConsumerWidget {
                 ref.read(fontScaleProvider.notifier).set(v),
           ),
 
+          _ScriptDisplayTile(
+            title: l10n.settingsScriptDisplay,
+            nativeLabel: l10n.settingsScriptNative,
+            latinLabel: l10n.settingsScriptLatin,
+            bothLabel: l10n.settingsScriptBoth,
+            current: scriptDisplay,
+            onChanged: (String mode) =>
+                ref.read(scriptDisplayProvider.notifier).set(mode),
+          ),
+
+          WordDisplayTile(
+            current:
+                ref.watch(wordDisplayProvider).asData?.value ??
+                kWordDisplayDefault,
+            onChanged: (String mode) =>
+                ref.read(wordDisplayProvider.notifier).set(mode),
+          ),
+
           const Divider(),
 
           // ── Japanese ─────────────────────────────────────────────────────────
@@ -210,19 +234,6 @@ class SettingsScreen extends ConsumerWidget {
             onChanged: (bool v) =>
                 ref.read(showJapaneseLearningProvider.notifier).set(v),
           ),
-
-          // Japanese display mode is only relevant when the pack is installed.
-          if (installedCodes.contains('ja') ||
-              availableLangs.any((r) => r.code == 'ja'))
-            _JapaneseDisplayTile(
-              title: l10n.settingsJapaneseDisplay,
-              romajiLabel: l10n.settingsJpRomaji,
-              kanaRomajiLabel: l10n.settingsJpKanaRomaji,
-              kanaKanjiLabel: l10n.settingsJpKanaKanji,
-              current: japaneseDisplay,
-              onChanged: (String mode) =>
-                  ref.read(japaneseDisplayProvider.notifier).set(mode),
-            ),
 
           const Divider(),
 
@@ -250,8 +261,8 @@ class SettingsScreen extends ConsumerWidget {
 
           ListTile(
             leading: const Icon(Icons.download_outlined),
-            title: const Text('Speech models'),
-            subtitle: const Text('Download offline speech models'),
+            title: Text(l10n.speechModelsTitle),
+            subtitle: Text(l10n.speechModelsSubtitle),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.pushNamed(kRouteSpeechModels),
           ),
@@ -276,6 +287,43 @@ class SettingsScreen extends ConsumerWidget {
 
           // ── Practice ─────────────────────────────────────────────────────────
           _SectionHeader(label: l10n.settingsSectionPractice),
+
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.settingsDailyGoal,
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+                const SizedBox(height: 8),
+                DropdownButton<int>(
+                  value: dailyMinuteGoal,
+                  isExpanded: true,
+                  items: {...kDailyMinuteGoalOptions, dailyMinuteGoal}
+                      .map(
+                        (int value) => DropdownMenuItem<int>(
+                          value: value,
+                          child: Text(l10n.settingsDailyGoalMinutes(value)),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (int? value) {
+                    if (value != null) {
+                      ref.read(dailyMinuteGoalProvider.notifier).set(value);
+                    }
+                  },
+                ),
+                Text(
+                  l10n.settingsDailyGoalHint,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
 
           // Cards per session picker.
           Padding(
@@ -319,37 +367,62 @@ class SettingsScreen extends ConsumerWidget {
                 ref.read(soundEffectsProvider.notifier).set(v),
           ),
 
+          const Divider(),
+          _SectionHeader(label: l10n.settingsSectionReminder),
+
           // Daily reminder toggle.
           SwitchListTile(
+            secondary: const Icon(Icons.notifications_outlined),
             title: Text(l10n.settingsReminderEnabled),
+            subtitle: Text(l10n.settingsReminderHint),
             value: reminderEnabled,
             onChanged: (bool v) async {
-              final notifier = ref.read(reminderEnabledProvider.notifier);
-              final svc = ref.read(notificationServiceProvider);
-              if (v) {
-                final bool granted = await svc.requestPermission();
-                if (!granted) return;
-                await svc.scheduleDailyReminder(
-                  hour: reminderHour,
-                  minute: reminderMinute,
-                );
-              } else {
-                await svc.cancelReminder();
+              try {
+                final notifier = ref.read(reminderEnabledProvider.notifier);
+                final svc = ref.read(notificationServiceProvider);
+                if (v) {
+                  final bool granted = await svc.requestPermission();
+                  if (!granted) {
+                    if (context.mounted) {
+                      _showReminderMessage(
+                        context,
+                        AppLocalizations.of(context)!.settingsReminderDenied,
+                      );
+                    }
+                    return;
+                  }
+                  await svc.scheduleDailyReminder(
+                    hour: reminderHour,
+                    minute: reminderMinute,
+                  );
+                } else {
+                  await svc.cancelReminder();
+                }
+                await notifier.set(v);
+              } catch (error) {
+                debugPrint('Could not update daily reminder: $error');
+                if (context.mounted) {
+                  _showReminderMessage(
+                    context,
+                    AppLocalizations.of(context)!.settingsReminderFailed,
+                  );
+                }
               }
-              await notifier.set(v);
             },
           ),
 
-          // Time picker shown only when the reminder is enabled.
-          if (reminderEnabled)
-            ListTile(
-              leading: const Icon(Icons.access_time),
-              title: Text(l10n.settingsReminderTime),
-              trailing: Text(
-                '${reminderHour.toString().padLeft(2, '0')}:'
-                '${reminderMinute.toString().padLeft(2, '0')}',
-              ),
-              onTap: () async {
+          ListTile(
+            leading: const Icon(Icons.access_time),
+            title: Text(l10n.settingsReminderTime),
+            subtitle: reminderEnabled
+                ? null
+                : Text(l10n.settingsReminderTimeDisabledHint),
+            trailing: Text(
+              '${reminderHour.toString().padLeft(2, '0')}:'
+              '${reminderMinute.toString().padLeft(2, '0')}',
+            ),
+            onTap: () async {
+              try {
                 final TimeOfDay? picked = await showTimePicker(
                   context: context,
                   initialTime: TimeOfDay(
@@ -358,21 +431,29 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 );
                 if (picked == null) return;
+                if (reminderEnabled) {
+                  await ref
+                      .read(notificationServiceProvider)
+                      .scheduleDailyReminder(
+                        hour: picked.hour,
+                        minute: picked.minute,
+                      );
+                }
                 await ref.read(reminderHourProvider.notifier).set(picked.hour);
                 await ref
                     .read(reminderMinuteProvider.notifier)
                     .set(picked.minute);
-                // Reschedule with the new time if the reminder is active.
-                // ignore: use_build_context_synchronously — context checked via mounted
-                if (!context.mounted) return;
-                await ref
-                    .read(notificationServiceProvider)
-                    .scheduleDailyReminder(
-                      hour: picked.hour,
-                      minute: picked.minute,
-                    );
-              },
-            ),
+              } catch (error) {
+                debugPrint('Could not update reminder time: $error');
+                if (context.mounted) {
+                  _showReminderMessage(
+                    context,
+                    AppLocalizations.of(context)!.settingsReminderFailed,
+                  );
+                }
+              }
+            },
+          ),
 
           const Divider(),
 
@@ -475,6 +556,15 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Shows a single calm reminder status message without stacking snackbars.
+void _showReminderMessage(BuildContext context, String message) {
+  ScaffoldMessenger.of(context)
+    ..clearSnackBars()
+    ..showSnackBar(
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    );
 }
 
 // ── Private helper widgets ────────────────────────────────────────────────────
@@ -901,34 +991,26 @@ class _SpeechRateTile extends StatelessWidget {
   );
 }
 
-/// A full-width column: title above a [DropdownButton] for Japanese display mode.
+/// A full-width column: title above a [DropdownButton] for script display mode.
 ///
-/// Three options map to [kJapaneseDisplayRomaji], [kJapaneseDisplayKanaRomaji]
-/// and [kJapaneseDisplayKanaKanji]. The dropdown is expanded to the full tile
-/// width to avoid trailing-widget overflow at large font scales.
-class _JapaneseDisplayTile extends StatelessWidget {
-  const _JapaneseDisplayTile({
+/// The dropdown is expanded to the full tile width to avoid trailing-widget
+/// overflow at large font scales.
+class _ScriptDisplayTile extends StatelessWidget {
+  const _ScriptDisplayTile({
     required this.title,
-    required this.romajiLabel,
-    required this.kanaRomajiLabel,
-    required this.kanaKanjiLabel,
+    required this.nativeLabel,
+    required this.latinLabel,
+    required this.bothLabel,
     required this.current,
     required this.onChanged,
   });
 
   final String title;
-  final String romajiLabel;
-  final String kanaRomajiLabel;
-  final String kanaKanjiLabel;
+  final String nativeLabel;
+  final String latinLabel;
+  final String bothLabel;
   final String current;
   final ValueChanged<String> onChanged;
-
-  /// Returns the display label for the currently selected mode.
-  String _currentLabel() => switch (current) {
-    kJapaneseDisplayRomaji => romajiLabel,
-    kJapaneseDisplayKanaKanji => kanaKanjiLabel,
-    _ => kanaRomajiLabel,
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -938,18 +1020,7 @@ class _JapaneseDisplayTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Text(title, style: textTheme.bodyLarge),
-              const SizedBox(width: 8),
-              Text(
-                _currentLabel(),
-                style: textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
+          Text(title, style: textTheme.bodyLarge),
           const SizedBox(height: 4),
           DropdownButton<String>(
             value: current,
@@ -957,16 +1028,16 @@ class _JapaneseDisplayTile extends StatelessWidget {
             underline: const SizedBox.shrink(),
             items: [
               DropdownMenuItem(
-                value: kJapaneseDisplayRomaji,
-                child: Text(romajiLabel),
+                value: kScriptDisplayNative,
+                child: Text(nativeLabel),
               ),
               DropdownMenuItem(
-                value: kJapaneseDisplayKanaRomaji,
-                child: Text(kanaRomajiLabel),
+                value: kScriptDisplayLatin,
+                child: Text(latinLabel),
               ),
               DropdownMenuItem(
-                value: kJapaneseDisplayKanaKanji,
-                child: Text(kanaKanjiLabel),
+                value: kScriptDisplayBoth,
+                child: Text(bothLabel),
               ),
             ],
             onChanged: (String? v) {

@@ -11,12 +11,25 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../../services/speech_model_manager.dart';
 import '../../services/speech_model_manager_provider.dart';
 import '../../services/speech_model_status.dart';
 
 /// Full list of language codes shown in this screen, in display order.
-const List<String> _kAllLangs = ['en', 'de', 'es', 'fr', 'nl', 'it', 'ja'];
+const List<String> _kAllLangs = [
+  'en',
+  'de',
+  'es',
+  'fr',
+  'nl',
+  'it',
+  'ja',
+  'zh',
+  'ko',
+  'vi',
+  'ru',
+];
 
 /// Human-readable language names (for display only; not from ARB to keep it
 /// self-contained and avoid duplicate keys).
@@ -28,6 +41,10 @@ const Map<String, String> _kLangNames = {
   'nl': 'Dutch',
   'it': 'Italian',
   'ja': 'Japanese',
+  'zh': 'Chinese',
+  'ko': 'Korean',
+  'vi': 'Vietnamese',
+  'ru': 'Russian',
 };
 
 /// Speech model manager settings screen.
@@ -44,9 +61,10 @@ class SpeechModelsScreen extends ConsumerWidget {
       speechModelManagerProvider.notifier,
     );
     final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Speech models')),
+      appBar: AppBar(title: Text(l10n.speechModelsTitle)),
       body: ListView.separated(
         itemCount: _kAllLangs.length,
         separatorBuilder: (_, _) => const Divider(height: 1),
@@ -58,6 +76,7 @@ class SpeechModelsScreen extends ConsumerWidget {
             langName: _kLangNames[lang] ?? lang.toUpperCase(),
             status: status,
             theme: theme,
+            l10n: l10n,
             onDownload: () => notifier.download(lang),
             onCancel: () => notifier.cancel(lang),
             onDelete: () => notifier.delete(lang),
@@ -79,6 +98,7 @@ class _ModelTile extends StatelessWidget {
     required this.langName,
     required this.status,
     required this.theme,
+    required this.l10n,
     required this.onDownload,
     required this.onCancel,
     required this.onDelete,
@@ -88,6 +108,7 @@ class _ModelTile extends StatelessWidget {
   final String langName;
   final SpeechModelStatus? status;
   final ThemeData theme;
+  final AppLocalizations l10n;
   final VoidCallback onDownload;
   final VoidCallback onCancel;
   final VoidCallback onDelete;
@@ -98,7 +119,7 @@ class _ModelTile extends StatelessWidget {
       return ListTile(
         leading: _LangAvatar(lang: lang, theme: theme),
         title: Text(langName),
-        subtitle: const Text('No offline model available'),
+        subtitle: Text(l10n.speechModelNoOffline),
         trailing: const Icon(Icons.block_outlined, size: 20),
       );
     }
@@ -130,26 +151,28 @@ class _ModelTile extends StatelessWidget {
   Widget _subtitle(SpeechModelStatus s) {
     switch (s.stage) {
       case SpeechModelStage.notDownloaded:
-        return Text('~${s.sizeMb} · not downloaded');
+        return Text(l10n.speechModelNotDownloaded(s.sizeMb));
       case SpeechModelStage.downloading:
         final int pct = (s.progress * 100).round();
-        return Text('Downloading… $pct%');
+        return Text(l10n.speechModelDownloading(pct));
       case SpeechModelStage.extracting:
-        return const Text('Extracting…');
+        return Text(l10n.speechModelExtracting);
       case SpeechModelStage.downloaded:
         final String used = s.diskBytes > 0
-            ? '${(s.diskBytes / 1024 / 1024).toStringAsFixed(1)} MB on disk'
-            : 'Downloaded';
+            ? l10n.speechModelDiskUsage(
+                '${(s.diskBytes / 1024 / 1024).toStringAsFixed(1)} MB',
+              )
+            : l10n.speechModelDownloaded;
         return Text(used);
       case SpeechModelStage.error:
         return Text(
-          s.error ?? 'Download failed',
+          s.error ?? l10n.speechModelDownloadFailed,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(color: theme.colorScheme.error, fontSize: 12),
         );
       case SpeechModelStage.noModel:
-        return const Text('No offline model available');
+        return Text(l10n.speechModelNoOffline);
     }
   }
 
@@ -159,20 +182,20 @@ class _ModelTile extends StatelessWidget {
       case SpeechModelStage.error:
         return IconButton(
           icon: const Icon(Icons.download_outlined),
-          tooltip: 'Download model',
+          tooltip: l10n.speechModelDownload,
           onPressed: onDownload,
         );
       case SpeechModelStage.downloading:
       case SpeechModelStage.extracting:
         return IconButton(
           icon: const Icon(Icons.cancel_outlined),
-          tooltip: 'Cancel download',
+          tooltip: l10n.speechModelCancel,
           onPressed: s.stage == SpeechModelStage.downloading ? onCancel : null,
         );
       case SpeechModelStage.downloaded:
         return IconButton(
           icon: const Icon(Icons.delete_outline),
-          tooltip: 'Delete model',
+          tooltip: l10n.speechModelDelete,
           onPressed: onDelete,
         );
       case SpeechModelStage.noModel:

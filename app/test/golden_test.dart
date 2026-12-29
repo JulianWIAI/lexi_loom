@@ -65,8 +65,7 @@ class _StubSpeechModelManager extends SpeechModelManagerNotifier {
   Map<String, SpeechModelStatus> build() {
     // Return every catalog language as notDownloaded with no async scan.
     return {
-      for (final MapEntry<String, VoskModelInfo> e
-          in kVoskModelCatalog.entries)
+      for (final MapEntry<String, VoskModelInfo> e in kVoskModelCatalog.entries)
         e.key: SpeechModelStatus(
           stage: SpeechModelStage.notDownloaded,
           approxBytes: e.value.approxBytes,
@@ -85,13 +84,14 @@ class _StubSpeechModelManager extends SpeechModelManagerNotifier {
 /// throwing; this causes [_platformSttReady] to stay false, which is the
 /// correct fallback state in tests.
 void _stubSpeechToTextChannel() {
-  const MethodChannel sttChannel =
-      MethodChannel('plugin.csdcorp.com/speech_to_text');
+  const MethodChannel sttChannel = MethodChannel(
+    'plugin.csdcorp.com/speech_to_text',
+  );
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(sttChannel, (MethodCall call) async {
-    if (call.method == 'initialize') return false; // unavailable
-    return null;
-  });
+        if (call.method == 'initialize') return false; // unavailable
+        return null;
+      });
 }
 
 // ── Canvas setup ──────────────────────────────────────────────────────────────
@@ -693,16 +693,18 @@ LearningPath _buildGoldenPath() {
             key: 'body',
             name: 'Body',
             categoryKey: 'body',
-            lessons: [
-              PathLesson(index: 0, unitName: 'Body', words: bodyWords),
-            ],
+            lessons: [PathLesson(index: 0, unitName: 'Body', words: bodyWords)],
           ),
           PathUnit(
             key: 'everyday',
             name: 'Everyday words',
             categoryKey: null,
             lessons: [
-              PathLesson(index: 0, unitName: 'Everyday words', words: everydayWords),
+              PathLesson(
+                index: 0,
+                unitName: 'Everyday words',
+                words: everydayWords,
+              ),
             ],
           ),
         ],

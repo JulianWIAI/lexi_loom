@@ -152,21 +152,30 @@ void main() {
 
     test('returns exactly 3 distractors', () {
       final result = KanaAnswerChecker.pickDistractors(
-        _shi(), pool, count: 3, random: Random(0),
+        _shi(),
+        pool,
+        count: 3,
+        random: Random(0),
       );
       expect(result.length, 3);
     });
 
     test('correct character is never included', () {
       final result = KanaAnswerChecker.pickDistractors(
-        _shi(), pool, count: 3, random: Random(0),
+        _shi(),
+        pool,
+        count: 3,
+        random: Random(0),
       );
       expect(result.map((e) => e.character), isNot(contains('し')));
     });
 
     test('no duplicate entries', () {
       final result = KanaAnswerChecker.pickDistractors(
-        _shi(), pool, count: 3, random: Random(0),
+        _shi(),
+        pool,
+        count: 3,
+        random: Random(0),
       );
       final chars = result.map((e) => e.character).toList();
       expect(chars.toSet().length, chars.length);
@@ -175,7 +184,10 @@ void main() {
     test('confused_with entry appears first (priority 1)', () {
       // つ is in confused_with for し, so it should be the first distractor.
       final result = KanaAnswerChecker.pickDistractors(
-        _shi(), pool, count: 3, random: Random(0),
+        _shi(),
+        pool,
+        count: 3,
+        random: Random(0),
       );
       expect(result.first.character, 'つ');
     });
@@ -183,7 +195,10 @@ void main() {
     test('same-row entries fill remaining slots (priority 2)', () {
       // After つ, same-row entries さ and す should fill the remaining 2 slots.
       final result = KanaAnswerChecker.pickDistractors(
-        _shi(), pool, count: 3, random: Random(0),
+        _shi(),
+        pool,
+        count: 3,
+        random: Random(0),
       );
       final chars = result.map((e) => e.character).toSet();
       // All 3 distractors should come from priority 1 and 2 (pool is small enough).
@@ -194,7 +209,10 @@ void main() {
       // With only the correct + 1 other character the result still has count=1.
       final tinyPool = [_shi(), _a()];
       final result = KanaAnswerChecker.pickDistractors(
-        _shi(), tinyPool, count: 3, random: Random(0),
+        _shi(),
+        tinyPool,
+        count: 3,
+        random: Random(0),
       );
       // Can return at most 1 distractor from a 2-entry pool.
       expect(result.length, 1);
@@ -289,22 +307,25 @@ void main() {
       expect(stats.wrong, 1);
     });
 
-    test('weakEntries returns characters with errorRate > 30% and total >= 2', () async {
-      final prefs = await SharedPreferences.getInstance();
-      final repo = KanaStatsRepository(prefs);
+    test(
+      'weakEntries returns characters with errorRate > 30% and total >= 2',
+      () async {
+        final prefs = await SharedPreferences.getInstance();
+        final repo = KanaStatsRepository(prefs);
 
-      // あ: 1 wrong + 2 correct = 33% error rate, 3 attempts → weak.
-      await repo.record('あ', correct: false);
-      await repo.record('あ', correct: true);
-      await repo.record('あ', correct: true);
+        // あ: 1 wrong + 2 correct = 33% error rate, 3 attempts → weak.
+        await repo.record('あ', correct: false);
+        await repo.record('あ', correct: true);
+        await repo.record('あ', correct: true);
 
-      // い: only 1 attempt — not weak yet.
-      await repo.record('い', correct: false);
+        // い: only 1 attempt — not weak yet.
+        await repo.record('い', correct: false);
 
-      final weak = repo.weakEntries([_a(), _i()]);
-      expect(weak.map((e) => e.character), contains('あ'));
-      expect(weak.map((e) => e.character), isNot(contains('い')));
-    });
+        final weak = repo.weakEntries([_a(), _i()]);
+        expect(weak.map((e) => e.character), contains('あ'));
+        expect(weak.map((e) => e.character), isNot(contains('い')));
+      },
+    );
 
     test('weakEntries returns empty list when no stats exist', () async {
       final prefs = await SharedPreferences.getInstance();
@@ -343,9 +364,8 @@ void main() {
         overrides: [
           kanaEntriesProvider.overrideWith((_) async => entries),
           kanaStatsRepositoryProvider.overrideWith(
-            (_) async => KanaStatsRepository(
-              await SharedPreferences.getInstance(),
-            ),
+            (_) async =>
+                KanaStatsRepository(await SharedPreferences.getInstance()),
           ),
         ],
       );
@@ -361,25 +381,28 @@ void main() {
       expect(state.phase, KanaTrainerPhase.setup);
     });
 
-    test('startSession with sessionLength=2 caps totalInSession at 2', () async {
-      final container = makeContainer(fiveEntries());
-      addTearDown(container.dispose);
-      final notifier = container.read(kanaTrainerNotifierProvider.notifier);
+    test(
+      'startSession with sessionLength=2 caps totalInSession at 2',
+      () async {
+        final container = makeContainer(fiveEntries());
+        addTearDown(container.dispose);
+        final notifier = container.read(kanaTrainerNotifierProvider.notifier);
 
-      await notifier.startSession(
-        mode: 'typing',
-        script: 'hiragana',
-        weakOnly: false,
-        sessionLength: 2,
-      );
+        await notifier.startSession(
+          mode: 'typing',
+          script: 'hiragana',
+          weakOnly: false,
+          sessionLength: 2,
+        );
 
-      final state = container.read(kanaTrainerNotifierProvider);
-      expect(state.phase, KanaTrainerPhase.session);
-      // totalInSession = initial queue size + current card = sessionLength.
-      expect(state.totalInSession, 2);
-      // The remaining queue holds one entry (current is already removed).
-      expect(state.queue.length, 1);
-    });
+        final state = container.read(kanaTrainerNotifierProvider);
+        expect(state.phase, KanaTrainerPhase.session);
+        // totalInSession = initial queue size + current card = sessionLength.
+        expect(state.totalInSession, 2);
+        // The remaining queue holds one entry (current is already removed).
+        expect(state.queue.length, 1);
+      },
+    );
 
     test('startSession with sessionLength=0 uses all entries', () async {
       final container = makeContainer(fiveEntries());

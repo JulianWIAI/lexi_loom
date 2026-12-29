@@ -118,20 +118,25 @@ class AppShell extends ConsumerWidget {
       ),
     ];
 
-    // Build the body: for the Dictionary tab (index 0), prepend a
-    // SegmentedButton that sub-navigates between A-Z, Categories and History.
-    //
-    // SafeArea(bottom: false) consumes the top status-bar inset here so that
-    // the segmented bar is not drawn behind the status bar.  bottom: false
-    // leaves the bottom inset for the NavigationBar / rail to handle itself.
-    final Widget body = SafeArea(
-      bottom: false,
+    // Reserve the system status-bar/cutout inset exactly once at the shell
+    // boundary. The route child then receives a MediaQuery with that top
+    // padding removed so its own Scaffold/AppBar/SafeArea does not add it a
+    // second time or, in nested shell layouts, see a consumed value of zero.
+    final double topInset = MediaQuery.viewPaddingOf(context).top;
+    final Widget body = Padding(
+      padding: EdgeInsets.only(top: topInset),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (selectedIndex == 0)
             _DictionarySegmentedBar(currentLocation: location, l10n: l10n),
-          Expanded(child: child),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: child,
+            ),
+          ),
         ],
       ),
     );
@@ -145,8 +150,7 @@ class AppShell extends ConsumerWidget {
             if (hasTray) const CompareTrayBar(),
             NavigationBar(
               selectedIndex: selectedIndex,
-              onDestinationSelected: (int i) =>
-                  _navigate(context, i, location),
+              onDestinationSelected: (int i) => _navigate(context, i, location),
               destinations: [
                 for (final _Destination d in destinations)
                   NavigationDestination(
@@ -165,19 +169,22 @@ class AppShell extends ConsumerWidget {
     return Scaffold(
       body: Row(
         children: [
-          NavigationRail(
-            selectedIndex: selectedIndex,
-            onDestinationSelected: (int i) =>
-                _navigate(context, i, location),
-            labelType: NavigationRailLabelType.all,
-            destinations: [
-              for (final _Destination d in destinations)
-                NavigationRailDestination(
-                  icon: d.icon,
-                  selectedIcon: d.selectedIcon,
-                  label: Text(d.label),
-                ),
-            ],
+          SafeArea(
+            bottom: false,
+            right: false,
+            child: NavigationRail(
+              selectedIndex: selectedIndex,
+              onDestinationSelected: (int i) => _navigate(context, i, location),
+              labelType: NavigationRailLabelType.all,
+              destinations: [
+                for (final _Destination d in destinations)
+                  NavigationRailDestination(
+                    icon: d.icon,
+                    selectedIcon: d.selectedIcon,
+                    label: Text(d.label),
+                  ),
+              ],
+            ),
           ),
           const VerticalDivider(thickness: 1, width: 1),
           Expanded(
@@ -218,15 +225,10 @@ class _DictionarySegmentedBar extends StatelessWidget {
     final _DictSegment selected = currentLocation.startsWith('/history')
         ? _DictSegment.history
         : currentLocation.startsWith('/browse')
-            ? _DictSegment.az
-            : _DictSegment.explore;
+        ? _DictSegment.az
+        : _DictSegment.explore;
 
-    // Reinforce the top SafeArea here on the segmented bar itself: even if a
-    // parent SafeArea was consumed by another widget on the Column, this
-    // ensures the bar never sits under the status bar on the phone.
-    return SafeArea(
-      bottom: false,
-      child: Material(
+    return Material(
       // Use surfaceContainerHighest so the bar is visually distinct from the
       // content below without being as heavy as the navigation bar.
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -273,7 +275,6 @@ class _DictionarySegmentedBar extends StatelessWidget {
             ),
           ),
         ),
-      ),
       ),
     );
   }

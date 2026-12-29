@@ -11,6 +11,7 @@
 library;
 
 import 'package:flutter/material.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -108,9 +109,15 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     final int minute = await ref
         .read(reminderMinuteProvider.future)
         .catchError((_) => kPracticeReminderMinuteDefault);
-    await ref
-        .read(notificationServiceProvider)
-        .scheduleDailyReminder(hour: hour, minute: minute);
+    try {
+      await ref
+          .read(notificationServiceProvider)
+          .scheduleDailyReminder(hour: hour, minute: minute);
+    } catch (error) {
+      // Scheduling is best-effort at startup. Keep the app usable and surface
+      // the diagnostic in logs; Settings remains the place to repair it.
+      debugPrint('Could not restore daily reminder: $error');
+    }
   }
 }
 

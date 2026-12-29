@@ -128,8 +128,7 @@ class _CategoryCell extends StatelessWidget {
 
     // Resolve the Material icon by name; use the accent's fallback if unknown.
     final CategoryAccent accent = CategoryAccent.of(category.key);
-    final IconData iconData =
-        _materialIconByName(category.icon) ?? accent.icon;
+    final IconData iconData = _materialIconByName(category.icon) ?? accent.icon;
     final Color accentColor = accent.colorFor(brightness);
 
     return Semantics(

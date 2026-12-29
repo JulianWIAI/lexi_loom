@@ -17,9 +17,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/app_media_query.dart';
 import 'core/router.dart';
 import 'core/theme.dart';
 import 'data/settings_providers.dart';
+import 'features/learn/daily_study_tracker.dart';
 import 'l10n/app_localizations.dart';
 
 /// Root widget of the application.
@@ -40,32 +42,32 @@ class LexiLoomApp extends ConsumerWidget {
         ref.watch(themeModeProvider).asData?.value ?? ThemeMode.system;
     final double fontScale = ref.watch(fontScaleProvider).asData?.value ?? 1.0;
 
-    return MediaQuery(
-      // Apply the user's font scale to every widget in the tree.
-      // Using MediaQuery here (rather than per-widget TextStyle scaling)
-      // means third-party widgets also respect the preference.
-      data: MediaQueryData.fromView(View.of(context))
-          .copyWith(textScaler: TextScaler.linear(fontScale)),
-      child: MaterialApp.router(
-        title: 'Lexi Loom',
-        debugShowCheckedModeBanner: false,
+    return AppMediaQuery(
+      // Apply the user's font scale to every widget in the tree while keeping
+      // window insets live (see AppMediaQuery).
+      fontScale: fontScale,
+      child: DailyStudyTracker(
+        child: MaterialApp.router(
+          title: 'Lexi Loom',
+          debugShowCheckedModeBanner: false,
 
-        // Material 3 themes derived from the single seed color in core/theme.dart.
-        theme: AppTheme.light,
-        darkTheme: AppTheme.dark,
-        themeMode: themeMode,
+          // Material 3 themes derived from the single seed color in core/theme.dart.
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: themeMode,
 
-        // go_router handles all routing including the splash → browse transition.
-        routerConfig: appRouter,
+          // go_router handles all routing including the splash → browse transition.
+          routerConfig: appRouter,
 
-        // gen-l10n localization delegates; app_en.arb is the template.
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: AppLocalizations.supportedLocales,
+          // gen-l10n localization delegates; app_en.arb is the template.
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
       ),
     );
   }

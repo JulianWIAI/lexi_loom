@@ -13,7 +13,7 @@ import 'package:flutter/foundation.dart';
 /// Immutable representation of one row from the lemma table.
 ///
 /// Nullable fields are null when the value is not available for this language
-/// or part of speech (e.g. [reading] is only set for Japanese).
+/// or part of speech (e.g. [reading] is used by Japanese packs).
 @immutable
 class LemmaRow {
   /// Creates a lemma row from all lemma-table column values.
@@ -44,10 +44,10 @@ class LemmaRow {
   /// Lowercased, diacritic-stripped form used for FTS5 search.
   final String textUnaccented;
 
-  /// Kana reading for Japanese headwords; null for all other languages.
+  /// Kana reading for Japanese headwords; null when unavailable.
   final String? reading;
 
-  /// Romanised form for Japanese headwords; null for all other languages.
+  /// Latin reading or romanization from the pack; null when unavailable.
   final String? romaji;
 
   /// International Phonetic Alphabet transcription; null when not available.

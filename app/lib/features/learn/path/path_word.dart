@@ -20,9 +20,11 @@ class PathWord {
     required this.pos,
     required this.freqRank,
     this.englishGloss,
+    this.translation,
     this.categoryKey,
     this.categoryName,
     this.reading,
+    this.romaji,
   });
 
   /// ID of the lemma row in the pack database.
@@ -45,6 +47,19 @@ class PathWord {
   /// Null when the lemma has no concept link or the concept has no gloss.
   final String? englishGloss;
 
+  /// English headword(s) for the word, e.g. 'hand' or 'bank / shore'.
+  ///
+  /// Null when the English pack is not installed, the word has no English
+  /// counterpart, or the language is English itself.
+  final String? translation;
+
+  /// Definition shown beside the translation; the concept's English gloss.
+  String? get definition => englishGloss;
+
+  /// Key stored as [VocabEntry.englishGloss]: the translation when known, else
+  /// the concept gloss (the pre-translation behaviour).
+  String get vocabGloss => translation ?? englishGloss ?? '';
+
   /// Stable category key from base.db (e.g. 'body', 'food').
   ///
   /// Null for grammar words placed in the Basics unit and for uncategorised
@@ -61,6 +76,23 @@ class PathWord {
   /// Used to show kana/romaji subtitles on lesson learn cards when
   /// [text] contains kanji.
   final String? reading;
+
+  /// Latin reading or romanization from the pack when available.
+  final String? romaji;
+
+  /// Returns a copy with [translation] set.
+  PathWord withTranslation(String? translation) => PathWord(
+    lemmaId: lemmaId,
+    text: text,
+    pos: pos,
+    freqRank: freqRank,
+    englishGloss: englishGloss,
+    translation: translation,
+    categoryKey: categoryKey,
+    categoryName: categoryName,
+    reading: reading,
+    romaji: romaji,
+  );
 
   @override
   String toString() =>

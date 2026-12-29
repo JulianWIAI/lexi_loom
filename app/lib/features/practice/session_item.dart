@@ -32,7 +32,12 @@ class SessionItem {
     this.answer = SessionAnswer.unanswered,
     this.becameMastered = false,
     this.choiceOptions = const [],
+    this.mode,
   });
+
+  /// Concrete practice mode assigned to this item in a Mixed session, or null
+  /// when the session mode applies to every item.
+  final String? mode;
 
   /// The vocabulary entry being practised.
   final VocabEntry entry;
@@ -61,5 +66,15 @@ class SessionItem {
     answer: a,
     becameMastered: mastered,
     choiceOptions: choiceOptions,
+    mode: mode,
+  );
+
+  /// Returns a copy with the per-item practice [mode] set.
+  SessionItem withMode(String mode) => SessionItem(
+    entry: entry,
+    answer: answer,
+    becameMastered: becameMastered,
+    choiceOptions: choiceOptions,
+    mode: mode,
   );
 }

@@ -94,8 +94,8 @@ class SakuraPainter extends CustomPainter {
       final double angle = i * (2 * math.pi / _kPetalCount);
 
       // Offset the petal center half-way along the petal axis.
-      final Offset petalCenter = center +
-          Offset(math.cos(angle) * r * 0.5, math.sin(angle) * r * 0.5);
+      final Offset petalCenter =
+          center + Offset(math.cos(angle) * r * 0.5, math.sin(angle) * r * 0.5);
 
       canvas.save();
       canvas.translate(petalCenter.dx, petalCenter.dy);
@@ -103,11 +103,7 @@ class SakuraPainter extends CustomPainter {
       canvas.rotate(angle);
       // Draw a tall oval: width = 50 % of r, height = 100 % of r.
       canvas.drawOval(
-        Rect.fromCenter(
-          center: Offset.zero,
-          width: r * 0.5,
-          height: r,
-        ),
+        Rect.fromCenter(center: Offset.zero, width: r * 0.5, height: r),
         petalPaint,
       );
       canvas.restore();

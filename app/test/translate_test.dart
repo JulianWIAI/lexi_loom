@@ -75,5 +75,21 @@ void main() {
 
       expect(container.read(translationHistoryProvider).entries, isEmpty);
     });
+
+    test('remove() deletes only the selected entry', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final TranslationEntry first = _entry('hello');
+      final TranslationEntry second = _entry('hello');
+      final TranslationHistoryNotifier notifier = container.read(
+        translationHistoryProvider.notifier,
+      );
+      notifier
+        ..add(first)
+        ..add(second)
+        ..remove(first);
+
+      expect(container.read(translationHistoryProvider).entries, [second]);
+    });
   });
 }

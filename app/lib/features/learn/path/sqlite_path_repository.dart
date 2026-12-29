@@ -22,6 +22,7 @@ import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import 'english_headword_lookup.dart';
 import 'learning_path.dart';
 import 'path_generator.dart';
 import 'path_repository.dart';
@@ -39,10 +40,18 @@ class SqlitePathRepository implements PathRepository {
     required this._packDb,
     this._baseDbPath,
     this._packDbPath,
+    this._englishDb,
+    this._englishDbPath,
   });
 
   final Database _baseDb;
   final Database _packDb;
+
+  /// Pre-opened English pack used by the sync test path for translations.
+  final Database? _englishDb;
+
+  /// Absolute path to the English pack; null when unavailable or language 'en'.
+  final String? _englishDbPath;
 
   /// Absolute path to base.db; non-null in production, null in test mode.
   final String? _baseDbPath;
@@ -67,17 +76,25 @@ class SqlitePathRepository implements PathRepository {
       // Local String variables are value types and cross the boundary safely.
       final String basePath = _baseDbPath;
       final String packPath = _packDbPath;
-
+      final String? enPath = language == 'en' ? null : _englishDbPath;
       // Production path: dispatch to a background isolate so SQLite reads do
       // not block the UI thread.
       words = await Isolate.run(
-        () => _queryPathWordsIsolated(basePath: basePath, packPath: packPath),
+        () => _queryPathWordsIsolated(
+          basePath: basePath,
+          packPath: packPath,
+          englishPath: enPath,
+        ),
         debugName: 'buildPath:$language',
       );
     } else {
       // Test fallback: synchronous two-step query on pre-opened in-memory DBs.
       // In-memory databases cannot be ATTACHed across connections.
-      words = _queryPathWordsTwoStep(baseDb: _baseDb, packDb: _packDb);
+      words = _queryPathWordsTwoStep(
+        baseDb: _baseDb,
+        packDb: _packDb,
+        englishDb: language == 'en' ? null : _englishDb,
+      );
     }
 
     if (!kReleaseMode) {
@@ -109,14 +126,22 @@ class SqlitePathRepository implements PathRepository {
 List<PathWord> _queryPathWordsIsolated({
   required String basePath,
   required String packPath,
+  String? englishPath,
 }) {
   // Open pack.db read-only; ATTACH inherits that mode.
   final Database packDb = sqlite3.open(packPath, mode: OpenMode.readOnly);
   try {
     packDb.execute('ATTACH DATABASE ? AS base_db', [basePath]);
+    if (englishPath != null) {
+      packDb.execute('ATTACH DATABASE ? AS en_db', [englishPath]);
+    }
     try {
-      return _queryPathWordsAttached(packDb: packDb);
+      return _queryPathWordsAttached(
+        packDb: packDb,
+        withEnglish: englishPath != null,
+      );
     } finally {
+      if (englishPath != null) packDb.execute('DETACH DATABASE en_db');
       packDb.execute('DETACH DATABASE base_db');
     }
   } finally {
@@ -134,11 +159,16 @@ List<PathWord> _queryPathWordsIsolated({
 ///   base_db.concept_category PRIMARY KEY (concept_id, category_id)
 ///   idx_lemma_concept_c                  ON lemma_concept(concept_id)
 ///   idx_lemma_sort                       ON lemma(is_core, text_sort)
-List<PathWord> _queryPathWordsAttached({required Database packDb}) {
+List<PathWord> _queryPathWordsAttached({
+  required Database packDb,
+  bool withEnglish = false,
+}) {
   // Selects all core lemmas with their first-ranked sense gloss and
   // lexicographically first category. LEFT JOINs retain uncategorised lemmas.
+  // first_concept_id is the concept behind that gloss; it keys the English
+  // translation lookup.
   const String sql = '''
-    SELECT l.id, l.text, l.pos, l.freq_rank, l.reading,
+    SELECT l.id, l.text, l.pos, l.freq_rank, l.reading, l.romaji,
            MIN(c.key)                        AS category_key,
            COALESCE(MIN(cn.name), MIN(c.key)) AS category_name,
            (SELECT sense_c.gloss_en
@@ -147,7 +177,14 @@ List<PathWord> _queryPathWordsAttached({required Database packDb}) {
               ON sense_c.id = sense_lc.concept_id
             WHERE sense_lc.lemma_id = l.id
             ORDER BY sense_lc.sense_rank, sense_lc.concept_id
-            LIMIT 1)                         AS english_gloss
+            LIMIT 1)                         AS english_gloss,
+           (SELECT sense_lc.concept_id
+            FROM lemma_concept sense_lc
+            JOIN base_db.concept sense_c
+              ON sense_c.id = sense_lc.concept_id
+            WHERE sense_lc.lemma_id = l.id
+            ORDER BY sense_lc.sense_rank, sense_lc.concept_id
+            LIMIT 1)                         AS first_concept_id
     FROM   lemma l
     LEFT JOIN lemma_concept          lc ON lc.lemma_id   = l.id
     LEFT JOIN base_db.concept_category cc ON cc.concept_id = lc.concept_id
@@ -159,7 +196,24 @@ List<PathWord> _queryPathWordsAttached({required Database packDb}) {
     ORDER BY l.freq_rank
   ''';
 
-  return _parsePathWordRows(packDb.select(sql));
+  final ResultSet rows = packDb.select(sql);
+  final List<PathWord> words = _parsePathWordRows(rows);
+  if (!withEnglish) return words;
+
+  final Map<int, String> translations = loadEnglishHeadwords(
+    packDb,
+    schema: 'en_db',
+    conceptIds: {
+      for (final Row row in rows)
+        if (row['first_concept_id'] != null) row['first_concept_id'] as int,
+    },
+  );
+  return [
+    for (int i = 0; i < words.length; i++)
+      words[i].withTranslation(
+        translations[rows[i]['first_concept_id'] as int?],
+      ),
+  ];
 }
 
 /// Parses a [ResultSet] from either the ATTACH or two-step path into [PathWord]s.
@@ -172,6 +226,7 @@ List<PathWord> _parsePathWordRows(ResultSet rows) {
       pos: (row['pos'] as String?) ?? '',
       freqRank: row['freq_rank'] as int,
       reading: row['reading'] as String?,
+      romaji: row['romaji'] as String?,
       englishGloss: row['english_gloss'] as String?,
       categoryKey: row['category_key'] as String?,
       categoryName: row['category_name'] as String?,
@@ -192,12 +247,13 @@ List<PathWord> _parsePathWordRows(ResultSet rows) {
 List<PathWord> _queryPathWordsTwoStep({
   required Database baseDb,
   required Database packDb,
+  Database? englishDb,
 }) {
   // Step 1: fetch core lemmas with their concept IDs from pack.db.
   // One lemma may appear multiple times (once per concept link), so we group
   // in Dart below.
   const String lemmaSql = '''
-    SELECT l.id, l.text, l.pos, l.freq_rank, l.reading,
+    SELECT l.id, l.text, l.pos, l.freq_rank, l.reading, l.romaji,
            lc.concept_id, lc.sense_rank
     FROM   lemma l
     LEFT JOIN lemma_concept lc ON lc.lemma_id = l.id
@@ -257,11 +313,13 @@ List<PathWord> _queryPathWordsTwoStep({
         pos: (row['pos'] as String?) ?? '',
         freqRank: row['freq_rank'] as int,
         reading: row['reading'] as String?,
+        romaji: row['romaji'] as String?,
       ),
     );
 
     // Try to assign a category from this concept if we don't have one yet.
     if (conceptId != null) {
+      accum.firstConceptId ??= conceptId;
       accum.englishGloss ??= conceptToGloss[conceptId];
       final (String, String)? cat = conceptToCategory[conceptId];
       if (cat != null &&
@@ -273,6 +331,17 @@ List<PathWord> _queryPathWordsTwoStep({
     }
   }
 
+  final Map<int, String> translations = englishDb == null
+      ? const {}
+      : loadEnglishHeadwords(
+          englishDb,
+          schema: 'main',
+          conceptIds: {
+            for (final _LemmaAccum a in accumMap.values)
+              if (a.firstConceptId != null) a.firstConceptId!,
+          },
+        );
+
   return accumMap.values
       .map(
         (a) => PathWord(
@@ -281,7 +350,9 @@ List<PathWord> _queryPathWordsTwoStep({
           pos: a.pos,
           freqRank: a.freqRank,
           reading: a.reading,
+          romaji: a.romaji,
           englishGloss: a.englishGloss,
+          translation: translations[a.firstConceptId],
           categoryKey: a.categoryKey,
           categoryName: a.categoryName,
         ),
@@ -297,6 +368,7 @@ class _LemmaAccum {
     required this.pos,
     required this.freqRank,
     this.reading,
+    this.romaji,
   });
 
   final int id;
@@ -304,7 +376,9 @@ class _LemmaAccum {
   final String pos;
   final int freqRank;
   final String? reading;
+  final String? romaji;
   String? englishGloss;
+  int? firstConceptId;
   String? categoryKey;
   String? categoryName;
 }

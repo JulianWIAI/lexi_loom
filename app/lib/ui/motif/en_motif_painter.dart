@@ -24,7 +24,8 @@ class EnMotifPainter extends MotifPainter {
     const double radius = 1.5;
 
     final Paint dot = Paint()
-      ..color = const Color(0xFF1B1A17) // ink
+      ..color =
+          const Color(0xFF1B1A17) // ink
       ..style = PaintingStyle.fill;
 
     for (double x = spacing / 2; x < size.width; x += spacing) {

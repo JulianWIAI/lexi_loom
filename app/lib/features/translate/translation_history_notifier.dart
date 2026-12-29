@@ -55,6 +55,20 @@ class TranslationHistoryNotifier extends Notifier<TranslationHistoryState> {
     );
   }
 
+  /// Removes the exact [entry] instance while retaining all other entries.
+  ///
+  /// [TranslationEntry] does not define value equality, so identity matching
+  /// prevents two identical translations produced at different times from
+  /// removing the wrong row.
+  void remove(TranslationEntry entry) {
+    state = TranslationHistoryState(
+      entries: [
+        for (final TranslationEntry candidate in state.entries)
+          if (!identical(candidate, entry)) candidate,
+      ],
+    );
+  }
+
   /// Removes all entries from the history.
   void clear() => state = const TranslationHistoryState();
 }

@@ -20,8 +20,9 @@ import '../../core/constants.dart';
 import '../../core/kana_to_romaji.dart';
 import '../../data/models/sense_group.dart';
 import '../../data/models/translation.dart';
-import '../../data/settings_providers.dart';
+import '../../data/script_display_provider.dart';
 import 'example_tile.dart';
+import 'script_display.dart';
 import 'speaker_button.dart';
 
 /// Maximum number of translations shown before the "Show N more" expander.
@@ -30,55 +31,10 @@ import 'speaker_button.dart';
 /// Showing 5 immediately keeps the card compact; the user can expand on demand.
 const int _kMaxVisibleTranslations = 5;
 
-// ── Japanese display helpers ──────────────────────────────────────────────────
-
-/// Returns the primary text to display for a Japanese word based on [displayMode].
-///
-/// [text] is the kanji form, [reading] is the kana reading, [romaji] is the
-/// romanized reading. Any field may be null when the data is not available;
-/// the function falls back through the available fields so it always returns
-/// a non-empty string when at least one field is present.
-///
-/// Used by [LanguageCard] and the word detail headword widget for Japanese entries.
-String japaneseDisplayText({
-  required String? text,
-  required String? reading,
-  required String? romaji,
-  required String displayMode,
-}) {
-  return switch (displayMode) {
-    kJapaneseDisplayRomaji => romaji ?? reading ?? text ?? '',
-    kJapaneseDisplayKanaKanji => text ?? reading ?? '',
-    // kana_romaji is the default: show kana reading as the primary line.
-    _ => reading ?? romaji ?? text ?? '',
-  };
-}
-
-/// Returns the subtitle (second line) for a Japanese word, or null when the
-/// selected [displayMode] uses only a single line.
-///
-/// [text] is the kanji form, [reading] is the kana reading, [romaji] is the
-/// romanized reading.
-String? japaneseDisplaySubtitle({
-  required String? text,
-  required String? reading,
-  required String? romaji,
-  required String displayMode,
-}) {
-  return switch (displayMode) {
-    // kana_romaji: primary = kana, subtitle = romaji.
-    kJapaneseDisplayKanaRomaji => romaji,
-    // kana_kanji: primary = kanji, subtitle = kana reading.
-    kJapaneseDisplayKanaKanji => reading,
-    // romaji-only: no subtitle.
-    _ => null,
-  };
-}
-
 /// Displays translations and an example sentence for one target language.
 ///
-/// Extends [ConsumerStatefulWidget] to track the [_expanded] state and to
-/// watch [japaneseDisplayProvider] for rendering Japanese translation readings.
+/// Extends [ConsumerStatefulWidget] to track the [_expanded] state and watch
+/// [scriptDisplayProvider] for native/Latin word presentation.
 class LanguageCard extends ConsumerStatefulWidget {
   /// Creates a language card.
   ///
@@ -145,9 +101,7 @@ class _LanguageCardState extends ConsumerState<LanguageCard> {
         // Left-side accent band: 3dp vertical strip colored per language
         // so each card is immediately identifiable without reading the label.
         decoration: BoxDecoration(
-          border: Border(
-            left: BorderSide(color: accentStrip, width: 3),
-          ),
+          border: Border(left: BorderSide(color: accentStrip, width: 3)),
         ),
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -220,17 +174,14 @@ class _LanguageCardState extends ConsumerState<LanguageCard> {
         : translations;
     final int hiddenCount = translations.length - visible.length;
 
-    // Japanese display mode: only relevant when this card's language is 'ja'.
-    final String jaMode = widget.langCode == 'ja'
-        ? (ref.watch(japaneseDisplayProvider).asData?.value ??
-              kJapaneseDisplayKanaRomaji)
-        : '';
+    final String displayMode =
+        ref.watch(scriptDisplayProvider).asData?.value ?? kScriptDisplayBoth;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final Translation t in visible)
-          _buildTranslationRow(context, t, textTheme, colors, jaMode),
+          _buildTranslationRow(context, t, textTheme, colors, displayMode),
 
         // Expander row: "Show N more" or "Show fewer".
         if (hasMore)
@@ -251,37 +202,32 @@ class _LanguageCardState extends ConsumerState<LanguageCard> {
     );
   }
 
-  /// Builds a single translation row, with Japanese kana/romaji reading when
-  /// [widget.langCode] is 'ja' and [jaMode] is non-empty.
+  /// Builds a translation row with an optional pack-provided Latin subtitle.
   Widget _buildTranslationRow(
     BuildContext context,
     Translation t,
     TextTheme textTheme,
     ColorScheme colors,
-    String jaMode,
+    String displayMode,
   ) {
-    final String displayText;
-    final String? readingSubtitle;
-
-    if (widget.langCode == 'ja' && t.reading != null) {
-      // Compute romaji from kana (pack may not store it on the translation row).
-      final String romaji = kanaToRomaji(t.reading!);
-      displayText = japaneseDisplayText(
-        text: t.lemmaText,
-        reading: t.reading,
-        romaji: romaji,
-        displayMode: jaMode,
-      );
-      readingSubtitle = japaneseDisplaySubtitle(
-        text: t.lemmaText,
-        reading: t.reading,
-        romaji: romaji,
-        displayMode: jaMode,
-      );
-    } else {
-      displayText = t.article != null ? '${t.article} ${t.lemmaText}' : t.lemmaText;
-      readingSubtitle = null;
-    }
+    final String nativeText = t.article != null
+        ? '${t.article} ${t.lemmaText}'
+        : t.lemmaText;
+    final String? latinText =
+        t.romaji ??
+        (widget.langCode == 'ja' && t.reading != null
+            ? kanaToRomaji(t.reading!)
+            : null);
+    final String displayText = scriptDisplayText(
+      nativeText: nativeText,
+      latinText: latinText,
+      displayMode: displayMode,
+    );
+    final String? readingSubtitle = scriptDisplaySubtitle(
+      nativeText: nativeText,
+      latinText: latinText,
+      displayMode: displayMode,
+    );
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,

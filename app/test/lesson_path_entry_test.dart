@@ -204,15 +204,18 @@ void main() {
     testWidgets(
       'PathWindingView node tap in guided mode pushes lesson route with LessonArgs',
       (tester) async {
-        final result = await _pumpWindingAndTapNext(
-          tester,
-          pathMode: 'guided',
-        );
+        final result = await _pumpWindingAndTapNext(tester, pathMode: 'guided');
 
-        expect(result.route, kRouteLesson,
-            reason: 'Should push the lesson named route');
-        expect(result.args, isA<LessonArgs>(),
-            reason: 'Route extra must be a LessonArgs');
+        expect(
+          result.route,
+          kRouteLesson,
+          reason: 'Should push the lesson named route',
+        );
+        expect(
+          result.args,
+          isA<LessonArgs>(),
+          reason: 'Route extra must be a LessonArgs',
+        );
         expect(result.args?.language, 'de');
         expect(result.args?.level, 1);
       },
@@ -223,13 +226,13 @@ void main() {
     testWidgets(
       'PathWindingView node tap in free mode pushes lesson route with LessonArgs',
       (tester) async {
-        final result = await _pumpWindingAndTapNext(
-          tester,
-          pathMode: 'free',
-        );
+        final result = await _pumpWindingAndTapNext(tester, pathMode: 'free');
 
-        expect(result.route, kRouteLesson,
-            reason: 'Free mode must also push the lesson named route');
+        expect(
+          result.route,
+          kRouteLesson,
+          reason: 'Free mode must also push the lesson named route',
+        );
         expect(result.args, isA<LessonArgs>());
         expect(result.args?.language, 'de');
       },

@@ -30,11 +30,13 @@ import '../../data/models/form_result.dart';
 import '../../data/models/headword.dart';
 import '../../data/pack_manager_provider.dart';
 import '../../data/repositories/lemma_repository.dart';
+import '../../data/script_display_provider.dart';
 import '../../data/settings_providers.dart';
 import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/speech_engine_selector.dart';
 import '../word_detail/word_detail_args.dart';
+import '../word_detail/script_mode_pill.dart';
 import 'headword_tile.dart';
 import 'letter_rail.dart';
 import 'shelf_providers.dart';
@@ -62,6 +64,7 @@ class BrowseScreen extends ConsumerStatefulWidget {
 class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   // ── Search state ────────────────────────────────────────────────────────────
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
 
   /// Debounced search query. Updated 150 ms after the user stops typing.
   String _searchQuery = '';
@@ -80,6 +83,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
 
   /// True while a page load is in progress.
   bool _isLoadingMore = false;
+  int _loadGeneration = 0;
 
   final ScrollController _scrollController = ScrollController();
 
@@ -137,6 +141,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     _voskResultSub?.cancel();
     _platformStt?.cancel();
     _searchController.dispose();
+    _searchFocus.dispose();
     _debounce?.cancel();
     _scrollController.dispose();
     super.dispose();
@@ -324,8 +329,13 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   /// Estimates the visible index from the scroll offset and tile height (56 dp).
   void _updateActiveLetter(double offset) {
     if (_pageData.isEmpty || _letterIndex.isEmpty) return;
-    final int visibleIndex = (offset / 56.0).floor().clamp(0, _pageData.length - 1);
-    final String letter = _pageData[visibleIndex].textSort.substring(0, 1);
+    final int visibleIndex = (offset / 56.0).floor().clamp(
+      0,
+      _pageData.length - 1,
+    );
+    final String sortKey = _pageData[visibleIndex].textSort;
+    if (sortKey.isEmpty) return;
+    final String letter = String.fromCharCode(sortKey.runes.first);
     if (letter != _activeLetter) {
       setState(() => _activeLetter = letter);
     }
@@ -341,12 +351,14 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   /// after the list renders its first items).
   Future<void> _resetAndLoad(LemmaRepository repo, bool coreOnly) async {
     if (!mounted) return;
+    final int generation = ++_loadGeneration;
     setState(() {
       _pageData.clear();
       _afterKey = null;
       _hasMore = true;
       _isLoadingMore = false;
       _letterCounts = {};
+      _letterIndex = {};
       _activeLetter = null;
     });
     // Run the three independent queries in parallel: first page, letter index,
@@ -359,7 +371,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     ]);
     final Map<String, String> idx = results[1] as Map<String, String>;
     final Map<String, int> counts = results[2] as Map<String, int>;
-    if (mounted) {
+    if (mounted && generation == _loadGeneration) {
       setState(() {
         _letterIndex = idx;
         _letterCounts = counts;
@@ -382,6 +394,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
         ref.read(vocabModeProvider).asData?.value ?? 'core';
     final bool resolvedCoreOnly = coreOnly ?? (vocabMode == 'core');
 
+    final int generation = _loadGeneration;
     setState(() => _isLoadingMore = true);
 
     final List<Headword> page = await resolvedRepo.listHeadwords(
@@ -390,7 +403,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
       limit: _kPageSize,
     );
 
-    if (!mounted) return;
+    if (!mounted || generation != _loadGeneration) return;
     setState(() {
       _pageData.addAll(page);
       _afterKey = page.isNotEmpty ? page.last.textSort : _afterKey;
@@ -410,24 +423,38 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
 
   // ── Letter strip ────────────────────────────────────────────────────────────
 
-  void _onLetterSelected(String letter) {
-    if (!_scrollController.hasClients) return;
+  Future<void> _onLetterSelected(String letter) async {
     final String? firstKey = _letterIndex[letter];
     if (firstKey == null) return;
-
-    // Find the index of the first headword whose textSort >= firstKey.
-    final int idx = _pageData.indexWhere(
-      (hw) => hw.textSort.compareTo(firstKey) >= 0,
+    final String lang = ref.read(dictLanguageProvider).asData?.value ?? 'en';
+    final LemmaRepository? repo = ref.read(lemmaRepositoryProvider(lang));
+    if (repo == null) return;
+    final bool coreOnly =
+        (ref.read(vocabModeProvider).asData?.value ?? kVocabModeCore) ==
+        kVocabModeCore;
+    final int generation = ++_loadGeneration;
+    _searchFocus.unfocus();
+    setState(() {
+      _pageData.clear();
+      _afterKey = null;
+      _hasMore = false;
+      _isLoadingMore = true;
+      _activeLetter = letter;
+    });
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+    final page = await repo.listHeadwords(
+      coreOnly: coreOnly,
+      startKey: firstKey,
+      limit: _kPageSize,
     );
-    if (idx < 0) return;
-
-    // Scroll the ListView to roughly the right position.
-    // Each tile is at least 48 dp; use that as an estimate.
-    _scrollController.animateTo(
-      idx * 56.0,
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOut,
-    );
+    if (!mounted || generation != _loadGeneration) return;
+    setState(() {
+      _pageData.addAll(page);
+      _afterKey = page.isEmpty ? null : page.last.textSort;
+      _hasMore = page.length == _kPageSize;
+      _isLoadingMore = false;
+      _activeLetter = letter;
+    });
   }
 
   // ── Build ───────────────────────────────────────────────────────────────────
@@ -509,6 +536,14 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
         titleSpacing: 8,
         title: TextField(
           controller: _searchController,
+          focusNode: _searchFocus,
+          textInputAction: TextInputAction.search,
+          onTapOutside: (_) => _searchFocus.unfocus(),
+          onSubmitted: (value) {
+            _debounce?.cancel();
+            setState(() => _searchQuery = value.trim());
+            _searchFocus.unfocus();
+          },
           onChanged: _onSearchChanged,
           decoration: InputDecoration(
             hintText: l10n.searchHint,
@@ -519,8 +554,10 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                     icon: const Icon(Icons.clear),
                     tooltip: 'Clear search',
                     onPressed: () {
+                      _debounce?.cancel();
                       _searchController.clear();
                       setState(() => _searchQuery = '');
+                      _searchFocus.unfocus();
                     },
                   )
                 : _micListening
@@ -553,6 +590,11 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
           ),
         ),
         actions: [
+          if (const {'ja', 'zh', 'ko', 'vi', 'ru'}.contains(dictLang))
+            const Padding(
+              padding: EdgeInsets.only(right: 2),
+              child: ScriptModePill(),
+            ),
           // Dictionary-language selector button.
           Tooltip(
             message: l10n.browseSelectDictLang,
@@ -588,17 +630,20 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                     isLoadingMore: _isLoadingMore,
                     scrollController: _scrollController,
                     dictLang: dictLang,
-                    savedTexts: ref
+                    savedTexts:
+                        ref
                             .watch(savedHeadwordTextsProvider(dictLang))
                             .asData
                             ?.value ??
                         const {},
-                    masteredTexts: ref
+                    masteredTexts:
+                        ref
                             .watch(masteredHeadwordTextsProvider(dictLang))
                             .asData
                             ?.value ??
                         const {},
-                    seenTexts: ref
+                    seenTexts:
+                        ref
                             .watch(seenHeadwordTextsProvider(dictLang))
                             .asData
                             ?.value ??
@@ -783,19 +828,17 @@ class _PagedList extends ConsumerWidget {
       );
     }
 
-    // Japanese display mode: watched only for Japanese packs.
-    final String? jaMode = dictLang == 'ja'
-        ? (ref.watch(japaneseDisplayProvider).asData?.value ??
-              kJapaneseDisplayKanaRomaji)
-        : null;
+    final String scriptMode =
+        ref.watch(scriptDisplayProvider).asData?.value ?? kScriptDisplayBoth;
 
     // Build an augmented list that inserts a header whenever the first letter
     // of text_sort changes.  This gives visible section breaks in the list.
     final List<_ListItem> items = [];
     String? currentLetter;
     for (final Headword hw in pageData) {
-      final String letter =
-          hw.textSort.isNotEmpty ? hw.textSort.substring(0, 1) : '';
+      final String letter = hw.textSort.isNotEmpty
+          ? String.fromCharCode(hw.textSort.runes.first)
+          : '';
       if (letter != currentLetter) {
         items.add(_HeaderItem(letter.toUpperCase()));
         currentLetter = letter;
@@ -819,21 +862,21 @@ class _PagedList extends ConsumerWidget {
         return switch (item) {
           _HeaderItem(:final letter) => _LetterSectionHeader(letter: letter),
           _WordItem(:final headword) => HeadwordTile(
-              headword: headword,
-              dictLang: dictLang,
-              status: _status(headword),
-              japaneseDisplayMode: jaMode,
-              // push (not go) so browse state is kept when user presses Back.
-              onTap: () => ctx.pushNamed(
-                kRouteWordDetail,
-                extra: WordDetailArgs(text: headword.text, dictLang: dictLang),
-              ),
-              // Swipe-right adds to vocabulary (English excluded — it is the
-              // gloss language, not a learning target).
-              onSwipeAdd: dictLang == 'en'
-                  ? null
-                  : () => _showAddToVocabSheet(ctx, ref, headword, dictLang),
+            headword: headword,
+            dictLang: dictLang,
+            status: _status(headword),
+            scriptDisplayMode: scriptMode,
+            // push (not go) so browse state is kept when user presses Back.
+            onTap: () => ctx.pushNamed(
+              kRouteWordDetail,
+              extra: WordDetailArgs(text: headword.text, dictLang: dictLang),
             ),
+            // Swipe-right adds to vocabulary (English excluded — it is the
+            // gloss language, not a learning target).
+            onSwipeAdd: dictLang == 'en'
+                ? null
+                : () => _showAddToVocabSheet(ctx, ref, headword, dictLang),
+          ),
         };
       },
     );
@@ -906,11 +949,8 @@ class _SearchResultsList extends ConsumerWidget {
       return const Center(child: CircularProgressIndicator());
     }
 
-    // Japanese display mode: watched only for Japanese packs.
-    final String? jaMode = dictLang == 'ja'
-        ? (ref.watch(japaneseDisplayProvider).asData?.value ??
-              kJapaneseDisplayKanaRomaji)
-        : null;
+    final String scriptMode =
+        ref.watch(scriptDisplayProvider).asData?.value ?? kScriptDisplayBoth;
 
     // Run headword and form searches in parallel; combine into _SearchPair.
     final Future<_SearchPair> combined =
@@ -983,7 +1023,7 @@ class _SearchResultsList extends ConsumerWidget {
             return HeadwordTile(
               headword: hw,
               dictLang: dictLang,
-              japaneseDisplayMode: jaMode,
+              scriptDisplayMode: scriptMode,
               onTap: () => context.pushNamed(
                 kRouteWordDetail,
                 extra: WordDetailArgs(text: hw.text, dictLang: dictLang),

@@ -25,11 +25,8 @@ import 'package:lexi_loom/data/user_database.dart';
 // Helpers
 // ---------------------------------------------------------------------------
 
-({
-  DriftVocabRepository vocab,
-  DriftVocabListRepository lists,
-  UserDatabase db,
-}) _makeRepos() {
+({DriftVocabRepository vocab, DriftVocabListRepository lists, UserDatabase db})
+_makeRepos() {
   final db = UserDatabase.forTesting(NativeDatabase.memory());
   return (
     vocab: DriftVocabRepository(db),
@@ -70,14 +67,16 @@ void main() {
 
   // ── createList stores language ─────────────────────────────────────────────
 
-  test('createList stores the language and it appears in the VocabList row',
-      () async {
-    final id = await lists.createList('German list', 'de');
-    final all = await lists.watchLists().first;
-    expect(all, hasLength(1));
-    expect(all.first.id, id);
-    expect(all.first.language, 'de');
-  });
+  test(
+    'createList stores the language and it appears in the VocabList row',
+    () async {
+      final id = await lists.createList('German list', 'de');
+      final all = await lists.watchLists().first;
+      expect(all, hasLength(1));
+      expect(all.first.id, id);
+      expect(all.first.language, 'de');
+    },
+  );
 
   // ── watchListsForLanguage ──────────────────────────────────────────────────
 
@@ -98,27 +97,31 @@ void main() {
     expect(nlLists, isEmpty);
   });
 
-  test('watchListsForLanguage does not return lists of other languages',
-      () async {
-    await lists.createList('German list', 'de');
-    await lists.createList('French list', 'fr');
+  test(
+    'watchListsForLanguage does not return lists of other languages',
+    () async {
+      await lists.createList('German list', 'de');
+      await lists.createList('French list', 'fr');
 
-    final deLists = await lists.watchListsForLanguage('de').first;
-    final names = deLists.map((l) => l.name).toList();
-    expect(names, isNot(contains('French list')));
-  });
+      final deLists = await lists.watchListsForLanguage('de').first;
+      final names = deLists.map((l) => l.name).toList();
+      expect(names, isNot(contains('French list')));
+    },
+  );
 
   // ── addEntryToList language mismatch ──────────────────────────────────────
 
   test('addEntryToList throws ArgumentError on language mismatch', () async {
     final listId = await lists.createList('German list', 'de');
     // Add a French entry and try to add it to a German list.
-    final frEntryId = await _addEntry(vocab, 'maison', lang: 'fr', gloss: 'house');
-
-    expect(
-      () => lists.addEntryToList(listId, frEntryId),
-      throwsArgumentError,
+    final frEntryId = await _addEntry(
+      vocab,
+      'maison',
+      lang: 'fr',
+      gloss: 'house',
     );
+
+    expect(() => lists.addEntryToList(listId, frEntryId), throwsArgumentError);
   });
 
   test('addEntryToList succeeds when languages match', () async {
@@ -138,7 +141,12 @@ void main() {
     // A list created before v7 has language = ''.  It must still work.
     final listId = await lists.createList('Legacy list', '');
     final deEntryId = await _addEntry(vocab, 'Hand', lang: 'de');
-    final frEntryId = await _addEntry(vocab, 'maison', lang: 'fr', gloss: 'house');
+    final frEntryId = await _addEntry(
+      vocab,
+      'maison',
+      lang: 'fr',
+      gloss: 'house',
+    );
 
     await lists.addEntryToList(listId, deEntryId);
     await lists.addEntryToList(listId, frEntryId);

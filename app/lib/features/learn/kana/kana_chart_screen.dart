@@ -22,12 +22,7 @@ import 'kana_detail_sheet.dart';
 // ── Type ordering ─────────────────────────────────────────────────────────────
 
 /// Display order for kana types on the chart.
-const List<String> _kTypeOrder = [
-  'basic',
-  'voiced',
-  'semivoiced',
-  'combined',
-];
+const List<String> _kTypeOrder = ['basic', 'voiced', 'semivoiced', 'combined'];
 
 /// Kana chart screen widget.
 ///
@@ -48,8 +43,9 @@ class _KanaChartScreenState extends ConsumerState<KanaChartScreen> {
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
-    final AsyncValue<List<KanaEntry>> entriesAsync =
-        ref.watch(kanaEntriesProvider);
+    final AsyncValue<List<KanaEntry>> entriesAsync = ref.watch(
+      kanaEntriesProvider,
+    );
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.kanaChartTitle)),
@@ -67,14 +63,16 @@ class _KanaChartScreenState extends ConsumerState<KanaChartScreen> {
     List<KanaEntry> all,
   ) {
     // Filter to the selected script.
-    final List<KanaEntry> entries =
-        all.where((e) => e.script == _script).toList();
+    final List<KanaEntry> entries = all
+        .where((e) => e.script == _script)
+        .toList();
 
     // Group by type, then by row within each type.
     final Map<String, Map<String, List<KanaEntry>>> grouped = {};
     for (final String type in _kTypeOrder) {
-      final List<KanaEntry> ofType =
-          entries.where((e) => e.type == type).toList();
+      final List<KanaEntry> ofType = entries
+          .where((e) => e.type == type)
+          .toList();
       if (ofType.isEmpty) continue;
       // Preserve insertion order: encounter rows in gojuon order because the
       // JSON is already in gojuon order.
@@ -213,10 +211,7 @@ class _CharTile extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                entry.character,
-                style: theme.textTheme.headlineSmall,
-              ),
+              Text(entry.character, style: theme.textTheme.headlineSmall),
               const SizedBox(height: 2),
               Text(
                 entry.romaji,

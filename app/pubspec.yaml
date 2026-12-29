@@ -90,6 +90,12 @@ dependencies:
   # On-device language identification for automatic source selection.
   google_mlkit_language_id: ^1.0.3
 
+  # Native file chooser for importing portable vocabulary JSON.
+  file_picker: ^13.4.1
+
+  # Platform share sheet for exporting portable vocabulary JSON.
+  share_plus: ^13.3.1
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

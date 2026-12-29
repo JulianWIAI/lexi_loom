@@ -103,6 +103,11 @@ abstract class VocabRepository {
     String? senseLabel,
     String? categoryName,
     String? note,
+    String? reading,
+    String? romanization,
+    int? conceptId,
+    String? wordType,
+    String? exampleSentence,
   });
 
   /// Removes the entry identified by its auto-generated [id].
@@ -199,7 +204,11 @@ abstract class VocabRepository {
   /// within [rankFrom]..[rankTo] (inclusive).
   ///
   /// Used by the path overview screen to drive per-level progress rings.
-  Stream<int> watchLearnedCountInBand(String language, int rankFrom, int rankTo);
+  Stream<int> watchLearnedCountInBand(
+    String language,
+    int rankFrom,
+    int rankTo,
+  );
 
   /// Streams the count of learned entries that belong to vocab list [listId].
   ///

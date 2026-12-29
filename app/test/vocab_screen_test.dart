@@ -14,11 +14,15 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:lexi_loom/core/constants.dart';
 import 'package:lexi_loom/data/repositories/vocab_repository.dart';
 import 'package:lexi_loom/data/user_database.dart';
 import 'package:lexi_loom/data/user_database_provider.dart';
 import 'package:lexi_loom/services/srs_service.dart';
+import 'package:lexi_loom/services/vocabulary_file_service.dart';
+import 'package:lexi_loom/services/vocabulary_file_service_provider.dart';
 import 'package:lexi_loom/features/vocab/vocab_screen.dart';
 import 'package:lexi_loom/l10n/app_localizations.dart';
 
@@ -66,6 +70,11 @@ class _ControlledVocabRepo implements VocabRepository {
     String? senseLabel,
     String? categoryName,
     String? note,
+    String? reading,
+    String? romanization,
+    int? conceptId,
+    String? wordType,
+    String? exampleSentence,
   }) async {
     addCallCount++;
   }
@@ -138,6 +147,22 @@ class _ControlledVocabRepo implements VocabRepository {
   Stream<int> watchLearnedCountInList(int listId) => Stream.value(0);
 }
 
+/// In-memory platform file adapter for Vocabulary menu tests.
+class _FakeVocabularyFileService implements VocabularyFileService {
+  String? jsonToPick;
+  String? sharedJson;
+  String? sharedFileName;
+
+  @override
+  Future<String?> pickJson() async => jsonToPick;
+
+  @override
+  Future<void> shareJson(String json, {required String fileName}) async {
+    sharedJson = json;
+    sharedFileName = fileName;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -170,12 +195,15 @@ Future<void> _pumpVocabScreen(
   WidgetTester tester,
   _ControlledVocabRepo repo, {
   FakeVocabListRepository? listRepo,
+  VocabularyFileService? fileService,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         vocabRepositoryProvider.overrideWithValue(repo),
         vocabListRepositoryTestOverride(listRepo ?? FakeVocabListRepository()),
+        if (fileService != null)
+          vocabularyFileServiceProvider.overrideWithValue(fileService),
       ],
       child: const MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -222,6 +250,95 @@ VocabList _pairList({
 
 void main() {
   group('VocabScreen', () {
+    testWidgets(
+      'stored import romanization renders without an installed pack',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          kPrefScriptDisplay: kScriptDisplayLatin,
+        });
+        final repo = _ControlledVocabRepo(
+          entries: [
+            VocabEntry(
+              id: 1,
+              language: 'ja',
+              headwordText: '猫',
+              englishGloss: 'cat',
+              romanization: 'neko',
+              addedAt: DateTime(2026, 1, 1),
+              box: 0,
+              streak: 0,
+            ),
+          ],
+          langCounts: {'ja': 1},
+        );
+        await _pumpVocabScreen(tester, repo);
+        expect(find.text('neko'), findsOneWidget);
+        expect(find.text('猫'), findsNothing);
+      },
+    );
+
+    testWidgets('export menu shares valid vocabulary JSON', (tester) async {
+      final repo = _ControlledVocabRepo(
+        entries: [
+          VocabEntry(
+            id: 1,
+            language: 'ja',
+            headwordText: '猫',
+            englishGloss: 'cat',
+            reading: 'ねこ',
+            romanization: 'neko',
+            addedAt: DateTime(2026, 1, 1),
+            box: 0,
+            streak: 0,
+          ),
+        ],
+        langCounts: {'ja': 1},
+      );
+      final files = _FakeVocabularyFileService();
+      await _pumpVocabScreen(tester, repo, fileService: files);
+
+      await tester.tap(find.byKey(const ValueKey('vocab-transfer-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Export vocabulary'));
+      await tester.pumpAndSettle();
+
+      expect(files.sharedFileName, 'Lexi-Loom-vocabulary.json');
+      expect(files.sharedJson, contains('"schemaVersion": 1'));
+      expect(files.sharedJson, contains('"romanization": "neko"'));
+    });
+
+    testWidgets('import menu merges entries and shows a transparent summary', (
+      tester,
+    ) async {
+      final repo = _ControlledVocabRepo(entries: [], langCounts: {});
+      final files = _FakeVocabularyFileService()
+        ..jsonToPick = '''
+          {
+            "format":"lexiloom-vocabulary",
+            "schemaVersion":1,
+            "exportedAt":"2026-11-25T00:00:00Z",
+            "entries":[
+              {"language":"ja","text":"猫","reading":"ねこ","romanization":"neko","translation":"cat"},
+              {"language":"ja","text":4,"translation":"invalid"}
+            ]
+          }
+        ''';
+      await _pumpVocabScreen(tester, repo, fileService: files);
+
+      await tester.tap(find.byKey(const ValueKey('vocab-transfer-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Import vocabulary'));
+      await tester.pumpAndSettle();
+
+      expect(repo.addCallCount, 1);
+      expect(
+        find.text(
+          '1 imported · 0 already saved · 1 invalid · 1 without installed pack',
+        ),
+        findsOneWidget,
+      );
+    });
+
     // ── T1: Empty state ───────────────────────────────────────────────────
 
     testWidgets('T1 — shows empty-state headline when vocab list is empty', (

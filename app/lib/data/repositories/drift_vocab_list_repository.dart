@@ -339,6 +339,9 @@ class DriftVocabListRepository implements VocabListRepository {
         language: e.language,
         headwordText: e.headwordText,
         englishGloss: e.englishGloss,
+        reading: e.reading,
+        romanization: e.romanization,
+        conceptId: e.conceptId,
         senseDefinition: e.senseDefinition,
         categoryName: e.categoryName,
         wordType: e.wordType,
@@ -361,6 +364,7 @@ class DriftVocabListRepository implements VocabListRepository {
     required String source,
     required List<({String headwordText, String englishGloss, int? freqRank})>
     words,
+    Map<String, String> definitions = const {},
   }) async {
     return _db.transaction(() async {
       final existing =
@@ -399,6 +403,7 @@ class DriftVocabListRepository implements VocabListRepository {
                 language: language,
                 headwordText: w.headwordText,
                 englishGloss: Value(w.englishGloss),
+                senseDefinition: Value(definitions[w.headwordText]),
                 freqRank: Value(w.freqRank),
               ),
               mode: InsertMode.insertOrIgnore,
@@ -412,6 +417,14 @@ class DriftVocabListRepository implements VocabListRepository {
                       e.englishGloss.equals(w.englishGloss),
                 ))
                 .getSingle();
+
+        // An entry created earlier without a definition gets it filled in now.
+        final String? definition = definitions[w.headwordText];
+        if (definition != null && entry.senseDefinition == null) {
+          await (_db.update(_db.vocabEntries)
+                ..where((e) => e.id.equals(entry.id)))
+              .write(VocabEntriesCompanion(senseDefinition: Value(definition)));
+        }
 
         await _db
             .into(_db.vocabListEntries)

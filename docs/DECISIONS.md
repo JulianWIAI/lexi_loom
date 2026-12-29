@@ -318,3 +318,117 @@ here with its date, rationale, and alternatives considered.
 **Decision:** Vocabulary pair selectors display both source and target language names. Selecting a pair clears stale language/category filters and scopes list contents, statistics, and the practice-start context to that list. The `All` filter continues to show the combined vocabulary overview.
 **Rationale:** Translator lists can share a target while coming from different source languages, so target-only labels are ambiguous. List-scoped statistics must match the cards that will enter practice.
 **Alternatives considered:** Keep target-only labels and rely on list order — rejected because duplicate targets remain indistinguishable. Replace the chips with a nested picker — rejected because explicit source-to-target labels provide the needed context with less navigation.
+
+## 2026-11-24 — Shared script display and speech model availability
+
+**Decision:** Use one persisted Native / Latin / Both display preference for Japanese, Chinese, Korean, Vietnamese, and Russian. Keep Browse pagination, letter indexes, and ordering keyed to the pack's `text_sort`, independent of the display preference. Add the official Vosk small Chinese, Vietnamese, and Russian models to the downloadable catalog. Keep Korean in the model manager list with an unavailable status because the official Vosk catalog has no Korean model.
+
+**Rationale:** Shared labels and behavior avoid language-specific settings while preserving the existing Japanese preference through migration. The verified Vosk catalog lists the three small models as Apache 2.0 and gives no verified Korean download. Exposing a guessed URL or different model without checking its engine compatibility and license would mislead users.
+
+**Alternatives considered:** Reuse the former Japanese-only preference and hide the setting for other languages — rejected because the same display modes are required across all five languages. Add a guessed Korean model — rejected because no Korean entry was listed by Vosk when checked.
+
+**Follow-up:** Recheck the Vosk catalog and license before adding Korean support. Confirm the rebuilt zh/ko/vi/ru packs populate `lemma.romaji`; entries with no stored reading fall back to native text in Latin-only mode and omit the subtitle in Both mode. Review the four new UI translations before release; untranslated lower-frequency messages currently use the English template value.
+
+## 2026-11-24 — Russian transliteration lookup normalization
+
+**Decision:** Keep Russian Translate and history rendering on the shared pack-based romanization path, but make the lemma repository perform a `ru`-only fallback through `text_unaccented` after exact lookup. The fallback lowercases the lookup text and removes combining stress marks.
+
+**Rationale:** ML Kit and user-entered Russian can differ from the pack headword in case and may include combining accent marks for stress. The exact `lemma.text` query therefore returned no romanization even though the pack already contained one.
+
+**Alternatives considered:** Transliterate Cyrillic dynamically in the UI — rejected because it would duplicate pack data and risk linguistic errors. Apply fallback normalization to every language — rejected to keep this change scoped to Russian and preserve existing lookup behavior for other packs.
+
+**Follow-up:** Reuse the stored `romaji` value only; Russian sentence translations without an exact normalized headword still remain in native script rather than receiving guessed transliteration.
+
+## 2026-11-25 — Learning-path progressive disclosure and color rhythm
+
+**Decision:** Keep the Guided/Free path model and lesson data unchanged, but show a four-lesson frontier preview in the winding view with an explicit "Show all N lessons" / "Show fewer" control. Limit each list-view category to six lesson tiles before disclosure. Give each of the six levels a restrained light/dark accent pair, retain category accents for nodes and tiles, and use curved connectors plus a low-amplitude active-node breath that respects reduced motion.
+
+**Rationale:** The focused preview prevents a 43–54 lesson wall from overwhelming the learner while the visible total keeps the hidden content transparent. Level color identifies progression, category color preserves thematic meaning, and the five-lesson tonal batches add orientation without turning color into the only state signal.
+
+**Alternatives considered:** Keep all lessons expanded and rely on scrolling — rejected because the screen remains visually endless. Collapse without a total-count control — rejected because learners cannot tell whether lessons are missing. Assign saturated colors to every node — rejected because it competes with completion and locked-state meaning.
+
+**Follow-up:** Tune the six level accents after device review if any pair is too close under dark mode or at a high system contrast setting.
+
+## 2026-11-25 — Action feedback and repeat-history grouping
+
+**Decision:** Keep category saves behind the existing confirmation sheet, but confirm completion with the affected word count. Keep Translate output actions in one overflow menu (copy, reverse direction, clear result), show slow speech as a selected control, remove translation-history items individually, and label example source/translation languages while retaining TTS routing from their language keys. Dictionary history now retains bounded visit events and groups only consecutive matching word/language visits into one row with a count and latest timestamp.
+
+**Rationale:** These changes provide clear action acknowledgement and reduce duplicated controls without adding services or dependencies. Consecutive grouping preserves repeat frequency without incorrectly merging the same word around an intervening lookup.
+
+**Alternatives considered:** Share-sheet integration — rejected because the app has no existing share dependency and the requested scope favors copy/reverse/clear. Persisting a separate visit-count column — rejected because bounded event rows already provide exact timestamps and require no migration. Removing history globally by word/language — rejected because non-consecutive visits should remain separate events.
+
+**Follow-up:** The untranslated lower-frequency locale strings fall back to the English template until the new action and example labels are reviewed in each UI language.
+
+## 2026-11-25 — Daily active-study goal and reminders
+
+**Decision:** Count app-foreground seconds from an application-root lifecycle observer, flush complete seconds every 15 seconds and on background transitions, and store the total with a local-calendar date so it resets at the next day boundary. Offer a 15-minute default with 5/10/15/20/30 minute goal presets. Reuse the existing `flutter_local_notifications` service for the opt-in once-daily reminder, adding Darwin permission requests and keeping the Android inexact schedule.
+
+**Rationale:** Root lifecycle tracking covers every study route without coupling timing to individual screens. Local-day persistence avoids schema changes and timezone/date-ambiguity, while the existing notification abstraction keeps platform packages out of the UI. Permission or scheduling failures leave the saved setting in its truthful previous state and produce a calm message.
+
+**Alternatives considered:** Counting only completed lessons — rejected because it excludes browsing and review work. Tracking in a separate database — rejected because one day key and counter need neither transactions nor a migration. Exact Android alarms — rejected because a one-a-day reminder tolerates the system's inexact delivery and does not justify `SCHEDULE_EXACT_ALARM`.
+
+**Follow-up:** No new dependency was added. Android already declares `POST_NOTIFICATIONS`; iOS source support is included, but this repository currently has no generated iOS platform folder to verify there.
+
+## 2026-11-25 — Portable vocabulary JSON and user database v11
+
+**Decision:** Add `file_picker` and `share_plus` for native JSON selection and sharing. Use a versioned JSON document:
+
+```json
+{
+  "format": "lexiloom-vocabulary",
+  "schemaVersion": 1,
+  "exportedAt": "2026-11-25T00:00:00.000Z",
+  "deck": {"name": "Travel", "language": "de"},
+  "entries": [{
+    "language": "ja",
+    "text": "猫",
+    "reading": "ねこ",
+    "romanization": "neko",
+    "translation": "cat",
+    "definition": null,
+    "note": null,
+    "category": "Animals",
+    "wordType": "noun",
+    "exampleSentence": null,
+    "conceptId": 123
+  }]
+}
+```
+
+Accept at most 5 MB and 10 000 entries, ignore individually malformed entries with a count, reject unsupported schema/root versions, and deduplicate on the existing `(language, headwordText, englishGloss)` durable key. User database v11 adds nullable `reading`, `romanization`, and `conceptId` columns so imported script data survives without a pack.
+
+**Rationale:** JSON remains human-readable and future-extensible, while bounded parsing and per-entry validation prevent a corrupt file from crashing or partially obscuring its result. Persisting script metadata avoids degrading imported Japanese/Chinese/Korean/Vietnamese/Russian entries to native-only display on a device without the source pack.
+
+**Alternatives considered:** CSV — deferred because nested optional metadata and forward-compatible schema validation are substantially clearer in JSON. Storing imported readings in notes — rejected because it overloads user-facing note data and breaks script display separation. Pack-dependent import — rejected because a shared deck should remain useful even when its language pack is absent.
+
+**Follow-up:** A future exporter may optionally add CSV as a secondary convenience format, but the versioned JSON remains the canonical interchange format.
+
+## 2026-11-25 — In-place script mode and contextual recall cues
+
+**Decision:** Expose the existing shared Native / Latin / Both preference as a compact header pill on Dictionary and Translate only when either active language belongs to the script-bearing set. Keep the state in `scriptDisplayProvider`, so Settings and every consuming surface remain synchronized. Show quiet relative recency in History and Vocabulary from existing timestamps; Dictionary history also reports the consecutive visit count in its cue.
+
+**Rationale:** A provider-backed control changes presentation without navigation, so search controllers, scroll positions, and translation output remain intact. Existing persisted timestamps are sufficient for recall cues; adding a visit-count column or schema migration would duplicate data already retained as bounded history events.
+
+**Alternatives considered:** A one-tap mode cycle — rejected because the three available states are not obvious and an accidental tap could hide the expected script. A new global recall repository — rejected because cues can be derived locally and deterministically from `viewedAt`, `lastReviewedAt`, and `addedAt`.
+
+**Follow-up:** Reconsider visibility only if new languages with meaningful native/Latin display pairs are added; the pill currently targets `ja`, `zh`, `ko`, `vi`, and `ru`.
+
+## 2026-11-25 — Single shell-level top safe-area boundary
+
+**Decision:** Reserve `MediaQuery.viewPadding.top` once at the `AppShell` boundary and remove top padding from the active route child's `MediaQuery`. The Dictionary segmented selector, Translate, Learn, Settings, and other shell children then share one authoritative status-bar offset. The navigation rail receives its own top `SafeArea` because it occupies a separate wide-layout column.
+
+**Rationale:** Nested `SafeArea` widgets can consume the inset at different shell/route layers, making a second `SafeArea` or child `AppBar` observe zero or inconsistent padding. A single explicit boundary is deterministic for edge-to-edge Android and iOS cutouts while avoiding double spacing in screens with their own `Scaffold` or `SafeArea`.
+
+**Alternatives considered:** Add another `SafeArea` around the segmented selector — rejected because nested safe-area consumption is the existing failure mode. Apply ad-hoc top padding only to Dictionary — rejected because Translate, Learn, and Settings can show the same edge-to-edge symptom.
+
+**Follow-up:** Outside-shell detail screens retain their own AppBar/Scaffold safe-area behavior; no route-level inset changes were needed.
+
+## 2026-11-25 — Dictionary section jumps and frequency bands
+
+**Decision:** Jump to an alphabet section using the first stored `text_sort` key and resume keyset paging from that key. Open Most Common levels as separate rank-ordered lists, independent of the Core/Full browse setting.
+
+**Rationale:** Stored sort keys keep section labels and jumps consistent across scripts and avoid estimating offsets for variable-height rows. A separate list makes the selected rank interval explicit and preserves ordinary A-Z browsing.
+
+**Alternatives considered:** Loading every preceding page to estimate a scroll offset was rejected because it scales poorly for large packs. Applying the Core filter to a rank band was rejected because it could exclude words within the requested interval.
+
+**Follow-up:** Section labels depend on each pack's sort keys; verify Japanese gojuon ordering and other script-specific collation when those packs are available.

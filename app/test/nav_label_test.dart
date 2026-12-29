@@ -28,7 +28,11 @@ bool _hasOverflow(WidgetTester tester) {
 }
 
 /// Builds [AppShell] with a minimal router landing on /explore.
-Widget _buildShell({required double screenWidth, required double textScale}) {
+Widget _buildShell({
+  required double screenWidth,
+  required double textScale,
+  double topInset = 0,
+}) {
   final GoRouter router = GoRouter(
     initialLocation: '/explore',
     routes: [
@@ -84,6 +88,8 @@ Widget _buildShell({required double screenWidth, required double textScale}) {
     child: MediaQuery(
       data: MediaQueryData(
         size: Size(screenWidth, 800),
+        padding: EdgeInsets.only(top: topInset),
+        viewPadding: EdgeInsets.only(top: topInset),
         textScaler: TextScaler.linear(textScale),
       ),
       child: MaterialApp.router(
@@ -160,19 +166,43 @@ void main() {
     });
 
     testWidgets(
-        'Dictionary tab shows SegmentedButton with Explore, A-Z, History',
-        (tester) async {
+      'Dictionary tab shows SegmentedButton with Explore, A-Z, History',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          _buildShell(screenWidth: phone, textScale: 1.0),
+        );
+        await tester.pumpAndSettle();
+
+        // The segmented bar is visible on the Dictionary tab (default: /explore).
+        expect(find.text('Explore'), findsOneWidget);
+        expect(find.text('A-Z'), findsOneWidget);
+        expect(find.text('History'), findsOneWidget);
+      },
+    );
+
+    testWidgets('segmented bar reserves a non-zero system status-bar inset', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 
-      await tester.pumpWidget(_buildShell(screenWidth: phone, textScale: 1.0));
+      await tester.pumpWidget(
+        _buildShell(screenWidth: phone, textScale: 1.0, topInset: 32),
+      );
       await tester.pumpAndSettle();
 
-      // The segmented bar is visible on the Dictionary tab (default: /explore).
-      expect(find.text('Explore'), findsOneWidget);
-      expect(find.text('A-Z'), findsOneWidget);
-      expect(find.text('History'), findsOneWidget);
+      final Rect segmentedRect = tester.getRect(find.text('Explore'));
+      expect(
+        segmentedRect.top,
+        greaterThanOrEqualTo(32),
+        reason: 'Dictionary controls must not overlap the status bar',
+      );
+      expect(_hasOverflow(tester), isFalse);
     });
   });
 }

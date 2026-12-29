@@ -40,7 +40,8 @@ void main() {
         expect(
           accent.light,
           isNot(equals(CategoryAccent.fallback.light)),
-          reason: "'$key' fell through to fallback — add it to category_colors.dart",
+          reason:
+              "'$key' fell through to fallback — add it to category_colors.dart",
         );
       });
     }

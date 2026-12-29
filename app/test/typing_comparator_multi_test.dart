@@ -49,13 +49,16 @@ void main() {
       );
     });
 
-    test('one-typo match returns close even when another alternative is wrong', () {
-      // 'hans' is one substitution from 'hand' (d→s); 'arm' is far away.
-      expect(
-        TypingComparator.compareAny('hans', ['hand', 'arm']),
-        TypingResult.close,
-      );
-    });
+    test(
+      'one-typo match returns close even when another alternative is wrong',
+      () {
+        // 'hans' is one substitution from 'hand' (d→s); 'arm' is far away.
+        expect(
+          TypingComparator.compareAny('hans', ['hand', 'arm']),
+          TypingResult.close,
+        );
+      },
+    );
 
     test('no match across all alternatives → wrong', () {
       expect(
@@ -65,10 +68,7 @@ void main() {
     });
 
     test('empty accepted list → wrong', () {
-      expect(
-        TypingComparator.compareAny('hand', []),
-        TypingResult.wrong,
-      );
+      expect(TypingComparator.compareAny('hand', []), TypingResult.wrong);
     });
 
     test('single alternative behaves like compare', () {
@@ -77,14 +77,8 @@ void main() {
         TypingResult.correct,
       );
       // 'hans' is one substitution from 'hand'.
-      expect(
-        TypingComparator.compareAny('hans', ['hand']),
-        TypingResult.close,
-      );
-      expect(
-        TypingComparator.compareAny('xyz', ['hand']),
-        TypingResult.wrong,
-      );
+      expect(TypingComparator.compareAny('hans', ['hand']), TypingResult.close);
+      expect(TypingComparator.compareAny('xyz', ['hand']), TypingResult.wrong);
     });
 
     test('correct short-circuits — does not need to check remaining items', () {

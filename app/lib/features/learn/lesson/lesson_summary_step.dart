@@ -59,12 +59,9 @@ class LessonSummaryStep extends ConsumerWidget {
                       child: Text(l10n.lessonDone),
                     )
                   : FilledButton(
-                      onPressed: () => ref
-                          .read(lessonFlowProvider.notifier)
-                          .saveAndFinish(),
-                      child: Text(
-                        l10n.lessonSaveWords(state.totalWords),
-                      ),
+                      onPressed: () =>
+                          ref.read(lessonFlowProvider.notifier).saveAndFinish(),
+                      child: Text(l10n.lessonSaveWords(state.totalWords)),
                     ),
             ),
 

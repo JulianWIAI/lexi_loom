@@ -122,106 +122,107 @@ Widget _buildSheet({
 
 void main() {
   group('Dictionary language picker — overflow and scroll', () {
-    testWidgets(
-      'no overflow at 360×640, 1.5× text scale with 8 languages',
-      (tester) async {
-        await tester.binding.setSurfaceSize(const Size(360, 640));
-        addTearDown(() => tester.binding.setSurfaceSize(null));
+    testWidgets('no overflow at 360×640, 1.5× text scale with 8 languages', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(360, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-        // Collect overflow error messages.
-        final List<String> overflows = [];
-        final savedHandler = FlutterError.onError!;
-        FlutterError.onError = (details) {
-          final msg = details.toString();
-          if (msg.contains('overflowed')) overflows.add(msg);
-          savedHandler(details);
-        };
-        addTearDown(() => FlutterError.onError = savedHandler);
+      // Collect overflow error messages.
+      final List<String> overflows = [];
+      final savedHandler = FlutterError.onError!;
+      FlutterError.onError = (details) {
+        final msg = details.toString();
+        if (msg.contains('overflowed')) overflows.add(msg);
+        savedHandler(details);
+      };
+      addTearDown(() => FlutterError.onError = savedHandler);
 
-        await tester.pumpWidget(
-          _buildSheet(
-            screenSize: const Size(360, 640),
-            textScale: 1.5,
-          ),
-        );
+      await tester.pumpWidget(
+        _buildSheet(screenSize: const Size(360, 640), textScale: 1.5),
+      );
 
-        // Open the picker.
-        await tester.tap(find.text('Open picker'));
-        await tester.pumpAndSettle();
+      // Open the picker.
+      await tester.tap(find.text('Open picker'));
+      await tester.pumpAndSettle();
 
-        // Sheet must be visible.
-        expect(find.text('Select dictionary language'), findsOneWidget);
+      // Sheet must be visible.
+      expect(find.text('Select dictionary language'), findsOneWidget);
 
-        // No overflow must occur.
-        expect(overflows, isEmpty,
-            reason: 'Sheet must not overflow with 8 languages at 1.5× scale');
-      },
-    );
+      // No overflow must occur.
+      expect(
+        overflows,
+        isEmpty,
+        reason: 'Sheet must not overflow with 8 languages at 1.5× scale',
+      );
+    });
 
-    testWidgets(
-      'Spanish and Japanese are reachable by scroll and tappable',
-      (tester) async {
-        await tester.binding.setSurfaceSize(const Size(360, 640));
-        addTearDown(() => tester.binding.setSurfaceSize(null));
+    testWidgets('Spanish and Japanese are reachable by scroll and tappable', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(360, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-        String? selected;
-        await tester.pumpWidget(
-          _buildSheet(
-            screenSize: const Size(360, 640),
-            textScale: 1.5,
-            onSelected: (code) => selected = code,
-          ),
-        );
+      String? selected;
+      await tester.pumpWidget(
+        _buildSheet(
+          screenSize: const Size(360, 640),
+          textScale: 1.5,
+          onSelected: (code) => selected = code,
+        ),
+      );
 
-        // Open the sheet.
-        await tester.tap(find.text('Open picker'));
-        await tester.pumpAndSettle();
+      // Open the sheet.
+      await tester.tap(find.text('Open picker'));
+      await tester.pumpAndSettle();
 
-        // Scroll down until Spanish is visible and tap it.
-        await tester.scrollUntilVisible(
-          find.byKey(const ValueKey('lang_es')),
-          200,
-          scrollable: find.byType(Scrollable).last,
-        );
-        await tester.tap(find.byKey(const ValueKey('lang_es')));
-        await tester.pumpAndSettle();
+      // Scroll down until Spanish is visible and tap it.
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('lang_es')),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.byKey(const ValueKey('lang_es')));
+      await tester.pumpAndSettle();
 
-        expect(selected, 'es',
-            reason: 'Tapping Spanish must invoke the selection callback');
-      },
-    );
+      expect(
+        selected,
+        'es',
+        reason: 'Tapping Spanish must invoke the selection callback',
+      );
+    });
 
-    testWidgets(
-      'Japanese is reachable by scroll and tappable',
-      (tester) async {
-        await tester.binding.setSurfaceSize(const Size(360, 640));
-        addTearDown(() => tester.binding.setSurfaceSize(null));
+    testWidgets('Japanese is reachable by scroll and tappable', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-        String? selected;
-        await tester.pumpWidget(
-          _buildSheet(
-            screenSize: const Size(360, 640),
-            textScale: 1.5,
-            onSelected: (code) => selected = code,
-          ),
-        );
+      String? selected;
+      await tester.pumpWidget(
+        _buildSheet(
+          screenSize: const Size(360, 640),
+          textScale: 1.5,
+          onSelected: (code) => selected = code,
+        ),
+      );
 
-        // Open the sheet.
-        await tester.tap(find.text('Open picker'));
-        await tester.pumpAndSettle();
+      // Open the sheet.
+      await tester.tap(find.text('Open picker'));
+      await tester.pumpAndSettle();
 
-        // Scroll to Japanese (near the bottom of the list).
-        await tester.scrollUntilVisible(
-          find.byKey(const ValueKey('lang_ja')),
-          200,
-          scrollable: find.byType(Scrollable).last,
-        );
-        await tester.tap(find.byKey(const ValueKey('lang_ja')));
-        await tester.pumpAndSettle();
+      // Scroll to Japanese (near the bottom of the list).
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('lang_ja')),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.byKey(const ValueKey('lang_ja')));
+      await tester.pumpAndSettle();
 
-        expect(selected, 'ja',
-            reason: 'Tapping Japanese must invoke the selection callback');
-      },
-    );
+      expect(
+        selected,
+        'ja',
+        reason: 'Tapping Japanese must invoke the selection callback',
+      );
+    });
   });
 }

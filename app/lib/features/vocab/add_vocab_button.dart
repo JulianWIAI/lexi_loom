@@ -150,10 +150,13 @@ class AddVocabButton extends ConsumerWidget {
       if (!context.mounted) return;
 
       // Find the entry we just inserted so we can pass its id to AddToListSheet.
-      final List<VocabEntry> added = await repo.findByWord(language, headwordText);
-      final VocabEntry? saved = added.where(
-        (e) => e.englishGloss == englishGloss,
-      ).firstOrNull;
+      final List<VocabEntry> added = await repo.findByWord(
+        language,
+        headwordText,
+      );
+      final VocabEntry? saved = added
+          .where((e) => e.englishGloss == englishGloss)
+          .firstOrNull;
 
       if (!context.mounted) return;
 
@@ -163,7 +166,8 @@ class AddVocabButton extends ConsumerWidget {
         await showModalBottomSheet<void>(
           context: context,
           isScrollControlled: true,
-          builder: (_) => AddToListSheet(entryIds: [saved.id], language: language),
+          builder: (_) =>
+              AddToListSheet(entryIds: [saved.id], language: language),
         );
       }
 

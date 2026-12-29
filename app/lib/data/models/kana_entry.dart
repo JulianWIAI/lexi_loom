@@ -33,8 +33,7 @@ class KanaEntry {
     character: json['character'] as String,
     script: json['script'] as String,
     romaji: json['romaji'] as String,
-    romajiVariants: (json['romaji_variants'] as List<dynamic>)
-        .cast<String>(),
+    romajiVariants: (json['romaji_variants'] as List<dynamic>).cast<String>(),
     type: json['type'] as String,
     row: json['row'] as String,
     hint: json['hint'] as String,

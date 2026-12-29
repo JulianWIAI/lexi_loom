@@ -63,18 +63,18 @@ class EsMotifPainter extends MotifPainter {
       final double angle = i * math.pi / 2;
       final double petalX = cx + r * math.cos(angle);
       final double petalY = cy + r * math.sin(angle);
-      path.addOval(Rect.fromCenter(
-        center: Offset(petalX, petalY),
-        width: r * 1.0,
-        height: r * 1.0,
-      ));
+      path.addOval(
+        Rect.fromCenter(
+          center: Offset(petalX, petalY),
+          width: r * 1.0,
+          height: r * 1.0,
+        ),
+      );
     }
     // Small center circle.
-    path.addOval(Rect.fromCenter(
-      center: Offset(cx, cy),
-      width: r * 0.4,
-      height: r * 0.4,
-    ));
+    path.addOval(
+      Rect.fromCenter(center: Offset(cx, cy), width: r * 0.4, height: r * 0.4),
+    );
     canvas.drawPath(path, paint);
   }
 }

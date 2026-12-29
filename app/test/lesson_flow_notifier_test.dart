@@ -49,9 +49,8 @@ LessonArgs _args(List<PathWord> words) => LessonArgs(
 );
 
 /// Creates a container with [lessonArgsProvider] overridden.
-ProviderContainer _container(LessonArgs args) => ProviderContainer(
-  overrides: [lessonArgsProvider.overrideWithValue(args)],
-);
+ProviderContainer _container(LessonArgs args) =>
+    ProviderContainer(overrides: [lessonArgsProvider.overrideWithValue(args)]);
 
 // ---------------------------------------------------------------------------
 // Tests
@@ -113,7 +112,9 @@ void main() {
       addTearDown(c.dispose);
       final notifier = c.read(lessonFlowProvider.notifier);
 
-      for (int i = 0; i < words.length; i++) { notifier.advanceLearn(); }
+      for (int i = 0; i < words.length; i++) {
+        notifier.advanceLearn();
+      }
 
       final quiz = c.read(lessonFlowProvider) as LessonQuizzing;
       expect(quiz.queue.length, words.length);
@@ -129,7 +130,9 @@ void main() {
       addTearDown(c.dispose);
       final notifier = c.read(lessonFlowProvider.notifier);
 
-      for (int i = 0; i < words.length; i++) { notifier.advanceLearn(); }
+      for (int i = 0; i < words.length; i++) {
+        notifier.advanceLearn();
+      }
 
       notifier.recordQuizAnswer(SessionAnswer.correct);
       notifier.nextQuizItem();
@@ -145,7 +148,9 @@ void main() {
       addTearDown(c.dispose);
       final notifier = c.read(lessonFlowProvider.notifier);
 
-      for (int i = 0; i < words.length; i++) { notifier.advanceLearn(); }
+      for (int i = 0; i < words.length; i++) {
+        notifier.advanceLearn();
+      }
 
       final int queueBefore =
           (c.read(lessonFlowProvider) as LessonQuizzing).queue.length;
@@ -164,7 +169,9 @@ void main() {
       addTearDown(c.dispose);
       final notifier = c.read(lessonFlowProvider.notifier);
 
-      for (int i = 0; i < words.length; i++) { notifier.advanceLearn(); }
+      for (int i = 0; i < words.length; i++) {
+        notifier.advanceLearn();
+      }
 
       notifier.recordQuizAnswer(SessionAnswer.close);
       notifier.nextQuizItem();
@@ -179,7 +186,9 @@ void main() {
       addTearDown(c.dispose);
       final notifier = c.read(lessonFlowProvider.notifier);
 
-      for (int i = 0; i < words.length; i++) { notifier.advanceLearn(); }
+      for (int i = 0; i < words.length; i++) {
+        notifier.advanceLearn();
+      }
 
       // Answer both words correctly.
       for (int i = 0; i < words.length; i++) {
@@ -199,7 +208,9 @@ void main() {
       addTearDown(c.dispose);
       final notifier = c.read(lessonFlowProvider.notifier);
 
-      for (int i = 0; i < words.length; i++) { notifier.advanceLearn(); }
+      for (int i = 0; i < words.length; i++) {
+        notifier.advanceLearn();
+      }
 
       expect(
         (c.read(lessonFlowProvider) as LessonQuizzing).showingFeedback,

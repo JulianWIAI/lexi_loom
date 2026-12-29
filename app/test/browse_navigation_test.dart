@@ -26,7 +26,10 @@ import 'package:lexi_loom/data/pack_manager.dart';
 import 'package:lexi_loom/data/pack_manager_provider.dart';
 import 'package:lexi_loom/data/settings_providers.dart';
 import 'package:lexi_loom/features/browse/browse_screen.dart';
+import 'package:lexi_loom/features/browse/explore_screen.dart';
+import 'package:lexi_loom/features/browse/frequency_level_screen.dart';
 import 'package:lexi_loom/features/browse/headword_tile.dart';
+import 'package:lexi_loom/features/browse/letter_rail.dart';
 import 'package:lexi_loom/features/word_detail/word_detail_args.dart';
 import 'package:lexi_loom/features/word_detail/word_detail_screen.dart';
 import 'package:lexi_loom/l10n/app_localizations.dart';
@@ -41,13 +44,25 @@ import 'fixtures/stub_pack_manager.dart';
 /// needed for the round-trip navigation tests.
 ///
 /// Skips the splash flow so tests do not depend on async pack initialisation.
-GoRouter _makeTestRouter() => GoRouter(
-  initialLocation: '/browse',
+GoRouter _makeTestRouter({String initialLocation = '/browse'}) => GoRouter(
+  initialLocation: initialLocation,
   routes: [
+    GoRoute(
+      path: '/explore',
+      name: kRouteExplore,
+      builder: (_, _) => const ExploreScreen(),
+    ),
     GoRoute(
       path: '/browse',
       name: kRouteBrowse,
       builder: (context, state) => const BrowseScreen(),
+    ),
+    GoRoute(
+      path: '/browse-level/:level',
+      name: kRouteFrequencyLevel,
+      builder: (_, state) => FrequencyLevelScreen(
+        level: int.parse(state.pathParameters['level']!),
+      ),
     ),
     GoRoute(
       path: '/word-detail',
@@ -86,6 +101,160 @@ void main() {
     packDe.close();
     packEn.close();
     baseDb.close();
+  });
+
+  testWidgets('search submission commits immediately and clearing unfocuses', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
+          ...fakeUserRepoOverrides(),
+        ],
+        child: MaterialApp.router(
+          routerConfig: _makeTestRouter(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+    await tester.enterText(find.byType(TextField), 'bank');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(10, 590));
+    await tester.pump();
+    var field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.focusNode!.hasFocus, isFalse);
+    expect(field.controller!.text, 'bank');
+    await tester.enterText(find.byType(TextField), 'ban');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.textInputAction, TextInputAction.search);
+    expect(field.focusNode!.hasFocus, isFalse);
+    expect(field.controller!.text, 'ban');
+    expect(find.text('bank'), findsWidgets);
+    await tester.tap(find.byIcon(Icons.clear));
+    await tester.pumpAndSettle();
+    expect(field.controller!.text, isEmpty);
+    expect(field.focusNode!.hasFocus, isFalse);
+    expect(find.byType(LetterRail), findsOneWidget);
+  });
+
+  testWidgets('letter jump loads a section beyond the first page', (
+    tester,
+  ) async {
+    for (var i = 0; i < 60; i++) {
+      final word = 'aaa${i.toString().padLeft(3, '0')}';
+      packEn.execute(
+        'INSERT INTO lemma(text, text_sort, text_unaccented, pos, freq_rank, is_core) VALUES (?, ?, ?, ?, ?, 1)',
+        [word, word, word, 'noun', 1],
+      );
+    }
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
+          ...fakeUserRepoOverrides(),
+        ],
+        child: MaterialApp.router(
+          routerConfig: _makeTestRouter(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+    expect(find.text('car'), findsNothing);
+    await tester.tap(
+      find.descendant(of: find.byType(LetterRail), matching: find.text('C')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('car'), findsOneWidget);
+    expect(
+      tester.widget<LetterRail>(find.byType(LetterRail)).activeLetter,
+      'c',
+    );
+  });
+
+  testWidgets('letter jumps follow Unicode pack sort keys', (tester) async {
+    packEn.execute('DELETE FROM lemma');
+    final keys = ['a', 'д', 'あ', '中', '한', '𠀀'];
+    for (final key in keys) {
+      packEn.execute(
+        'INSERT INTO lemma(text, text_sort, text_unaccented, pos, freq_rank, is_core) VALUES (?, ?, ?, ?, ?, 1)',
+        ['$key-word', '$key-word', '$key-word', 'noun', 1],
+      );
+    }
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
+          ...fakeUserRepoOverrides(),
+        ],
+        child: MaterialApp.router(
+          routerConfig: _makeTestRouter(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+    for (final key in keys) {
+      await tester.tap(
+        find.descendant(
+          of: find.byType(LetterRail),
+          matching: find.text(key.toUpperCase()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('$key-word'), findsOneWidget);
+      expect(
+        tester.widget<LetterRail>(find.byType(LetterRail)).activeLetter,
+        key,
+      );
+    }
+  });
+
+  testWidgets('Most Common cards open their own rank bands', (tester) async {
+    packEn.execute("UPDATE lemma SET freq_rank = 500 WHERE text = 'car'");
+    packEn.execute("UPDATE lemma SET freq_rank = 501 WHERE text = 'book'");
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          packManagerProvider.overrideWith(() => StubPackManagerNotifier(pm)),
+          ...fakeUserRepoOverrides(),
+        ],
+        child: MaterialApp.router(
+          routerConfig: _makeTestRouter(initialLocation: '/explore'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+    await tester.tap(find.text('Level 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Level 1 · 1–500'), findsOneWidget);
+    final tiles1 = tester.widgetList<HeadwordTile>(find.byType(HeadwordTile));
+    expect(tiles1, isNotEmpty);
+    expect(tiles1.every((tile) => tile.headword.freqRank! <= 500), isTrue);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Level 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('Level 2 · 501–1000'), findsOneWidget);
+    final tiles2 = tester.widgetList<HeadwordTile>(find.byType(HeadwordTile));
+    expect(tiles2, isNotEmpty);
+    expect(
+      tiles2.every(
+        (tile) =>
+            tile.headword.freqRank! >= 501 && tile.headword.freqRank! <= 1000,
+      ),
+      isTrue,
+    );
   });
 
   // ── A1: Back button ─────────────────────────────────────────────────────────

@@ -41,6 +41,7 @@ import '../../data/user_database_provider.dart';
 import '../../services/settings_service.dart';
 import '../../services/srs_service.dart';
 import '../../services/typing_comparator.dart';
+import 'mixed_mode_planner.dart';
 import 'practice_session_args.dart';
 import 'practice_session_state.dart';
 import 'session_item.dart';
@@ -94,16 +95,7 @@ class PracticeSessionNotifier extends AsyncNotifier<PracticeSessionState> {
     // Load all entries of the same language to populate choice distractors.
     final allEntries = await repo.watchAll(language: args.language).first;
 
-    final items = entries
-        .map(
-          (e) => SessionItem(
-            entry: e,
-            choiceOptions: mode == kPracticeModeChoice
-                ? _pickChoiceOptions(e, allEntries)
-                : const [],
-          ),
-        )
-        .toList();
+    final items = _buildItems(entries, allEntries, mode, direction);
 
     return PracticeSessionState(
       items: List.unmodifiable(items),
@@ -316,16 +308,13 @@ class PracticeSessionNotifier extends AsyncNotifier<PracticeSessionState> {
         }
       }
 
-      final List<SessionItem> nextItems = nextEntries
-          .map(
-            (entry) => SessionItem(
-              entry: entry,
-              choiceOptions: s.mode == kPracticeModeChoice
-                  ? _pickChoiceOptions(entry, s.allEntries)
-                  : const [],
-            ),
-          )
-          .toList();
+      final List<SessionItem> nextItems = _buildItems(
+        nextEntries,
+        s.allEntries,
+        s.mode,
+        s.direction,
+        previousMode: s.items.isEmpty ? null : s.items.last.mode,
+      );
       state = AsyncData(
         s.copyWith(
           items: List.unmodifiable(nextItems),
@@ -342,6 +331,37 @@ class PracticeSessionNotifier extends AsyncNotifier<PracticeSessionState> {
   }
 
   // ── Private helpers ─────────────────────────────────────────────────────────
+
+  /// Wraps [entries] in [SessionItem]s for [mode].
+  ///
+  /// Choice options are computed for choice and mixed sessions.  In a mixed
+  /// session every item also gets a randomly planned concrete mode.
+  List<SessionItem> _buildItems(
+    List<VocabEntry> entries,
+    List<VocabEntry> allEntries,
+    String mode,
+    String direction, {
+    String? previousMode,
+  }) {
+    final bool needsOptions =
+        mode == kPracticeModeChoice || mode == kPracticeModeMixed;
+    final List<SessionItem> items = entries
+        .map(
+          (e) => SessionItem(
+            entry: e,
+            choiceOptions: needsOptions
+                ? _pickChoiceOptions(e, allEntries)
+                : const [],
+          ),
+        )
+        .toList();
+    if (mode != kPracticeModeMixed) return items;
+    return MixedModePlanner().plan(
+      items,
+      direction,
+      previousMode: previousMode,
+    );
+  }
 
   /// Applies an SRS update and updates the items list.
   ///

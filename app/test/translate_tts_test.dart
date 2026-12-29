@@ -21,9 +21,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 import 'package:lexi_loom/core/constants.dart';
+import 'package:lexi_loom/data/headword_romanization_provider.dart';
 import 'package:lexi_loom/data/lemma_repository_provider.dart';
+import 'package:lexi_loom/data/repositories/sqlite_lemma_repository.dart';
 import 'package:lexi_loom/features/translate/translate_screen.dart';
 import 'package:lexi_loom/l10n/app_localizations.dart';
 import 'package:lexi_loom/services/language_identification_service.dart';
@@ -46,10 +49,15 @@ Future<FakeTtsService> _pumpTranslate(
   FakeTranslationService? translationService,
   LanguageIdentificationService? languageIdentificationService,
   String? japaneseDisplayMode,
+  String? scriptDisplayMode,
+  SqliteLemmaRepository? russianRepository,
 }) async {
   final Map<String, Object> initialValues = {};
   if (japaneseDisplayMode != null) {
     initialValues[kPrefJapaneseDisplay] = japaneseDisplayMode;
+  }
+  if (scriptDisplayMode != null) {
+    initialValues[kPrefScriptDisplay] = scriptDisplayMode;
   }
   SharedPreferences.setMockInitialValues(initialValues);
   final FakeTtsService tts = FakeTtsService(
@@ -66,8 +74,18 @@ Future<FakeTtsService> _pumpTranslate(
         languageIdentificationServiceProvider.overrideWithValue(
           languageIdentificationService,
         ),
+        if (russianRepository != null)
+          lemmaRepositoryProvider('ru').overrideWithValue(russianRepository),
         headwordReadingProvider((text: '猫', langCode: 'ja'))
             .overrideWith((ref) async => 'ねこ'),
+        headwordRomanizationProvider((text: '你好', langCode: 'zh'))
+            .overrideWith((ref) async => 'nǐ hǎo'),
+        headwordRomanizationProvider((text: '안녕하세요', langCode: 'ko'))
+            .overrideWith((ref) async => 'annyeonghaseyo'),
+        headwordRomanizationProvider((text: 'xin chào', langCode: 'vi'))
+            .overrideWith((ref) async => 'xin chao'),
+        headwordRomanizationProvider((text: 'привет', langCode: 'ru'))
+            .overrideWith((ref) async => 'privet'),
       ],
       child: const MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -130,6 +148,90 @@ void main() {
       await tester.pump();
 
       expect(tts.lastLang, 'de');
+    });
+
+    testWidgets('slow speech toggle exposes its active state and rate', (
+      tester,
+    ) async {
+      final FakeTtsService tts = await _pumpTranslate(tester);
+      await tester.enterText(find.byType(TextField), 'Hello');
+      await tester.pump();
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('translate-slow-speed-source')),
+      );
+      await tester.pumpAndSettle();
+      final IconButton selected = tester.widget<IconButton>(
+        find.byKey(const ValueKey<String>('translate-slow-speed-source')),
+      );
+      expect(selected.isSelected, isTrue);
+      expect(find.byTooltip('Slow speech on'), findsWidgets);
+
+      await tester.tap(find.byIcon(Icons.volume_up_outlined).first);
+      await tester.pump();
+      expect(tts.lastRate, kTranslateSlowTtsRate);
+    });
+
+    testWidgets('result menu can clear only the current output', (
+      tester,
+    ) async {
+      await _pumpTranslate(tester);
+      await tester.enterText(find.byType(TextField), 'Hello');
+      await tester.tap(find.widgetWithText(FilledButton, 'Translate'));
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+      expect(find.text('translated:Hello'), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('translation-result-actions')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Copy'), findsOneWidget);
+      expect(find.text('Reverse languages'), findsOneWidget);
+      await tester.tap(find.text('Clear result'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('translated:Hello'), findsNothing);
+      expect(find.text('Hello'), findsOneWidget);
+    });
+
+    testWidgets('header script pill changes output mode without clearing it', (
+      tester,
+    ) async {
+      await _pumpTranslate(
+        tester,
+        translationService: FakeTranslationService(translationResult: '你好'),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey<String>('language-picker-target')),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('language-picker-search')),
+        'zh',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('中文').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'hello');
+      await tester.tap(find.widgetWithText(FilledButton, 'Translate'));
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+      expect(find.text('你好'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Change script display'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Latin').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('nǐ hǎo'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller?.text,
+        'hello',
+      );
+      expect(
+        find.byKey(const ValueKey<String>('translation-result-actions')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
     });
   });
 
@@ -342,6 +444,131 @@ void main() {
         findsOneWidget,
       );
     });
+  });
+
+  group('Script display in translation output', () {
+    const List<({String code, String name, String native, String latin})>
+    outputs = [
+      (code: 'zh', name: '中文', native: '你好', latin: 'nǐ hǎo'),
+      (code: 'ko', name: '한국어', native: '안녕하세요', latin: 'annyeonghaseyo'),
+      (code: 'vi', name: 'Tiếng Việt', native: 'xin chào', latin: 'xin chao'),
+      (code: 'ru', name: 'Русский', native: 'привет', latin: 'privet'),
+    ];
+
+    for (final output in outputs) {
+      testWidgets('Both mode shows native and Latin for ${output.code}', (
+        tester,
+      ) async {
+        await _pumpTranslate(
+          tester,
+          translationService: FakeTranslationService(
+            translationResult: output.native,
+          ),
+          scriptDisplayMode: kScriptDisplayBoth,
+        );
+        await _selectTargetLanguage(tester, output.name, search: output.code);
+        await tester.enterText(find.byType(TextField), 'hello');
+        await tester.tap(find.widgetWithText(FilledButton, 'Translate'));
+        await tester.pumpAndSettle(const Duration(seconds: 3));
+
+        expect(find.text(output.native), findsOneWidget);
+        expect(find.text(output.latin), findsOneWidget);
+      });
+    }
+
+    testWidgets('Latin mode displays only the exact Chinese reading', (
+      tester,
+    ) async {
+      await _pumpTranslate(
+        tester,
+        translationService: FakeTranslationService(translationResult: '你好'),
+        scriptDisplayMode: kScriptDisplayLatin,
+      );
+      await _selectTargetLanguage(tester, '中文', search: 'zh');
+      await tester.enterText(find.byType(TextField), 'hello');
+      await tester.tap(find.widgetWithText(FilledButton, 'Translate'));
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+
+      expect(find.text('nǐ hǎo'), findsOneWidget);
+      expect(find.text('你好'), findsNothing);
+    });
+
+    testWidgets('Native mode displays only the Chinese headword', (
+      tester,
+    ) async {
+      await _pumpTranslate(
+        tester,
+        translationService: FakeTranslationService(translationResult: '你好'),
+        scriptDisplayMode: kScriptDisplayNative,
+      );
+      await _selectTargetLanguage(tester, '中文', search: 'zh');
+      await tester.enterText(find.byType(TextField), 'hello');
+      await tester.tap(find.widgetWithText(FilledButton, 'Translate'));
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+
+      expect(find.text('你好'), findsOneWidget);
+      expect(find.text('nǐ hǎo'), findsNothing);
+    });
+
+    for (final String mode in [
+      kScriptDisplayNative,
+      kScriptDisplayLatin,
+      kScriptDisplayBoth,
+    ]) {
+      testWidgets(
+        'Russian output resolves case and stress marks in $mode mode',
+        (tester) async {
+          final Database database = sqlite3.openInMemory();
+          addTearDown(database.close);
+          // Create only the lemma columns used by the romanization provider.
+          database.execute('''
+            CREATE TABLE lemma(
+              id INTEGER PRIMARY KEY,
+              text TEXT NOT NULL,
+              text_unaccented TEXT NOT NULL,
+              romaji TEXT,
+              pos TEXT,
+              freq_rank INTEGER
+            )
+          ''');
+          // Seed one Russian headword with the stored Latin reading.
+          database.execute('''
+            INSERT INTO lemma(
+              text, text_unaccented, romaji, pos, freq_rank
+            )
+            VALUES('привет', 'привет', 'privet', 'noun', 1)
+          ''');
+          const String native = 'ПРИВЕ\u0301Т';
+
+          await _pumpTranslate(
+            tester,
+            translationService: FakeTranslationService(
+              translationResult: native,
+            ),
+            scriptDisplayMode: mode,
+            russianRepository: SqliteLemmaRepository(
+              database,
+              languageCode: 'ru',
+            ),
+          );
+          await _selectTargetLanguage(tester, 'Русский', search: 'ru');
+          await tester.enterText(find.byType(TextField), 'hello');
+          await tester.tap(find.widgetWithText(FilledButton, 'Translate'));
+          await tester.pumpAndSettle(const Duration(seconds: 3));
+
+          if (mode == kScriptDisplayNative) {
+            expect(find.text(native), findsOneWidget);
+            expect(find.text('privet'), findsNothing);
+          } else if (mode == kScriptDisplayLatin) {
+            expect(find.text('privet'), findsOneWidget);
+            expect(find.text(native), findsNothing);
+          } else {
+            expect(find.text(native), findsOneWidget);
+            expect(find.text('privet'), findsOneWidget);
+          }
+        },
+      );
+    }
   });
 
   group('Japanese Translate support', () {
@@ -582,7 +809,7 @@ void main() {
       });
     });
 
-    testWidgets('target selector displays Japanese output with its reading', (
+    testWidgets('legacy kanji mode migrates to native-only display', (
       tester,
     ) async {
       final FakeTranslationService svc = FakeTranslationService(
@@ -602,10 +829,12 @@ void main() {
 
       expect(svc.lastTo, 'ja');
       expect(find.text('猫'), findsOneWidget);
-      expect(find.text('ねこ'), findsOneWidget);
+      expect(find.text('ねこ'), findsNothing);
     });
 
-    testWidgets('kana plus romaji display omits kanji', (tester) async {
+    testWidgets('legacy kana-plus-romaji mode migrates to native plus Latin', (
+      tester,
+    ) async {
       final FakeTranslationService svc = FakeTranslationService(
         translationResult: '猫',
       );
@@ -619,9 +848,9 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Translate'));
       await tester.pumpAndSettle(const Duration(seconds: 3));
 
-      expect(find.text('ねこ'), findsOneWidget);
+      expect(find.text('猫'), findsOneWidget);
       expect(find.text('neko'), findsOneWidget);
-      expect(find.text('猫'), findsNothing);
+      expect(find.text('ねこ'), findsNothing);
     });
 
     testWidgets('romaji-only display hides kanji and kana', (tester) async {

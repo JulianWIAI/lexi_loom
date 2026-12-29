@@ -63,18 +63,28 @@ LearningPath _buildFixturePath() {
             key: 'body',
             name: 'Body',
             categoryKey: 'body',
-            lessons: [
-              PathLesson(index: 0, unitName: 'Body', words: bodyWords),
-            ],
+            lessons: [PathLesson(index: 0, unitName: 'Body', words: bodyWords)],
           ),
           PathUnit(
             key: 'everyday',
             name: 'Everyday words',
             categoryKey: null,
             lessons: [
-              PathLesson(index: 0, unitName: 'Everyday words', words: everydayWords.sublist(0, 10)),
-              PathLesson(index: 1, unitName: 'Everyday words', words: everydayWords.sublist(10, 20)),
-              PathLesson(index: 2, unitName: 'Everyday words', words: everydayWords.sublist(20, 30)),
+              PathLesson(
+                index: 0,
+                unitName: 'Everyday words',
+                words: everydayWords.sublist(0, 10),
+              ),
+              PathLesson(
+                index: 1,
+                unitName: 'Everyday words',
+                words: everydayWords.sublist(10, 20),
+              ),
+              PathLesson(
+                index: 2,
+                unitName: 'Everyday words',
+                words: everydayWords.sublist(20, 30),
+              ),
             ],
           ),
         ],
@@ -107,9 +117,7 @@ Future<void> _pumpWindingView(
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: MediaQuery(
-          data: MediaQueryData(
-            textScaler: TextScaler.linear(textScaleFactor),
-          ),
+          data: MediaQueryData(textScaler: TextScaler.linear(textScaleFactor)),
           child: SingleChildScrollView(
             child: SizedBox(
               width: 360, // simulated narrow phone width
@@ -139,20 +147,18 @@ void main() {
   group('PathWindingView', () {
     // ── layout / overflow ──────────────────────────────────────────────────
 
-    testWidgets('T1 — renders without overflow at textScale 1.0',
-        (tester) async {
+    testWidgets('T1 — renders without overflow at textScale 1.0', (
+      tester,
+    ) async {
       await _pumpWindingView(tester, path: fixturePath);
       // A FlutterError for overflow would surface here via takeException.
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('T2 — renders without overflow at textScale 1.3',
-        (tester) async {
-      await _pumpWindingView(
-        tester,
-        path: fixturePath,
-        textScaleFactor: 1.3,
-      );
+    testWidgets('T2 — renders without overflow at textScale 1.3', (
+      tester,
+    ) async {
+      await _pumpWindingView(tester, path: fixturePath, textScaleFactor: 1.3);
       expect(tester.takeException(), isNull);
     });
 
@@ -175,11 +181,7 @@ void main() {
         unitKey: 'body',
         lessonIndex: 0,
       );
-      await _pumpWindingView(
-        tester,
-        path: fixturePath,
-        completed: {doneKey},
-      );
+      await _pumpWindingView(tester, path: fixturePath, completed: {doneKey});
       expect(find.byIcon(Icons.check_rounded), findsOneWidget);
     });
 
@@ -189,8 +191,9 @@ void main() {
       expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
     });
 
-    testWidgets('T6 — not-started lessons show their lesson number',
-        (tester) async {
+    testWidgets('T6 — not-started lessons show their lesson number', (
+      tester,
+    ) async {
       // Use 'free' mode so no lessons are locked — in guided mode with nothing
       // completed all lessons except the first are locked and show a lock icon
       // instead of their number.  'free' mode disables locking so we can verify
@@ -209,21 +212,39 @@ void main() {
       );
     });
 
-    testWidgets('T8 — trophy lights up when all lessons in level are complete',
-        (tester) async {
-      final Set<LessonKey> allDone = {
-        const LessonKey(language: 'de', level: 1, unitKey: 'body', lessonIndex: 0),
-        const LessonKey(language: 'de', level: 1, unitKey: 'everyday', lessonIndex: 0),
-        const LessonKey(language: 'de', level: 1, unitKey: 'everyday', lessonIndex: 1),
-        const LessonKey(language: 'de', level: 1, unitKey: 'everyday', lessonIndex: 2),
-      };
-      await _pumpWindingView(
-        tester,
-        path: fixturePath,
-        completed: allDone,
-      );
-      // Lit trophy uses emoji_events_rounded (filled).
-      expect(find.byIcon(Icons.emoji_events_rounded), findsOneWidget);
-    });
+    testWidgets(
+      'T8 — trophy lights up when all lessons in level are complete',
+      (tester) async {
+        final Set<LessonKey> allDone = {
+          const LessonKey(
+            language: 'de',
+            level: 1,
+            unitKey: 'body',
+            lessonIndex: 0,
+          ),
+          const LessonKey(
+            language: 'de',
+            level: 1,
+            unitKey: 'everyday',
+            lessonIndex: 0,
+          ),
+          const LessonKey(
+            language: 'de',
+            level: 1,
+            unitKey: 'everyday',
+            lessonIndex: 1,
+          ),
+          const LessonKey(
+            language: 'de',
+            level: 1,
+            unitKey: 'everyday',
+            lessonIndex: 2,
+          ),
+        };
+        await _pumpWindingView(tester, path: fixturePath, completed: allDone);
+        // Lit trophy uses emoji_events_rounded (filled).
+        expect(find.byIcon(Icons.emoji_events_rounded), findsOneWidget);
+      },
+    );
   });
 }

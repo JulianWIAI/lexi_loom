@@ -59,8 +59,18 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(
+      tester.takeException(),
+      isNull,
+      reason: 'Path tile must render before opening the save sheet.',
+    );
     await tester.tap(find.byTooltip('Save unit as study list'));
     await tester.pumpAndSettle();
+    expect(
+      tester.takeException(),
+      isNull,
+      reason: 'Save sheet must render before the keyboard opens.',
+    );
 
     tester.view.viewInsets = const FakeViewPadding(bottom: 280);
     await tester.pumpAndSettle();

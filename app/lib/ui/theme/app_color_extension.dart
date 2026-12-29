@@ -45,19 +45,19 @@ class AppColorExtension extends ThemeExtension<AppColorExtension> {
 
   /// Light mode defaults.
   static const AppColorExtension light = AppColorExtension(
-    gold: Color(0xFFE9B44C),          // kGold
+    gold: Color(0xFFE9B44C), // kGold
     practiceCorrect: Color(0xFF2E7D32),
     practiceOnCorrect: Color(0xFFFFFFFF),
-    practiceWrong: Color(0xFFB02A3A),  // kGarnet
+    practiceWrong: Color(0xFFB02A3A), // kGarnet
     practiceOnWrong: Color(0xFFFFFFFF),
   );
 
   /// Dark mode defaults — gold reads well on dark surfaces; no adjustment.
   static const AppColorExtension dark = AppColorExtension(
-    gold: Color(0xFFE9B44C),          // kGold
+    gold: Color(0xFFE9B44C), // kGold
     practiceCorrect: Color(0xFF2E7D32),
     practiceOnCorrect: Color(0xFFFFFFFF),
-    practiceWrong: Color(0xFFB02A3A),  // kGarnet
+    practiceWrong: Color(0xFFB02A3A), // kGarnet
     practiceOnWrong: Color(0xFFFFFFFF),
   );
 
@@ -82,11 +82,13 @@ class AppColorExtension extends ThemeExtension<AppColorExtension> {
     return AppColorExtension(
       gold: Color.lerp(gold, other.gold, t)!,
       practiceCorrect: Color.lerp(practiceCorrect, other.practiceCorrect, t)!,
-      practiceOnCorrect:
-          Color.lerp(practiceOnCorrect, other.practiceOnCorrect, t)!,
+      practiceOnCorrect: Color.lerp(
+        practiceOnCorrect,
+        other.practiceOnCorrect,
+        t,
+      )!,
       practiceWrong: Color.lerp(practiceWrong, other.practiceWrong, t)!,
-      practiceOnWrong:
-          Color.lerp(practiceOnWrong, other.practiceOnWrong, t)!,
+      practiceOnWrong: Color.lerp(practiceOnWrong, other.practiceOnWrong, t)!,
     );
   }
 }

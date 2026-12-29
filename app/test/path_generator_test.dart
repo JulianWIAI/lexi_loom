@@ -92,27 +92,29 @@ void main() {
 
     // ── deduplication ──────────────────────────────────────────────────────
 
-    test('deduplicates headwords by text (case-insensitive), keeps lower rank',
-        () {
-      final words = [
-        _w('Bank', 100, pos: 'noun', catKey: 'finance'),
-        _w('bank', 200, pos: 'noun'), // same word, higher rank → discarded
-      ];
-      final path = PathGenerator.generate(language: 'de', words: words);
-      // Only one "bank" headword with rank 100 (the lower rank).
-      final allTexts = path.levels
-          .expand((l) => l.units)
-          .expand((u) => u.lessons)
-          .expand((l) => l.words)
-          .map((w) => w.text.toLowerCase())
-          .toList();
-      expect(allTexts.length, 1);
-      expect(allTexts.first, 'bank');
-      expect(
-        path.levels.first.units.first.lessons.first.words.first.freqRank,
-        100,
-      );
-    });
+    test(
+      'deduplicates headwords by text (case-insensitive), keeps lower rank',
+      () {
+        final words = [
+          _w('Bank', 100, pos: 'noun', catKey: 'finance'),
+          _w('bank', 200, pos: 'noun'), // same word, higher rank → discarded
+        ];
+        final path = PathGenerator.generate(language: 'de', words: words);
+        // Only one "bank" headword with rank 100 (the lower rank).
+        final allTexts = path.levels
+            .expand((l) => l.units)
+            .expand((u) => u.lessons)
+            .expand((l) => l.words)
+            .map((w) => w.text.toLowerCase())
+            .toList();
+        expect(allTexts.length, 1);
+        expect(allTexts.first, 'bank');
+        expect(
+          path.levels.first.units.first.lessons.first.words.first.freqRank,
+          100,
+        );
+      },
+    );
 
     // ── level assignment ───────────────────────────────────────────────────
 
@@ -126,25 +128,24 @@ void main() {
 
     test('words spanning ranks 1–1000 produce two levels (1 and 2)', () {
       // Rank 1 → level 1 (1–500); rank 501 → level 2 (501–1000).
-      final words = [
-        _w('a', 1),
-        _w('b', 501),
-      ];
+      final words = [_w('a', 1), _w('b', 501)];
       final path = PathGenerator.generate(language: 'de', words: words);
       expect(path.levels.length, 2);
       expect(path.levels[0].number, 1);
       expect(path.levels[1].number, 2);
     });
 
-    test('words spanning three consecutive 500-word bands produce three levels',
-        () {
-      final words = [_w('a', 1), _w('b', 501), _w('c', 1001)];
-      final path = PathGenerator.generate(language: 'de', words: words);
-      expect(path.levels.length, 3);
-      expect(path.levels[0].number, 1);
-      expect(path.levels[1].number, 2);
-      expect(path.levels[2].number, 3);
-    });
+    test(
+      'words spanning three consecutive 500-word bands produce three levels',
+      () {
+        final words = [_w('a', 1), _w('b', 501), _w('c', 1001)];
+        final path = PathGenerator.generate(language: 'de', words: words);
+        expect(path.levels.length, 3);
+        expect(path.levels[0].number, 1);
+        expect(path.levels[1].number, 2);
+        expect(path.levels[2].number, 3);
+      },
+    );
 
     test('level beyond levelCount is ignored', () {
       // With kPathLevelCount = 6 and kPathLevelBandSize = 500, rank 3001
@@ -154,15 +155,17 @@ void main() {
       expect(path.levels.length, 1); // only level 1 has words
     });
 
-    test('empty levels are skipped (no level emitted for a band with no words)',
-        () {
-      // Ranks 1 and 1001 → levels 1 (1–500) and 3 (1001–1500); level 2 empty.
-      final words = [_w('a', 1), _w('c', 1001)];
-      final path = PathGenerator.generate(language: 'de', words: words);
-      expect(path.levels.length, 2);
-      expect(path.levels[0].number, 1);
-      expect(path.levels[1].number, 3); // level 2 (501–1000) is skipped
-    });
+    test(
+      'empty levels are skipped (no level emitted for a band with no words)',
+      () {
+        // Ranks 1 and 1001 → levels 1 (1–500) and 3 (1001–1500); level 2 empty.
+        final words = [_w('a', 1), _w('c', 1001)];
+        final path = PathGenerator.generate(language: 'de', words: words);
+        expect(path.levels.length, 2);
+        expect(path.levels[0].number, 1);
+        expect(path.levels[1].number, 3); // level 2 (501–1000) is skipped
+      },
+    );
 
     // ── Basics unit ────────────────────────────────────────────────────────
 
@@ -207,8 +210,7 @@ void main() {
       // 10 words per category to avoid merge.
       final words = [
         for (int i = 0; i < 10; i++) _w('body$i', i + 1, catKey: 'body'),
-        for (int i = 0; i < 10; i++)
-          _w('animal$i', i + 11, catKey: 'animals'),
+        for (int i = 0; i < 10; i++) _w('animal$i', i + 11, catKey: 'animals'),
       ];
       final path = PathGenerator.generate(language: 'de', words: words);
       final unitKeys = path.levels.first.units.map((u) => u.key).toList();
@@ -251,39 +253,45 @@ void main() {
     // ── small-unit merging ─────────────────────────────────────────────────
 
     test(
-        'unit with fewer than lessonSize words is merged into the next unit',
-        () {
-      // 'aaa' has 3 words (< 10) → should merge into 'bbb' (12 words total).
-      // 'bbb' has 10 words, so after receiving 3 from 'aaa' it has 13 → 2 lessons.
-      final words = [
-        for (int i = 0; i < 3; i++) _w('aaa$i', i + 1, catKey: 'aaa'),
-        for (int i = 0; i < 10; i++) _w('bbb$i', i + 10, catKey: 'bbb'),
-      ];
-      final path = PathGenerator.generate(language: 'de', words: words);
-      final units = path.levels.first.units;
-      // 'aaa' disappears; 'bbb' absorbs all 13 words.
-      expect(units.any((u) => u.key == 'aaa'), isFalse);
-      expect(units.any((u) => u.key == 'bbb'), isTrue);
-      final bbb = units.firstWhere((u) => u.key == 'bbb');
-      expect(bbb.wordCount, 13);
-    });
+      'unit with fewer than lessonSize words is merged into the next unit',
+      () {
+        // 'aaa' has 3 words (< 10) → should merge into 'bbb' (12 words total).
+        // 'bbb' has 10 words, so after receiving 3 from 'aaa' it has 13 → 2 lessons.
+        final words = [
+          for (int i = 0; i < 3; i++) _w('aaa$i', i + 1, catKey: 'aaa'),
+          for (int i = 0; i < 10; i++) _w('bbb$i', i + 10, catKey: 'bbb'),
+        ];
+        final path = PathGenerator.generate(language: 'de', words: words);
+        final units = path.levels.first.units;
+        // 'aaa' disappears; 'bbb' absorbs all 13 words.
+        expect(units.any((u) => u.key == 'aaa'), isFalse);
+        expect(units.any((u) => u.key == 'bbb'), isTrue);
+        final bbb = units.firstWhere((u) => u.key == 'bbb');
+        expect(bbb.wordCount, 13);
+      },
+    );
 
-    test('merged unit retains frequency-rank order across both source buckets',
-        () {
-      // 'aaa' has 2 words at ranks 5 and 15; 'bbb' has 10 words at ranks 1–4
-      // and 6–11.  After merging 'aaa' into 'bbb' the combined 12 words
-      // must be sorted by rank.
-      final words = [
-        _w('aaa0', 5, catKey: 'aaa'),
-        _w('aaa1', 15, catKey: 'aaa'),
-        for (int i = 0; i < 4; i++) _w('bbb${i}a', i + 1, catKey: 'bbb'),
-        for (int i = 0; i < 6; i++) _w('bbb${i}b', i + 6, catKey: 'bbb'),
-      ];
-      final path = PathGenerator.generate(language: 'de', words: words);
-      final bbb = path.levels.first.units.firstWhere((u) => u.key == 'bbb');
-      final allRanks = bbb.lessons.expand((l) => l.words).map((w) => w.freqRank).toList();
-      expect(allRanks, equals([...allRanks]..sort()));
-    });
+    test(
+      'merged unit retains frequency-rank order across both source buckets',
+      () {
+        // 'aaa' has 2 words at ranks 5 and 15; 'bbb' has 10 words at ranks 1–4
+        // and 6–11.  After merging 'aaa' into 'bbb' the combined 12 words
+        // must be sorted by rank.
+        final words = [
+          _w('aaa0', 5, catKey: 'aaa'),
+          _w('aaa1', 15, catKey: 'aaa'),
+          for (int i = 0; i < 4; i++) _w('bbb${i}a', i + 1, catKey: 'bbb'),
+          for (int i = 0; i < 6; i++) _w('bbb${i}b', i + 6, catKey: 'bbb'),
+        ];
+        final path = PathGenerator.generate(language: 'de', words: words);
+        final bbb = path.levels.first.units.firstWhere((u) => u.key == 'bbb');
+        final allRanks = bbb.lessons
+            .expand((l) => l.words)
+            .map((w) => w.freqRank)
+            .toList();
+        expect(allRanks, equals([...allRanks]..sort()));
+      },
+    );
 
     test('chain of small units collapses: each absorbs the next until large enough', () {
       // All three single-word category units are < 10 → they chain-merge until
@@ -309,24 +317,26 @@ void main() {
       expect(units.firstWhere((u) => u.key == 'cc').wordCount, 4);
     });
 
-    test('last small category unit merges into Everyday when no next unit exists',
-        () {
-      // 'body' has 3 words (< 10), and it is the only category unit → no next
-      // bucket → its words spill into Everyday.
-      final words = [
-        for (int i = 0; i < 3; i++) _w('body$i', i + 1, catKey: 'body'),
-        for (int i = 0; i < 10; i++) _w('everyday$i', i + 10), // uncategorised
-      ];
-      final path = PathGenerator.generate(language: 'de', words: words);
-      final units = path.levels.first.units;
-      // 'body' vanishes; Everyday absorbs the 3 words (total = 13).
-      expect(units.any((u) => u.key == 'body'), isFalse);
-      final everyday = units.firstWhere((u) => u.key == kPathEverydayUnitKey);
-      expect(everyday.wordCount, 13);
-    });
+    test(
+      'last small category unit merges into Everyday when no next unit exists',
+      () {
+        // 'body' has 3 words (< 10), and it is the only category unit → no next
+        // bucket → its words spill into Everyday.
+        final words = [
+          for (int i = 0; i < 3; i++) _w('body$i', i + 1, catKey: 'body'),
+          for (int i = 0; i < 10; i++)
+            _w('everyday$i', i + 10), // uncategorised
+        ];
+        final path = PathGenerator.generate(language: 'de', words: words);
+        final units = path.levels.first.units;
+        // 'body' vanishes; Everyday absorbs the 3 words (total = 13).
+        expect(units.any((u) => u.key == 'body'), isFalse);
+        final everyday = units.firstWhere((u) => u.key == kPathEverydayUnitKey);
+        expect(everyday.wordCount, 13);
+      },
+    );
 
-    test('Everyday unit itself is never merged (stays even with < lessonSize words)',
-        () {
+    test('Everyday unit itself is never merged (stays even with < lessonSize words)', () {
       // Everyday has 2 words; no next unit → stays as a single partial lesson.
       final words = [
         for (int i = 0; i < 10; i++) _w('body$i', i + 1, catKey: 'body'),
@@ -423,8 +433,7 @@ void main() {
 
     // ── 500-word level fixture ─────────────────────────────────────────────
 
-    test('500-word level with 15 category units produces correct lesson count',
-        () {
+    test('500-word level with 15 category units produces correct lesson count', () {
       // Simulate a realistic level 1: 15 categories × 33 words each = 495 words
       // + 5 uncategorised = 500 total.  Each unit has 33 words → 4 lessons
       // (10+10+10+3).  Everyday has 5 words < 10 and is never merged.

@@ -25,8 +25,8 @@ class Headword {
   /// headword (e.g. ['noun', 'verb']).
   /// [freqRank] is the corpus frequency rank (1 = most frequent); null when
   /// not available.
-  /// [reading] is the kana reading for Japanese headwords; null for all other
-  /// languages.
+  /// [reading] is the Japanese kana reading when available. [romaji] is the
+  /// Latin reading or romanization stored in the pack.
   const Headword({
     required this.text,
     required this.textSort,
@@ -34,6 +34,7 @@ class Headword {
     required this.posList,
     this.freqRank,
     this.reading,
+    this.romaji,
   });
 
   /// The canonical display form of the word (e.g. 'bank').
@@ -57,8 +58,11 @@ class Headword {
   /// screen to render frequency dot indicators (§ D2 richer A-Z rows).
   final int? freqRank;
 
-  /// Kana reading for Japanese headwords; null for all other languages.
+  /// Kana reading for Japanese headwords; null when unavailable.
   final String? reading;
+
+  /// Latin reading or romanization from the pack; null when unavailable.
+  final String? romaji;
 
   @override
   bool operator ==(Object other) =>
@@ -69,11 +73,18 @@ class Headword {
           textSort == other.textSort &&
           isCore == other.isCore &&
           freqRank == other.freqRank &&
+          romaji == other.romaji &&
           _listEquals(posList, other.posList);
 
   @override
-  int get hashCode =>
-      Object.hash(text, textSort, isCore, freqRank, Object.hashAll(posList));
+  int get hashCode => Object.hash(
+    text,
+    textSort,
+    isCore,
+    freqRank,
+    romaji,
+    Object.hashAll(posList),
+  );
 
   @override
   String toString() => 'Headword(text: $text, pos: $posList, isCore: $isCore)';

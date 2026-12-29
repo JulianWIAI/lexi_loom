@@ -22,6 +22,7 @@ import '../../core/constants.dart';
 import '../../core/router.dart';
 import '../../data/category_headwords_provider.dart';
 import '../../data/models/headword.dart';
+import '../../data/script_display_provider.dart';
 import '../../data/settings_providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../browse/headword_tile.dart';
@@ -165,11 +166,8 @@ class _CategoryHeadwordListState extends ConsumerState<_CategoryHeadwordList> {
       );
     }
 
-    // Japanese display mode: watched only for Japanese packs.
-    final String? jaMode = widget.args.dictLang == 'ja'
-        ? (ref.watch(japaneseDisplayProvider).asData?.value ??
-              kJapaneseDisplayKanaRomaji)
-        : null;
+    final String scriptMode =
+        ref.watch(scriptDisplayProvider).asData?.value ?? kScriptDisplayBoth;
 
     final int visible = min(_visibleCount, headwords.length);
     final int remaining = headwords.length - visible;
@@ -193,7 +191,7 @@ class _CategoryHeadwordListState extends ConsumerState<_CategoryHeadwordList> {
         return HeadwordTile(
           headword: hw,
           dictLang: widget.args.dictLang,
-          japaneseDisplayMode: jaMode,
+          scriptDisplayMode: scriptMode,
           onTap: () => context.pushNamed(
             kRouteWordDetail,
             extra: WordDetailArgs(

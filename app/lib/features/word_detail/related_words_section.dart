@@ -71,6 +71,12 @@ class RelatedWordsSection extends ConsumerWidget {
                     extra: WordDetailArgs(
                       text: item.text,
                       dictLang: args.dictLang,
+                      // Append the current word to the trail so the new screen
+                      // can render the full breadcrumb chain.
+                      trail: [
+                        ...args.trail,
+                        (text: args.text, dictLang: args.dictLang),
+                      ],
                     ),
                   ),
                 ),

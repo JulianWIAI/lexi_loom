@@ -105,9 +105,8 @@ void main() {
           }
         }
 
-        final body = (await makeRepo().listCategories(
-          uiLang: 'en',
-        )).firstWhere((category) => category.key == 'body');
+        final body = (await makeRepo().listCategories(uiLang: 'en'))
+            .firstWhere((category) => category.key == 'body');
         final SqliteCategoryRepository fileBackedRepo =
             SqliteCategoryRepository(
               baseDb: baseDb,

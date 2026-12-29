@@ -1,8 +1,7 @@
-/// [CustomPainter] that draws the winding connector lines between lesson nodes.
+/// [CustomPainter] that draws organic connectors between lesson nodes.
 ///
-/// Completed segments are drawn as 4 dp solid lines in their unit's accent
-/// color (from [segmentColors]).  Pending segments are drawn as 2 dp dashed
-/// lines in [pendingColor].
+/// Completed and active-next segments use category color. Upcoming segments stay
+/// neutral, so the learner can see the current frontier without visual noise.
 ///
 /// Architecture position: features/learn/path layer — used by [PathWindingView].
 library;
@@ -10,6 +9,8 @@ library;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import 'path_lesson_node.dart';
 
 // ── Stroke constants ──────────────────────────────────────────────────────────
 
@@ -30,14 +31,11 @@ const double _kGapLength = 4.0;
 /// Paints the winding path lines connecting consecutive lesson nodes.
 ///
 /// [centers] holds the centre [Offset] of every lesson node in layout order.
-/// [completedCount] indicates how many nodes from the start are in the
-/// completed state; segments 0→1, 1→2, … up to (completedCount−1)→completedCount
-/// are drawn as solid 4 dp lines in their unit accent color; the rest are drawn
-/// as 2 dp dashed lines in [pendingColor].
+/// [nodeStates] styles the segment arriving at each destination. Completed
+/// destinations receive a solid accent arc, the active destination receives an
+/// accented dotted arc, and later destinations receive a neutral dotted arc.
 ///
 /// [segmentColors] provides one color per segment (length = centers.length − 1).
-/// When a segment's index is within the completed range, its color is taken from
-/// [segmentColors[i]]; otherwise [pendingColor] is used.
 ///
 /// [nodeRadius] is subtracted from each segment's endpoints so lines do not
 /// overdraw the node circles.
@@ -45,7 +43,7 @@ class PathNodePainter extends CustomPainter {
   /// Creates the painter.
   const PathNodePainter({
     required this.centers,
-    required this.completedCount,
+    required this.nodeStates,
     required this.nodeRadius,
     required this.segmentColors,
     required this.pendingColor,
@@ -54,8 +52,8 @@ class PathNodePainter extends CustomPainter {
   /// Centre positions of every lesson node, in path order.
   final List<Offset> centers;
 
-  /// Number of nodes (from the front) that are in the completed state.
-  final int completedCount;
+  /// Visual state of each node, used to style the segment arriving at it.
+  final List<LessonNodeState> nodeStates;
 
   /// Radius of each node circle; lines start/end [nodeRadius] from each centre.
   final double nodeRadius;
@@ -72,12 +70,6 @@ class PathNodePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (centers.length < 2) return;
 
-    final Paint pendPaint = Paint()
-      ..color = pendingColor
-      ..strokeWidth = _kPendingStroke
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
     for (int i = 0; i < centers.length - 1; i++) {
       final Offset from = centers[i];
       final Offset to = centers[i + 1];
@@ -85,59 +77,81 @@ class PathNodePainter extends CustomPainter {
       final Offset delta = to - from;
       final double dist = delta.distance;
       if (dist < nodeRadius * 2) continue;
-      final Offset dir = delta / dist;
+      final Offset direction = delta / dist;
+      final Offset perpendicular = Offset(-direction.dy, direction.dx);
 
-      final Offset lineStart = from + dir * nodeRadius;
-      final Offset lineEnd = to - dir * nodeRadius;
+      final Offset lineStart = from + direction * nodeRadius;
+      final Offset lineEnd = to - direction * nodeRadius;
+      final double curveAmount = math.min(24.0, (to - from).distance * 0.16);
+      final double curveSign = i.isEven ? 1.0 : -1.0;
+      final Path curve = Path()
+        ..moveTo(lineStart.dx, lineStart.dy)
+        ..cubicTo(
+          lineStart.dx + perpendicular.dx * curveAmount * curveSign,
+          lineStart.dy + perpendicular.dy * curveAmount * curveSign,
+          lineEnd.dx + perpendicular.dx * curveAmount * curveSign,
+          lineEnd.dy + perpendicular.dy * curveAmount * curveSign,
+          lineEnd.dx,
+          lineEnd.dy,
+        );
 
-      // Segment i connects node i and node i+1.  It is "done" when both
-      // endpoints are completed, i.e. when i+1 ≤ completedCount.
-      final bool done = (i + 1 <= completedCount);
+      final LessonNodeState destinationState = nodeStates[i + 1];
+      final bool completed = destinationState == LessonNodeState.completed;
+      final bool activeNext = destinationState == LessonNodeState.next;
+      final Color accent = i < segmentColors.length
+          ? segmentColors[i]
+          : pendingColor;
 
-      if (done) {
-        // Solid thick line in the unit's accent color.
-        final Color segColor =
-            i < segmentColors.length ? segmentColors[i] : pendingColor;
-        final Paint donePaint = Paint()
-          ..color = segColor
-          ..strokeWidth = _kCompletedStroke
-          ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round;
-        canvas.drawLine(lineStart, lineEnd, donePaint);
+      if (completed) {
+        canvas.drawPath(
+          curve,
+          Paint()
+            ..color = accent
+            ..strokeWidth = _kCompletedStroke
+            ..style = PaintingStyle.stroke
+            ..strokeCap = StrokeCap.round,
+        );
+      } else if (activeNext) {
+        // A short, accented dotted arc marks the next attainable step.
+        _drawDashedPath(
+          canvas,
+          curve,
+          Paint()
+            ..color = accent
+            ..strokeWidth = _kCompletedStroke
+            ..style = PaintingStyle.stroke
+            ..strokeCap = StrokeCap.round,
+        );
       } else {
-        // Dashed thin line for pending segments.
-        _drawDashed(canvas, lineStart, lineEnd, pendPaint);
+        _drawDashedPath(
+          canvas,
+          curve,
+          Paint()
+            ..color = pendingColor
+            ..strokeWidth = _kPendingStroke
+            ..style = PaintingStyle.stroke
+            ..strokeCap = StrokeCap.round,
+        );
       }
     }
   }
 
-  /// Draws a dashed line from [start] to [end] using [paint].
-  ///
-  /// Alternates [_kDashLength] dp drawn segments with [_kGapLength] dp gaps.
-  void _drawDashed(Canvas canvas, Offset start, Offset end, Paint paint) {
-    final Offset delta = end - start;
-    final double totalDist = delta.distance;
-    if (totalDist == 0) return;
-    final Offset dir = delta / totalDist;
-
-    double drawn = 0;
-    bool painting = true; // true = draw, false = gap
-
-    while (drawn < totalDist) {
-      final double segLen = painting ? _kDashLength : _kGapLength;
-      final double next = math.min(drawn + segLen, totalDist);
-      if (painting) {
-        canvas.drawLine(start + dir * drawn, start + dir * next, paint);
+  /// Draws alternating dashes along a curved [path].
+  void _drawDashedPath(Canvas canvas, Path path, Paint paint) {
+    for (final metric in path.computeMetrics()) {
+      double distance = 0;
+      while (distance < metric.length) {
+        final double end = math.min(distance + _kDashLength, metric.length);
+        canvas.drawPath(metric.extractPath(distance, end), paint);
+        distance += _kDashLength + _kGapLength;
       }
-      drawn = next;
-      painting = !painting;
     }
   }
 
   @override
   bool shouldRepaint(PathNodePainter old) =>
       old.centers != centers ||
-      old.completedCount != completedCount ||
+      old.nodeStates != nodeStates ||
       old.segmentColors != segmentColors ||
       old.pendingColor != pendingColor;
 }

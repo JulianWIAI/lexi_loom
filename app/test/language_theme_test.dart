@@ -62,34 +62,65 @@ void main() {
     });
 
     test('all seven expected language codes are registered', () {
-      for (final String code in const ['en', 'de', 'es', 'fr', 'it', 'nl', 'ja']) {
+      for (final String code in const [
+        'en',
+        'de',
+        'es',
+        'fr',
+        'it',
+        'nl',
+        'ja',
+      ]) {
         expect(allCodes, contains(code), reason: 'Missing language: $code');
       }
     });
   });
 
   group('Accent colors are opaque', () {
-    for (final String code in const ['en', 'de', 'es', 'fr', 'it', 'nl', 'ja']) {
+    for (final String code in const [
+      'en',
+      'de',
+      'es',
+      'fr',
+      'it',
+      'nl',
+      'ja',
+    ]) {
       test('$code accent is fully opaque', () {
         final LanguageThemeData data = LanguageTheme.of(code);
-        expect(data.accentLight.a, 1.0,
-            reason: '$code accentLight must be fully opaque');
-        expect(data.accentDark.a, 1.0,
-            reason: '$code accentDark must be fully opaque');
+        expect(
+          data.accentLight.a,
+          1.0,
+          reason: '$code accentLight must be fully opaque',
+        );
+        expect(
+          data.accentDark.a,
+          1.0,
+          reason: '$code accentDark must be fully opaque',
+        );
       });
     }
   });
 
   group('Accent contrast ≥ 4.5:1 for text use', () {
     // accentLight on cream paper surface; accentDark on night-loom surface.
-    for (final String code in const ['en', 'de', 'es', 'fr', 'it', 'nl', 'ja']) {
+    for (final String code in const [
+      'en',
+      'de',
+      'es',
+      'fr',
+      'it',
+      'nl',
+      'ja',
+    ]) {
       test('$code accentLight on paper surface', () {
         final Color accent = LanguageTheme.of(code).accentLight;
         final double ratio = _contrast(accent, lightSurface);
         expect(
           ratio,
           greaterThanOrEqualTo(4.5),
-          reason: '$code accentLight — ratio ${ratio.toStringAsFixed(2)} '
+          reason:
+              '$code accentLight — ratio ${ratio.toStringAsFixed(2)} '
               '(need ≥ 4.5)',
         );
       });
@@ -100,7 +131,8 @@ void main() {
         expect(
           ratio,
           greaterThanOrEqualTo(4.5),
-          reason: '$code accentDark — ratio ${ratio.toStringAsFixed(2)} '
+          reason:
+              '$code accentDark — ratio ${ratio.toStringAsFixed(2)} '
               '(need ≥ 4.5)',
         );
       });
@@ -109,7 +141,15 @@ void main() {
 
   group('MotifPainter is stateless', () {
     test('shouldRepaint always returns false', () {
-      for (final String code in const ['en', 'de', 'es', 'fr', 'it', 'nl', 'ja']) {
+      for (final String code in const [
+        'en',
+        'de',
+        'es',
+        'fr',
+        'it',
+        'nl',
+        'ja',
+      ]) {
         final painter = LanguageTheme.of(code).motifPainter;
         // shouldRepaint(same painter) must be false — motifs are stateless.
         expect(

@@ -24,11 +24,7 @@ const Color _kTrophyGold = Color(0xFFD4A017);
 /// the level has been completed.
 class PathLevelTrophy extends StatelessWidget {
   /// Creates a trophy widget.
-  const PathLevelTrophy({
-    super.key,
-    required this.level,
-    required this.lit,
-  });
+  const PathLevelTrophy({super.key, required this.level, required this.lit});
 
   /// 1-based level number displayed below the icon.
   final int level;
@@ -41,8 +37,9 @@ class PathLevelTrophy extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final AppLocalizations l10n = AppLocalizations.of(context)!;
 
-    final Color iconColor =
-        lit ? _kTrophyGold : theme.colorScheme.outlineVariant;
+    final Color iconColor = lit
+        ? _kTrophyGold
+        : theme.colorScheme.outlineVariant;
 
     // Level label text, e.g. "Level 1".
     final String levelLabel = l10n.learnPathLevel(level);
@@ -78,9 +75,7 @@ class PathLevelTrophy extends StatelessWidget {
 
     return Semantics(
       // Describe the trophy state so screen readers understand progress.
-      label: lit
-          ? '$levelLabel — complete'
-          : '$levelLabel — in progress',
+      label: lit ? '$levelLabel — complete' : '$levelLabel — in progress',
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,

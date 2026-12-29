@@ -2,7 +2,7 @@
 ///
 /// Coverage:
 ///   1. [levelHeadwordsProvider] returns words in the correct freq_rank band.
-///   2. [headwordsForLevel] returns empty for out-of-range levels (0, 7).
+///   2. [headwordsForLevel] rejects non-positive levels and supports later bands.
 ///   3. [headwordsForLevel] returns words sorted by freq_rank ascending.
 ///   4. [recentlyViewedShelfProvider] clips to [kShelfPreviewLimit].
 ///   5. [savedShelfProvider] clips to [kShelfPreviewLimit].
@@ -62,9 +62,14 @@ void main() {
       expect(words, isEmpty);
     });
 
-    test('level 7 (out of range) returns empty list', () async {
+    test('level 7 includes ranks 3001–3500', () async {
+      db.execute("UPDATE lemma SET freq_rank = 3001 WHERE text = 'car'");
       final words = await repo.headwordsForLevel(7, limit: 10);
-      expect(words, isEmpty);
+      expect(words.map((word) => word.text), contains('car'));
+      expect(
+        words.every((word) => word.freqRank! >= 3001 && word.freqRank! <= 3500),
+        isTrue,
+      );
     });
 
     test('results are sorted by freq_rank ascending', () async {
@@ -83,6 +88,33 @@ void main() {
       const int limit = 3;
       final words = await repo.headwordsForLevel(1, limit: limit);
       expect(words.length, lessThanOrEqualTo(limit));
+    });
+
+    test('band boundaries and multiple POS rows are respected', () async {
+      // Replace fixture rows with deliberately adjacent rank boundaries.
+      db.execute('DELETE FROM lemma');
+      for (final (text, rank) in [
+        ('first', 1),
+        ('last', 500),
+        ('next', 501),
+        ('end', 1000),
+        ('later', 1001),
+      ]) {
+        db.execute(
+          'INSERT INTO lemma(text, text_sort, text_unaccented, pos, freq_rank, is_core) VALUES (?, ?, ?, ?, ?, 1)',
+          [text, text, text, 'noun', rank],
+        );
+      }
+      for (var i = 0; i < 5; i++) {
+        db.execute(
+          'INSERT INTO lemma(text, text_sort, text_unaccented, pos, freq_rank, is_core) VALUES (?, ?, ?, ?, ?, 1)',
+          ['first', 'first', 'first', 'pos$i', 1],
+        );
+      }
+      final level1 = await repo.headwordsForLevel(1, limit: 2);
+      final level2 = await repo.headwordsForLevel(2, limit: 500);
+      expect(level1.map((w) => w.text), ['first', 'last']);
+      expect(level2.map((w) => w.text), ['next', 'end']);
     });
   });
 }

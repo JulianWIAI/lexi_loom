@@ -27,13 +27,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants.dart';
 import '../../core/kana_to_romaji.dart';
 import '../../core/language_theme.dart';
+import '../../data/headword_romanization_provider.dart';
 import '../../data/lemma_repository_provider.dart';
-import '../../data/settings_providers.dart';
+import '../../data/script_display_provider.dart';
 import '../../data/user_database.dart';
+import '../../data/word_display_provider.dart';
 import '../../ui/theme/app_colors.dart';
 import '../../ui/theme/app_typography.dart';
-import '../word_detail/language_card.dart';
+import '../word_detail/script_display.dart';
 import '../word_detail/speaker_button.dart';
+import '../word_detail/word_meaning.dart';
 
 // ── Phantom-card layout constants ────────────────────────────────────────────
 
@@ -266,8 +269,7 @@ class _FlashcardWidgetState extends ConsumerState<FlashcardWidget>
               builder: (context, _) {
                 // Slide and shake offsets are summed so they can theoretically
                 // coexist, though in practice only one plays at a time.
-                final double dx =
-                    _slideOffset.value + _shakeOffset.value;
+                final double dx = _slideOffset.value + _shakeOffset.value;
 
                 return Transform.translate(
                   offset: Offset(dx, 0),
@@ -310,23 +312,28 @@ class _FlashcardWidgetState extends ConsumerState<FlashcardWidget>
   Widget _buildFlippingCard(BuildContext context, bool foreignFirst) {
     final double t = _flipAnimation.value;
 
-    // Resolve the Japanese kana reading and display mode for this entry.
-    // Both are only relevant when entry.language == 'ja'; the providers return
-    // null for all other languages so the faces degrade gracefully.
-    final String? jaMode = widget.entry.language == 'ja'
-        ? (ref.watch(japaneseDisplayProvider).asData?.value ??
-              kJapaneseDisplayKanaRomaji)
-        : null;
-    final String? jaReading =
+    final String displayMode =
+        ref.watch(scriptDisplayProvider).asData?.value ?? kScriptDisplayBoth;
+    final String? jaReading = ref
+        .watch(
+          headwordReadingProvider((
+            text: widget.entry.headwordText,
+            langCode: widget.entry.language,
+          )),
+        )
+        .asData
+        ?.value;
+    final String? latinReading =
         ref
             .watch(
-              headwordReadingProvider((
+              headwordRomanizationProvider((
                 text: widget.entry.headwordText,
                 langCode: widget.entry.language,
               )),
             )
             .asData
-            ?.value;
+            ?.value ??
+        (jaReading != null ? kanaToRomaji(jaReading) : null);
 
     // The front face is "facing" the viewer when t < 0.5;
     // the back face is "facing" the viewer when t >= 0.5.
@@ -338,8 +345,9 @@ class _FlashcardWidgetState extends ConsumerState<FlashcardWidget>
             child: _FrontCardFace(
               entry: widget.entry,
               foreignFirst: foreignFirst,
-              jaMode: jaMode,
+              scriptDisplayMode: displayMode,
               jaReading: jaReading,
+              latinReading: latinReading,
             ),
           ),
         if (t >= 0.5)
@@ -349,8 +357,12 @@ class _FlashcardWidgetState extends ConsumerState<FlashcardWidget>
             child: _BackCardFace(
               entry: widget.entry,
               foreignFirst: foreignFirst,
-              jaMode: jaMode,
+              scriptDisplayMode: displayMode,
+              wordDisplayMode:
+                  ref.watch(wordDisplayProvider).asData?.value ??
+                  kWordDisplayDefault,
               jaReading: jaReading,
+              latinReading: latinReading,
             ),
           ),
       ],
@@ -408,10 +420,7 @@ class _FlashcardWidgetState extends ConsumerState<FlashcardWidget>
   }
 
   /// Wraps [child] in a perspective-correct Y-axis rotation.
-  Widget _animatedFace({
-    required double rotation,
-    required Widget child,
-  }) {
+  Widget _animatedFace({required double rotation, required Widget child}) {
     return SizedBox.expand(
       child: Transform(
         alignment: Alignment.center,
@@ -433,18 +442,14 @@ class _FlashcardWidgetState extends ConsumerState<FlashcardWidget>
 /// [offsetY] shifts the card down from the main card's position; [scale]
 /// shrinks it uniformly from its center.
 class _PhantomCard extends StatelessWidget {
-  const _PhantomCard({
-    required this.offsetY,
-    required this.scale,
-  });
+  const _PhantomCard({required this.offsetY, required this.scale});
 
   final double offsetY;
   final double scale;
 
   @override
   Widget build(BuildContext context) {
-    final Color surface =
-        Theme.of(context).colorScheme.surfaceContainerLow;
+    final Color surface = Theme.of(context).colorScheme.surfaceContainerLow;
     return Positioned.fill(
       top: offsetY,
       child: Transform.scale(
@@ -473,8 +478,9 @@ class _FrontCardFace extends StatelessWidget {
   const _FrontCardFace({
     required this.entry,
     required this.foreignFirst,
-    this.jaMode,
+    required this.scriptDisplayMode,
     this.jaReading,
+    this.latinReading,
   });
 
   /// The vocabulary entry providing the headword and language code.
@@ -484,34 +490,36 @@ class _FrontCardFace extends StatelessWidget {
   /// English gloss.
   final bool foreignFirst;
 
-  /// Japanese display mode constant (kJapaneseDisplay*); null for non-ja.
-  final String? jaMode;
+  /// Shared native/Latin/Both display mode.
+  final String scriptDisplayMode;
 
   /// Kana reading for the Japanese headword; null when unavailable or non-ja.
   final String? jaReading;
+
+  /// Latin reading or romanization for the foreign headword.
+  final String? latinReading;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final LanguageThemeData langTheme = languageThemeFor(entry.language);
     final Color accent = langTheme.accentColor;
+    final String wordText = scriptDisplayText(
+      nativeText: entry.headwordText,
+      latinText: latinReading,
+      displayMode: scriptDisplayMode,
+    );
     final String displayText = foreignFirst
-        ? entry.headwordText
+        ? wordText
         : (entry.englishGloss.isEmpty ? '—' : entry.englishGloss);
     final String langCode = foreignFirst ? entry.language : 'en';
-
-    // Kana/romaji subtitle shown below the headword when foreignFirst and
-    // the entry is Japanese.  Derives romaji from the reading when available.
-    String? jaSubtitle;
-    if (foreignFirst && jaMode != null && jaReading != null) {
-      final String romaji = kanaToRomaji(jaReading!);
-      jaSubtitle = japaneseDisplaySubtitle(
-        text: entry.headwordText,
-        reading: jaReading,
-        romaji: romaji,
-        displayMode: jaMode!,
-      );
-    }
+    final String? latinSubtitle = foreignFirst
+        ? scriptDisplaySubtitle(
+            nativeText: entry.headwordText,
+            latinText: latinReading,
+            displayMode: scriptDisplayMode,
+          )
+        : null;
 
     // Wrap in Semantics so screen readers announce the face as one unit.
     // Label: "Front: <word>" so the user hears what face they are on and the
@@ -520,98 +528,98 @@ class _FrontCardFace extends StatelessWidget {
       container: true,
       label: 'Front: $displayText',
       child: Card(
-      elevation: 6,
-      shadowColor: theme.colorScheme.shadow.withAlpha(80),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(20)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          // ── Gradient background ──────────────────────────────────────────────
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    // Top: accent color at ~24% alpha for subtle branding.
-                    accent.withAlpha(60),
-                    // Bottom: fully transparent so the card surface shows.
-                    accent.withAlpha(0),
-                  ],
+        elevation: 6,
+        shadowColor: theme.colorScheme.shadow.withAlpha(80),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(20)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            // ── Gradient background ──────────────────────────────────────────────
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      // Top: accent color at ~24% alpha for subtle branding.
+                      accent.withAlpha(60),
+                      // Bottom: fully transparent so the card surface shows.
+                      accent.withAlpha(0),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          // ── Language motif (low-alpha decorative background) ──────────────────
-          Positioned.fill(
-            child: Opacity(
-              // Low opacity so the motif is a watermark-style hint, not a
-              // competing element.
-              opacity: 0.06,
-              child: CustomPaint(
-                painter: langTheme.createPainter(accent),
+            // ── Language motif (low-alpha decorative background) ──────────────────
+            Positioned.fill(
+              child: Opacity(
+                // Low opacity so the motif is a watermark-style hint, not a
+                // competing element.
+                opacity: 0.06,
+                child: CustomPaint(painter: langTheme.createPainter(accent)),
               ),
             ),
-          ),
-          // ── Card content ──────────────────────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          displayText,
-                          style: theme.textTheme.headlineLarge?.copyWith(
-                            fontFamily: kFraunces,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        // Kana/romaji subtitle for Japanese headwords.
-                        if (jaSubtitle != null && jaSubtitle.isNotEmpty) ...[
-                          const SizedBox(height: 6),
+            // ── Card content ──────────────────────────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                           Text(
-                            jaSubtitle,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                            displayText,
+                            style: theme.textTheme.headlineLarge?.copyWith(
+                              fontFamily: kFraunces,
+                              fontWeight: FontWeight.w600,
                             ),
                             textAlign: TextAlign.center,
                           ),
+                          // Kana/romaji subtitle for Japanese headwords.
+                          if (latinSubtitle != null) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              latinSubtitle,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                SpeakerButton(
-                  // TTS speaks the kana reading for Japanese (avoids
-                  // misreadings of kanji by the TTS engine).
-                  text: (foreignFirst && jaReading != null)
-                      ? jaReading!
-                      : (foreignFirst ? entry.headwordText : entry.englishGloss),
-                  langCode: langCode,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Tap to reveal',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                  const SizedBox(height: 12),
+                  SpeakerButton(
+                    // TTS speaks the kana reading for Japanese (avoids
+                    // misreadings of kanji by the TTS engine).
+                    text: (foreignFirst && jaReading != null)
+                        ? jaReading!
+                        : (foreignFirst
+                              ? entry.headwordText
+                              : entry.englishGloss),
+                    langCode: langCode,
                   ),
-                ),
-                const SizedBox(height: 8),
-              ],
+                  const SizedBox(height: 8),
+                  Text(
+                    'Tap to reveal',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
       ), // Semantics
     );
   }
@@ -628,115 +636,148 @@ class _BackCardFace extends StatelessWidget {
   const _BackCardFace({
     required this.entry,
     required this.foreignFirst,
-    this.jaMode,
+    required this.scriptDisplayMode,
+    required this.wordDisplayMode,
     this.jaReading,
+    this.latinReading,
   });
 
   /// The vocabulary entry providing the gloss and sense definition.
   final VocabEntry entry;
 
+  /// Word / Definition vs Word + Definition ([kWordDisplayPair] etc.).
+  final String wordDisplayMode;
+
   /// When true, the back shows the English gloss; when false it shows the
   /// foreign headword.
   final bool foreignFirst;
 
-  /// Japanese display mode constant (kJapaneseDisplay*); null for non-ja.
-  final String? jaMode;
+  /// Shared native/Latin/Both display mode.
+  final String scriptDisplayMode;
 
   /// Kana reading for the Japanese headword; null when unavailable or non-ja.
   final String? jaReading;
 
+  /// Latin reading or romanization for the foreign headword.
+  final String? latinReading;
+
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final String glossText = foreignFirst
-        ? (entry.englishGloss.isEmpty ? '—' : entry.englishGloss)
-        : entry.headwordText;
-    // Sense definition is only relevant when the foreign word was shown first.
-    final String? definition = foreignFirst ? entry.senseDefinition : null;
+    final String wordText = scriptDisplayText(
+      nativeText: entry.headwordText,
+      latinText: latinReading,
+      displayMode: scriptDisplayMode,
+    );
+    final WordMeaning meaning = resolveWordMeaning(
+      translation: entry.englishGloss,
+      definition: entry.senseDefinition,
+      mode: wordDisplayMode,
+    );
+    final bool isPair = wordDisplayMode == kWordDisplayPair;
+    final String displayText = foreignFirst
+        ? (meaning.primary ?? '—')
+        : wordText;
+    // Word + Definition: the side that was NOT the answer is repeated as a
+    // context line, so the back is always a complete word/meaning pairing.
+    final String? contextLine = !isPair
+        ? null
+        : (foreignFirst ? wordText : meaning.primary);
+    final String? definition = isPair ? meaning.secondary : null;
     final String langCode = foreignFirst ? 'en' : entry.language;
     // TTS speaks kana for Japanese (avoids misreadings of kanji).
     final String speakText = (!foreignFirst && jaReading != null)
         ? jaReading!
         : (foreignFirst ? entry.englishGloss : entry.headwordText);
 
-    // Kana/romaji subtitle shown when en-first (back = foreign word).
-    String? jaSubtitle;
-    if (!foreignFirst && jaMode != null && jaReading != null) {
-      final String romaji = kanaToRomaji(jaReading!);
-      jaSubtitle = japaneseDisplaySubtitle(
-        text: entry.headwordText,
-        reading: jaReading,
-        romaji: romaji,
-        displayMode: jaMode!,
-      );
-    }
+    final String? latinSubtitle = !foreignFirst
+        ? scriptDisplaySubtitle(
+            nativeText: entry.headwordText,
+            latinText: latinReading,
+            displayMode: scriptDisplayMode,
+          )
+        : null;
 
     // Build the semantic label for the back face.
-    // Format: "Back: <gloss>. <definition>" (definition appended when present).
+    // Format: "Back: <answer>. <context>. <definition>" (parts appended when present).
     // This announces the answer face clearly without exposing every child widget.
-    final String semanticsLabel =
-        'Back: $glossText${definition != null && definition.isNotEmpty ? ". $definition" : ""}';
+    final String semanticsLabel = [
+      'Back: $displayText',
+      ?contextLine,
+      ?definition,
+    ].join('. ');
 
     // Wrap in Semantics so screen readers announce the back face as one unit.
     return Semantics(
       container: true,
       label: semanticsLabel,
       child: Card(
-      elevation: 6,
-      shadowColor: theme.colorScheme.shadow.withAlpha(80),
-      color: theme.colorScheme.surfaceContainerLow,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(20)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Expanded(
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      glossText,
-                      style: theme.textTheme.headlineMedium?.copyWith(
-                        fontFamily: kFraunces,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    // Kana/romaji subtitle for Japanese (en-first back face).
-                    if (jaSubtitle != null && jaSubtitle.isNotEmpty) ...[
-                      const SizedBox(height: 6),
+        elevation: 6,
+        shadowColor: theme.colorScheme.shadow.withAlpha(80),
+        color: theme.colorScheme.surfaceContainerLow,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(20)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
                       Text(
-                        jaSubtitle,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                        displayText,
+                        style: theme.textTheme.headlineMedium?.copyWith(
+                          fontFamily: kFraunces,
                         ),
                         textAlign: TextAlign.center,
                       ),
-                    ],
-                    if (definition != null && definition.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        definition,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                      // Kana/romaji subtitle for Japanese (en-first back face).
+                      if (latinSubtitle != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          latinSubtitle,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          textAlign: TextAlign.center,
                         ),
-                        textAlign: TextAlign.center,
-                      ),
+                      ],
+                      if (contextLine != null) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          contextLine,
+                          key: const ValueKey<String>('flashcard-back-context'),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: theme.colorScheme.onSurface,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                      if (definition != null && definition.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          definition,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
-            SpeakerButton(text: speakText, langCode: langCode),
-            const SizedBox(height: 8),
-          ],
+              const SizedBox(height: 12),
+              SpeakerButton(text: speakText, langCode: langCode),
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
-      ),
       ), // Semantics
     );
   }
@@ -751,10 +792,8 @@ class _BackCardFace extends StatelessWidget {
 /// complete sine cycles.  The sin curve starts and ends near zero which makes
 /// the shake look natural without an abrupt snap.
 class _ShakeTween extends Tween<double> {
-  _ShakeTween({
-    required this.amplitude,
-    required this.oscillations,
-  }) : super(begin: 0, end: 0);
+  _ShakeTween({required this.amplitude, required this.oscillations})
+    : super(begin: 0, end: 0);
 
   /// Maximum horizontal displacement in logical pixels.
   final double amplitude;

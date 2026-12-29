@@ -42,8 +42,15 @@ class FlutterLocalNotificationsService implements NotificationService {
     tz_data.initializeTimeZones();
     const AndroidInitializationSettings androidSettings =
         AndroidInitializationSettings('@mipmap/ic_launcher');
+    const DarwinInitializationSettings darwinSettings =
+        DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestSoundPermission: false,
+          requestBadgePermission: false,
+        );
     const InitializationSettings settings = InitializationSettings(
       android: androidSettings,
+      iOS: darwinSettings,
     );
     await _plugin.initialize(settings);
     _initialized = true;
@@ -56,9 +63,18 @@ class FlutterLocalNotificationsService implements NotificationService {
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
         >();
-    if (android == null) return true; // Non-Android: assume granted.
-    final bool? granted = await android.areNotificationsEnabled();
-    return granted ?? false;
+    if (android != null) {
+      final bool? granted = await android.areNotificationsEnabled();
+      return granted ?? false;
+    }
+    final IOSFlutterLocalNotificationsPlugin? ios = _plugin
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >();
+    if (ios == null) return true;
+    final NotificationsEnabledOptions? permissions = await ios
+        .checkPermissions();
+    return permissions?.isEnabled ?? false;
   }
 
   @override
@@ -68,8 +84,19 @@ class FlutterLocalNotificationsService implements NotificationService {
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
         >();
-    if (android == null) return true;
-    final bool? granted = await android.requestNotificationsPermission();
+    if (android != null) {
+      final bool? granted = await android.requestNotificationsPermission();
+      return granted ?? false;
+    }
+    final IOSFlutterLocalNotificationsPlugin? ios = _plugin
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >();
+    if (ios == null) return true;
+    final bool? granted = await ios.requestPermissions(
+      alert: true,
+      sound: true,
+    );
     return granted ?? false;
   }
 
@@ -95,6 +122,7 @@ class FlutterLocalNotificationsService implements NotificationService {
         );
     const NotificationDetails details = NotificationDetails(
       android: androidDetails,
+      iOS: DarwinNotificationDetails(),
     );
 
     // DateTimeComponents.time makes the trigger repeat at the same wall-clock
@@ -106,8 +134,8 @@ class FlutterLocalNotificationsService implements NotificationService {
     // absoluteTime is correct for a fixed time-of-day trigger.
     await _plugin.zonedSchedule(
       _kReminderId,
-      'Time to practice!',
-      'Open Lexi Loom to review your vocabulary.',
+      'A little language time?',
+      'A short study session is here whenever it fits.',
       scheduledDate,
       details,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,

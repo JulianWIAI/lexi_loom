@@ -29,6 +29,7 @@ import '../../l10n/app_localizations.dart';
 import '../../services/translator_language.dart';
 import '../practice/practice_session_args.dart';
 import '../practice/practice_start_sheet.dart';
+import 'daily_study_progress.dart';
 import 'learn_japanese_card.dart';
 import 'custom_vocab_card_sheet.dart';
 import 'path/path_section.dart';
@@ -151,6 +152,8 @@ class LearnScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
+          const DailyStudyProgress(),
+
           // ── Learning Path ─────────────────────────────────────────────────
           if (showPath) PathSection(language: dictLang),
 

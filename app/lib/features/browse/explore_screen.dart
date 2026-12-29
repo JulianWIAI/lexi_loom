@@ -47,9 +47,7 @@ class ExploreScreen extends ConsumerWidget {
         child: CustomScrollView(
           slivers: [
             // ── Hero header ─────────────────────────────────────────────────
-            SliverToBoxAdapter(
-              child: ExploreHeader(dictLang: dictLang),
-            ),
+            SliverToBoxAdapter(child: ExploreHeader(dictLang: dictLang)),
 
             // ── Most Common shelf ───────────────────────────────────────────
             SliverToBoxAdapter(
@@ -78,7 +76,8 @@ class ExploreScreen extends ConsumerWidget {
                 onSeeAll: () => context.goNamed(kRouteHistory),
                 seeAllLabel: l10n.exploreSeeAll,
                 child: _WordChipsRow(
-                  words: ref
+                  words:
+                      ref
                           .watch(
                             recentlyViewedShelfProvider(
                               RecentlyViewedShelfArgs(dictLang: dictLang),
@@ -100,7 +99,8 @@ class ExploreScreen extends ConsumerWidget {
                 onSeeAll: () => context.goNamed(kRouteVocab),
                 seeAllLabel: l10n.exploreSeeAll,
                 child: _WordChipsRow(
-                  words: ref
+                  words:
+                      ref
                           .watch(
                             savedShelfProvider(
                               SavedShelfArgs(dictLang: dictLang),
@@ -195,8 +195,7 @@ class _ShelfSection extends StatelessWidget {
 
 /// Horizontal row of six Level chips, one per 500-word frequency band.
 ///
-/// Tapping a chip navigates to the A-Z browse screen, which the user can then
-/// filter by that level (future work: direct level filter on browse).
+/// Tapping a chip opens that frequency band.
 class _LevelChipsRow extends ConsumerWidget {
   const _LevelChipsRow({required this.dictLang, required this.l10n});
 
@@ -275,7 +274,10 @@ class _LevelChip extends ConsumerWidget {
     final int rankTo = level * 500;
 
     return InkWell(
-      onTap: () => context.goNamed(kRouteBrowse),
+      onTap: () => context.pushNamed(
+        kRouteFrequencyLevel,
+        pathParameters: {'level': '$level'},
+      ),
       borderRadius: BorderRadius.circular(12),
       child: Container(
         width: 110,
@@ -335,8 +337,7 @@ class _CategoriesRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // Derive UI language from the nearest AppLocalizations locale.
-    final String uiLang =
-        Localizations.localeOf(context).languageCode;
+    final String uiLang = Localizations.localeOf(context).languageCode;
 
     final categories = ref
         .watch(
@@ -438,9 +439,8 @@ class _WordChipsRow extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 4),
         child: Text(
           emptyMessage,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
       );
     }

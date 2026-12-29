@@ -23,9 +23,12 @@ class SqliteLemmaRepository implements LemmaRepository {
   /// [packDb] must already be open and must remain open for the lifetime of
   /// this repository. Closing it externally while queries are in flight is
   /// undefined behaviour.
-  SqliteLemmaRepository(this._packDb);
+  SqliteLemmaRepository(this._packDb, {this.languageCode});
 
   final Database _packDb;
+
+  /// Optional BCP-47 code used for language-specific lookup normalization.
+  final String? languageCode;
 
   // ── LemmaRepository interface ─────────────────────────────────────────────
 
@@ -33,6 +36,7 @@ class SqliteLemmaRepository implements LemmaRepository {
   Future<List<Headword>> listHeadwords({
     required bool coreOnly,
     String? afterKey,
+    String? startKey,
     required int limit,
   }) async {
     // Fetch limit*3 raw rows to have headroom for Dart-side deduplication.
@@ -43,16 +47,17 @@ class SqliteLemmaRepository implements LemmaRepository {
 
     final ResultSet rows = _packDb.select(
       '''
-      SELECT text, text_sort, pos, freq_rank, is_core, reading
+      SELECT text, text_sort, pos, freq_rank, is_core, reading, romaji
       FROM lemma
       WHERE (:coreOnly = 0 OR is_core = 1)
         AND (:afterKey IS NULL OR text_sort > :afterKey)
+        AND (:startKey IS NULL OR text_sort >= :startKey)
       ORDER BY text_sort,
                CASE WHEN freq_rank IS NULL THEN 1 ELSE 0 END,
                freq_rank ASC
       LIMIT :batchSize
       ''',
-      [coreOnly ? 1 : 0, afterKey, batchSize],
+      [coreOnly ? 1 : 0, afterKey, startKey, batchSize],
     );
 
     final List<Headword> result = _deduplicateHeadwords(rows, limit);
@@ -143,7 +148,9 @@ class SqliteLemmaRepository implements LemmaRepository {
 
     if (kDebugMode) {
       sw!.stop();
-      debugPrint('[LexiLoom] letterCounts: ${sw.elapsedMilliseconds} ms  (${counts.length} letters)');
+      debugPrint(
+        '[LexiLoom] letterCounts: ${sw.elapsedMilliseconds} ms  (${counts.length} letters)',
+      );
     }
     return counts;
   }
@@ -163,14 +170,18 @@ class SqliteLemmaRepository implements LemmaRepository {
 
     // FTS5 column filter syntax: 'text_unaccented : "term"*' restricts the
     // prefix match to the text_unaccented column so accented input (e.g. 'bän')
-    // matches the stored unaccented form 'ban'.
+    // matches the stored unaccented form 'ban'.  The 'OR romaji : "term"*'
+    // branch lets Latin-alphabet input find entries whose pack-provided
+    // romanization starts with those letters. FTS5's default unicode61
+    // tokenizer removes common tone and accent marks from both sides.
     final ResultSet rows = _packDb.select(
       '''
-      SELECT l.text, l.text_sort, l.pos, l.freq_rank, l.is_core, l.reading
+      SELECT l.text, l.text_sort, l.pos, l.freq_rank, l.is_core, l.reading,
+             l.romaji
       FROM lemma l
       JOIN lemma_fts f ON f.rowid = l.id
       WHERE (:coreOnly = 0 OR l.is_core = 1)
-        AND lemma_fts MATCH ('text_unaccented : ' || :query)
+        AND lemma_fts MATCH ('text_unaccented : ' || :query || ' OR romaji : ' || :query)
       ORDER BY l.text_sort,
                CASE WHEN l.freq_rank IS NULL THEN 1 ELSE 0 END,
                l.freq_rank
@@ -254,7 +265,7 @@ class SqliteLemmaRepository implements LemmaRepository {
     // (most frequent) row comes first.
     final ResultSet rows = _packDb.select(
       '''
-      SELECT text, text_sort, pos, freq_rank, is_core, reading
+      SELECT text, text_sort, pos, freq_rank, is_core, reading, romaji
       FROM lemma
       WHERE is_core = 1
         AND lower(text) = ?
@@ -268,34 +279,37 @@ class SqliteLemmaRepository implements LemmaRepository {
   }
 
   @override
-  Future<List<Headword>> headwordsForLevel(int level, {required int limit}) async {
+  Future<List<Headword>> headwordsForLevel(
+    int level, {
+    required int limit,
+  }) async {
     // Level N covers freq_rank (N-1)*500+1 … N*500 (1-based, 500-word bands).
-    // Levels outside [1, 6] return empty; the caller shows an empty shelf.
-    if (level < 1 || level > 6) return const [];
+    // Non-positive levels have no valid 1-based rank band.
+    if (level < 1) return const [];
     final int rankFrom = (level - 1) * 500 + 1;
     final int rankTo = level * 500;
-    // Fetch limit*3 to leave headroom for Dart-side deduplication of multi-POS rows.
-    final int batchSize = limit * 3;
-
     final Stopwatch? sw = kDebugMode ? (Stopwatch()..start()) : null;
 
-    // idx_lemma_freq covers the WHERE freq_rank BETWEEN ? AND ? range scan.
+    // Keep all rows in the bounded rank band together by headword before
+    // deduplication; a headword can have more than three POS rows.
     final ResultSet rows = _packDb.select(
       '''
-      SELECT text, text_sort, pos, freq_rank, is_core, reading
+      SELECT text, text_sort, pos, freq_rank, is_core, reading, romaji
       FROM lemma
       WHERE freq_rank >= ? AND freq_rank <= ?
-      ORDER BY freq_rank ASC, text_sort ASC
-      LIMIT ?
+      ORDER BY MIN(freq_rank) OVER (PARTITION BY lower(text)),
+               lower(text), freq_rank, text_sort
       ''',
-      [rankFrom, rankTo, batchSize],
+      [rankFrom, rankTo],
     );
 
     final List<Headword> result = _deduplicateHeadwords(rows, limit);
 
     if (kDebugMode) {
       sw!.stop();
-      debugPrint('[LexiLoom] headwordsForLevel($level): ${sw.elapsedMilliseconds} ms  (${result.length} headwords)');
+      debugPrint(
+        '[LexiLoom] headwordsForLevel($level): ${sw.elapsedMilliseconds} ms  (${result.length} headwords)',
+      );
     }
     return result;
   }
@@ -311,15 +325,12 @@ class SqliteLemmaRepository implements LemmaRepository {
 
     // COUNT(DISTINCT ...) ignores the multi-POS dedup issue: a word with noun
     // and verb rows is counted once whether one or both texts appear in [texts].
-    final ResultSet rows = _packDb.select(
-      '''
+    final ResultSet rows = _packDb.select('''
       SELECT COUNT(DISTINCT lower(text)) AS cnt
       FROM lemma
       WHERE is_core = 1
         AND lower(text) IN ($placeholders)
-      ''',
-      lowered,
-    );
+      ''', lowered);
     return (rows.first['cnt'] as int?) ?? 0;
   }
 
@@ -352,6 +363,7 @@ class SqliteLemmaRepository implements LemmaRepository {
     bool currentIsCore = false;
     int? currentFreqRank;
     String? currentReading;
+    String? currentRomaji;
     final List<String> currentPosList = [];
 
     void flush() {
@@ -367,10 +379,12 @@ class SqliteLemmaRepository implements LemmaRepository {
           posList: sortedPos,
           freqRank: currentFreqRank,
           reading: currentReading,
+          romaji: currentRomaji,
         ),
       );
       currentPosList.clear();
       currentReading = null;
+      currentRomaji = null;
     }
 
     for (final Row row in rows) {
@@ -384,6 +398,7 @@ class SqliteLemmaRepository implements LemmaRepository {
       final bool isCore = (row['is_core'] as int?) == 1;
       // reading is only set for Japanese packs; null for all others.
       final String? reading = row['reading'] as String?;
+      final String? romaji = row['romaji'] as String?;
 
       if (key != currentKey) {
         // Starting a new headword group — flush the previous one first.
@@ -394,7 +409,10 @@ class SqliteLemmaRepository implements LemmaRepository {
         currentFreqRank = freqRank;
         currentIsCore = isCore;
         currentReading = reading;
+        currentRomaji = romaji;
         if (pos.isNotEmpty) currentPosList.add(pos);
+        currentReading ??= reading;
+        currentRomaji ??= romaji;
       } else {
         // Same headword, different POS row — accumulate POS only.
         // The canonical text and textSort stay from the first (lowest-rank) row.
@@ -429,5 +447,55 @@ class SqliteLemmaRepository implements LemmaRepository {
     );
     if (rows.isEmpty) return null;
     return rows.first['reading'] as String?;
+  }
+
+  /// Returns a non-empty pack-provided Latin reading for [headwordText].
+  ///
+  /// Multi-POS headwords may have several lemma rows, so the first available
+  /// romanization is returned rather than a null value from an earlier row.
+  @override
+  Future<String?> romanizationForText(String headwordText) async {
+    // The ordering keeps selection deterministic when multiple POS rows exist.
+    final ResultSet rows = _packDb.select(
+      '''
+      SELECT romaji
+      FROM lemma
+      WHERE text = ? AND romaji IS NOT NULL AND trim(romaji) != ''
+      ORDER BY CASE WHEN freq_rank IS NULL THEN 1 ELSE 0 END, freq_rank, pos
+      LIMIT 1
+      ''',
+      [headwordText],
+    );
+    if (rows.isNotEmpty) return rows.first['romaji'] as String?;
+    if (languageCode != 'ru') return null;
+
+    // Russian translation output may differ from the pack headword by case or
+    // by optional stress marks. The pack's text_unaccented column is already
+    // lowercase and has combining marks removed by the data pipeline.
+    final String normalizedText = _normalizeRussianLookupText(headwordText);
+    final ResultSet normalizedRows = _packDb.select(
+      '''
+      SELECT romaji
+      FROM lemma
+      WHERE text_unaccented = ?
+        AND romaji IS NOT NULL
+        AND trim(romaji) != ''
+      ORDER BY CASE WHEN freq_rank IS NULL THEN 1 ELSE 0 END, freq_rank, pos
+      LIMIT 1
+      ''',
+      [normalizedText],
+    );
+    if (normalizedRows.isEmpty) return null;
+    return normalizedRows.first['romaji'] as String?;
+  }
+
+  String _normalizeRussianLookupText(String text) {
+    final StringBuffer buffer = StringBuffer();
+    for (final int rune in text.trim().runes) {
+      // Remove combining diacritics such as U+0301, which marks Russian stress.
+      if (rune >= 0x0300 && rune <= 0x036F) continue;
+      buffer.write(String.fromCharCode(rune));
+    }
+    return buffer.toString().toLowerCase();
   }
 }

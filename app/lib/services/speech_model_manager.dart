@@ -83,6 +83,21 @@ const Map<String, VoskModelInfo> kVoskModelCatalog = {
     url: 'https://alphacephei.com/vosk/models/vosk-model-small-ja-0.22.zip',
     approxBytes: 48 * 1024 * 1024,
   ),
+  'zh': VoskModelInfo(
+    name: 'vosk-model-small-cn-0.22',
+    url: 'https://alphacephei.com/vosk/models/vosk-model-small-cn-0.22.zip',
+    approxBytes: 42 * 1024 * 1024,
+  ),
+  'vi': VoskModelInfo(
+    name: 'vosk-model-small-vn-0.4',
+    url: 'https://alphacephei.com/vosk/models/vosk-model-small-vn-0.4.zip',
+    approxBytes: 32 * 1024 * 1024,
+  ),
+  'ru': VoskModelInfo(
+    name: 'vosk-model-small-ru-0.22',
+    url: 'https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip',
+    approxBytes: 45 * 1024 * 1024,
+  ),
 };
 
 // ---------------------------------------------------------------------------

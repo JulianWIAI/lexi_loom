@@ -68,7 +68,8 @@ class FrMotifPainter extends MotifPainter {
     curve.strokeWidth = 1.5;
     final Path path2 = Path();
     for (double x = 0; x <= size.width; x += 2) {
-      final double y = size.height * 0.3 +
+      final double y =
+          size.height * 0.3 +
           amplitude * 0.6 * math.sin(x * 2 * math.pi / period + math.pi / 3);
       if (x == 0) {
         path2.moveTo(x, y);

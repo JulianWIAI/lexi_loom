@@ -10,6 +10,9 @@ library;
 
 import 'package:flutter/foundation.dart';
 
+/// A single entry in the breadcrumb trail: the headword text and its language.
+typedef WordCrumb = ({String text, String dictLang});
+
 /// Immutable argument bundle for the word detail route.
 @immutable
 class WordDetailArgs {
@@ -17,13 +20,26 @@ class WordDetailArgs {
   ///
   /// [text] is the headword display form (e.g. 'bank').
   /// [dictLang] is the BCP-47 code of the dictionary language (e.g. 'en').
-  const WordDetailArgs({required this.text, required this.dictLang});
+  /// [trail] is the breadcrumb history of words visited before this one;
+  /// empty when arriving directly from browse or search.
+  const WordDetailArgs({
+    required this.text,
+    required this.dictLang,
+    this.trail = const [],
+  });
 
   /// The headword to look up (e.g. 'bank', 'Hand').
   final String text;
 
   /// BCP-47 code of the dictionary language to look the word up in.
   final String dictLang;
+
+  /// Ordered list of previously visited words that led to this screen.
+  ///
+  /// trail[0] is the first word the user opened; trail.last is the word
+  /// immediately before the current one. Empty when navigating here directly
+  /// from search or browse.
+  final List<WordCrumb> trail;
 
   @override
   bool operator ==(Object other) =>

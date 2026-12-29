@@ -74,6 +74,11 @@ class _FakeVocabRepo implements VocabRepository {
     String? senseLabel,
     String? categoryName,
     String? note,
+    String? reading,
+    String? romanization,
+    int? conceptId,
+    String? wordType,
+    String? exampleSentence,
   }) async {}
 
   @override

@@ -131,9 +131,7 @@ Future<ProviderContainer> _pumpTrainer(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: MediaQuery(
-          data: MediaQueryData(
-            textScaler: TextScaler.linear(textScaleFactor),
-          ),
+          data: MediaQueryData(textScaler: TextScaler.linear(textScaleFactor)),
           child: const KanaTrainerScreen(),
         ),
       ),
@@ -153,14 +151,13 @@ void main() {
       // The setup phase must show at least the two mode chips (Typing, Choice)
       // and the two script chips (Hiragana, Katakana), so at least 4 total.
       // We verify there are more than 1 ChoiceChip as a minimum sanity check.
-      final Iterable<Widget> chips = tester.widgetList(
-        find.byType(ChoiceChip),
-      );
+      final Iterable<Widget> chips = tester.widgetList(find.byType(ChoiceChip));
       expect(chips.length, greaterThan(1));
     });
 
-    testWidgets('session phase: character card shown after startSession',
-        (tester) async {
+    testWidgets('session phase: character card shown after startSession', (
+      tester,
+    ) async {
       final container = await _pumpTrainer(tester);
 
       // Start a typing session so we know the question card shows the
@@ -176,14 +173,16 @@ void main() {
       await tester.pumpAndSettle();
 
       // The current character must appear as a text widget on screen.
-      final KanaTrainerState state =
-          container.read(kanaTrainerNotifierProvider);
+      final KanaTrainerState state = container.read(
+        kanaTrainerNotifierProvider,
+      );
       final String char = state.current!.character;
       expect(find.text(char), findsOneWidget);
     });
 
-    testWidgets('textScale 2.0 — session phase renders without overflow',
-        (tester) async {
+    testWidgets('textScale 2.0 — session phase renders without overflow', (
+      tester,
+    ) async {
       final container = await _pumpTrainer(tester, textScaleFactor: 2.0);
 
       await container
@@ -200,8 +199,9 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('choice mode: correct tile shows check icon after answering',
-        (tester) async {
+    testWidgets('choice mode: correct tile shows check icon after answering', (
+      tester,
+    ) async {
       final container = await _pumpTrainer(tester);
 
       await container
@@ -216,8 +216,9 @@ void main() {
 
       // Select the correct choice — [selectChoice] with the current entry
       // triggers a correct answer.
-      final KanaTrainerState state =
-          container.read(kanaTrainerNotifierProvider);
+      final KanaTrainerState state = container.read(
+        kanaTrainerNotifierProvider,
+      );
       container
           .read(kanaTrainerNotifierProvider.notifier)
           .selectChoice(state.current!);
@@ -229,8 +230,9 @@ void main() {
       expect(find.byIcon(Icons.check_circle_outline), findsWidgets);
     });
 
-    testWidgets('choice mode: wrong tile shows cancel icon after answering',
-        (tester) async {
+    testWidgets('choice mode: wrong tile shows cancel icon after answering', (
+      tester,
+    ) async {
       final container = await _pumpTrainer(tester);
 
       await container
@@ -244,8 +246,9 @@ void main() {
       await tester.pumpAndSettle();
 
       // Pick a distractor — any choice that is NOT the correct character.
-      final KanaTrainerState state =
-          container.read(kanaTrainerNotifierProvider);
+      final KanaTrainerState state = container.read(
+        kanaTrainerNotifierProvider,
+      );
       final KanaEntry correct = state.current!;
       final KanaEntry distractor = state.choices.firstWhere(
         (e) => e.character != correct.character,

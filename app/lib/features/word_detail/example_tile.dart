@@ -9,12 +9,18 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/constants.dart';
 import '../../data/models/example_sentence.dart';
+import '../../data/script_display_provider.dart';
+import '../../l10n/app_localizations.dart';
+import 'latin_reading.dart';
+import 'script_display.dart';
 import 'speaker_button.dart';
 
 /// Displays an [ExampleSentence] with the translation for [langCode] below it.
-class ExampleTile extends StatelessWidget {
+class ExampleTile extends ConsumerWidget {
   /// Creates an example tile.
   ///
   /// [sentence] must not be null; callers must guard against null before
@@ -45,25 +51,83 @@ class ExampleTile extends StatelessWidget {
   final String dictLang;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
     final TextTheme textTheme = theme.textTheme;
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final String? translation = sentence.translationsByLang[langCode];
+    final String mode =
+        ref.watch(scriptDisplayProvider).asData?.value ?? kScriptDisplayBoth;
+    final TextStyle? latinStyle = textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+
+    final String? sentenceLatin = watchLatinReading(
+      ref,
+      sentence.text,
+      dictLang,
+    );
+    final String sentencePrimary = scriptDisplayText(
+      nativeText: sentence.text,
+      latinText: sentenceLatin,
+      displayMode: mode,
+    );
+    final String? sentenceSubtitle = scriptDisplaySubtitle(
+      nativeText: sentence.text,
+      latinText: sentenceLatin,
+      displayMode: mode,
+    );
+    final String? translationLatin = translation == null
+        ? null
+        : watchLatinReading(ref, translation, langCode);
+    final String? translationPrimary = translation == null
+        ? null
+        : scriptDisplayText(
+            nativeText: translation,
+            latinText: translationLatin,
+            displayMode: mode,
+          );
+    final String? translationSubtitle = translation == null
+        ? null
+        : scriptDisplaySubtitle(
+            nativeText: translation,
+            latinText: translationLatin,
+            displayMode: mode,
+          );
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Sentence row: text and speaker button side by side.
+          // Sentence row: text (plus optional Latin line) and speaker button.
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Expanded(child: Text(sentence.text, style: textTheme.bodyMedium)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.exampleSentenceSource(dictLang.toUpperCase()),
+                      style: textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(sentencePrimary, style: textTheme.bodyMedium),
+                    if (sentenceSubtitle != null)
+                      Text(sentenceSubtitle, style: latinStyle),
+                  ],
+                ),
+              ),
               SpeakerButton(
                 text: sentence.text,
                 langCode: dictLang,
-                semanticsLabel: 'Speak example sentence',
+                semanticsLabel: l10n.exampleSentenceSpeak(
+                  dictLang.toUpperCase(),
+                ),
                 iconSize: 18,
               ),
             ],
@@ -77,18 +141,35 @@ class ExampleTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(
-                  child: Text(
-                    translation,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontStyle: FontStyle.italic,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.exampleSentenceTranslation(langCode.toUpperCase()),
+                        style: textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        translationPrimary!,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
+                      if (translationSubtitle != null)
+                        Text(translationSubtitle, style: latinStyle),
+                    ],
                   ),
                 ),
                 SpeakerButton(
                   text: translation,
                   langCode: langCode,
-                  semanticsLabel: 'Speak translation',
+                  semanticsLabel: l10n.exampleSentenceSpeak(
+                    langCode.toUpperCase(),
+                  ),
                   iconSize: 18,
                 ),
               ],

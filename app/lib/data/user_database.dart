@@ -5,7 +5,7 @@
 /// (or `lemmaText + lang` for History) as the durable key; `lemmaId` is stored as
 /// a fast-lookup cache but may become stale if a pack is rebuilt.
 ///
-/// Schema version: 10
+/// Schema version: 11
 ///   v1 → v2: Favorites table removed, VocabEntries added.  Existing favorite
 ///   rows are migrated: headword and language are preserved; englishGloss is set
 ///   to '' since favorites carried no sense information.
@@ -35,6 +35,8 @@
 ///   pair; legacy lists stay ungrouped because their source_language is NULL.
 ///   v9 → v10: vocab_entries gains nullable word_type and example_sentence
 ///   fields for user-created vocabulary cards.
+///   v10 → v11: vocab_entries gains nullable reading, romanization and
+///   concept_id fields so imported words retain script metadata without packs.
 ///
 /// The generated companion file `user_database.g.dart` is produced by running:
 ///   flutter pub run build_runner build --delete-conflicting-outputs
@@ -101,6 +103,15 @@ class VocabEntries extends Table {
 
   /// Optional example sentence supplied with a custom card.
   TextColumn get exampleSentence => text().nullable()();
+
+  /// Pack-provided reading preserved for portable vocabulary imports.
+  TextColumn get reading => text().nullable()();
+
+  /// Pack-provided Latin reading or romanization preserved for imports.
+  TextColumn get romanization => text().nullable()();
+
+  /// Optional stable concept identifier carried by a vocabulary export.
+  IntColumn get conceptId => integer().nullable()();
 
   /// When this entry was added to the vocabulary list.
   DateTimeColumn get addedAt => dateTime().withDefault(currentDateAndTime)();
@@ -283,7 +294,7 @@ class UserDatabase extends _$UserDatabase {
   UserDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -521,6 +532,19 @@ class UserDatabase extends _$UserDatabase {
         );
         await customStatement(
           'ALTER TABLE vocab_entries ADD COLUMN example_sentence TEXT',
+        );
+      }
+      if (from < 11) {
+        // v10 → v11: preserve portable pronunciation and concept metadata when
+        // vocabulary is imported without the source language pack installed.
+        await customStatement(
+          'ALTER TABLE vocab_entries ADD COLUMN reading TEXT',
+        );
+        await customStatement(
+          'ALTER TABLE vocab_entries ADD COLUMN romanization TEXT',
+        );
+        await customStatement(
+          'ALTER TABLE vocab_entries ADD COLUMN concept_id INTEGER',
         );
       }
     },

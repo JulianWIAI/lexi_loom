@@ -51,8 +51,7 @@ class CategoryAccent {
   /// 'food'.  Returns [fallback] when no match is found or [name] is null.
   static CategoryAccent ofCategoryName(String? name) {
     if (name == null || name.isEmpty) return fallback;
-    final RegExpMatch? m =
-        RegExp(r'^[a-zA-Z]+').firstMatch(name.trim());
+    final RegExpMatch? m = RegExp(r'^[a-zA-Z]+').firstMatch(name.trim());
     if (m == null) return fallback;
     return _map[m.group(0)!.toLowerCase()] ?? fallback;
   }

@@ -20,11 +20,13 @@ abstract class LemmaRepository {
   ///
   /// Uses keyset paging: [afterKey] is the [Headword.textSort] value of the
   /// last item from the previous page. Pass null for the first page.
+  /// [startKey] optionally includes the first key of a selected section.
   /// [coreOnly] restricts results to Core 3 000 lemmas when true.
   /// [limit] is the maximum number of distinct headwords to return.
   Future<List<Headword>> listHeadwords({
     required bool coreOnly,
     String? afterKey,
+    String? startKey,
     required int limit,
   });
 
@@ -78,11 +80,11 @@ abstract class LemmaRepository {
   Future<int> countCoreInSet(List<String> texts);
 
   /// Returns up to [limit] headwords whose [freq_rank] falls within the band
-  /// for [level] (1 = ranks 1–500, 2 = 501–1000, … 6 = 2501–3000).
+  /// for [level] (1 = ranks 1–500, 2 = 501–1000, and so on).
   ///
   /// Used by the Explore screen's "Most Common" shelf to populate level chips
-  /// and their preview rows.  Returns an empty list when [level] is out of
-  /// range or no matching rows exist.
+  /// and their preview rows. Returns an empty list when [level] is not positive
+  /// or no matching rows exist.
   Future<List<Headword>> headwordsForLevel(int level, {required int limit});
 
   /// Returns form-index hits for [query] using a case-insensitive exact match.
@@ -105,4 +107,9 @@ abstract class LemmaRepository {
   /// for Japanese entries whose headword is stored in kanji form.  Returns
   /// null for non-Japanese packs where the reading column is always NULL.
   Future<String?> readingForText(String headwordText);
+
+  /// Returns a non-empty Latin reading or romanization for [headwordText].
+  ///
+  /// Returns null when no exact lemma row has a Latin reading in the pack.
+  Future<String?> romanizationForText(String headwordText);
 }

@@ -42,8 +42,12 @@ class DeMotifPainter extends MotifPainter {
     // Red filled rectangle — lower-right.
     fill.color = _red;
     canvas.drawRect(
-      Rect.fromLTWH(size.width - unit * 2.2, size.height - unit * 2.2,
-          unit * 2.0, unit * 2.0),
+      Rect.fromLTWH(
+        size.width - unit * 2.2,
+        size.height - unit * 2.2,
+        unit * 2.0,
+        unit * 2.0,
+      ),
       fill,
     );
 

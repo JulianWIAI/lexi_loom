@@ -41,9 +41,7 @@ Widget _buildNode({
 void main() {
   group('PathLessonNode — visual states', () {
     testWidgets('completed state shows check icon', (tester) async {
-      await tester.pumpWidget(
-        _buildNode(state: LessonNodeState.completed),
-      );
+      await tester.pumpWidget(_buildNode(state: LessonNodeState.completed));
       await tester.pump();
 
       expect(find.byIcon(Icons.check_rounded), findsOneWidget);
@@ -54,9 +52,7 @@ void main() {
     });
 
     testWidgets('next state shows play icon', (tester) async {
-      await tester.pumpWidget(
-        _buildNode(state: LessonNodeState.next),
-      );
+      await tester.pumpWidget(_buildNode(state: LessonNodeState.next));
       await tester.pump();
 
       expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
@@ -104,11 +100,7 @@ void main() {
       // Even if the underlying state is "next", a locked node must show the
       // lock icon and suppress the play icon.
       await tester.pumpWidget(
-        _buildNode(
-          state: LessonNodeState.next,
-          locked: true,
-          lessonNumber: 2,
-        ),
+        _buildNode(state: LessonNodeState.next, locked: true, lessonNumber: 2),
       );
       await tester.pump();
 

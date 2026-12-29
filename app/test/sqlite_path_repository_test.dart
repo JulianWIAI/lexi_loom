@@ -28,6 +28,37 @@ void main() {
       );
     });
 
+    test(
+      'English pack supplies short translations beside definitions',
+      () async {
+        final withEnglish = SqlitePathRepository(
+          baseDb: DbBuilder.buildFromFixture('base'),
+          packDb: DbBuilder.buildFromFixture('pack_de'),
+          englishDb: DbBuilder.buildFromFixture('pack_en'),
+        );
+        final LearningPath path = (await withEnglish.buildPath('de'))!;
+        final words = path.levels
+            .expand((l) => l.units)
+            .expand((u) => u.lessons)
+            .expand((l) => l.words)
+            .toList();
+        final translated = words.where((w) => w.translation != null).toList();
+        expect(translated, isNotEmpty);
+        for (final w in translated) {
+          // The translation is a short headword list, never the long gloss.
+          expect(w.vocabGloss, w.translation);
+          expect(w.translation, isNot(isEmpty));
+        }
+        // Without the English pack, the definition is the safe fallback.
+        final LearningPath plain = (await repo.buildPath('de'))!;
+        final plainWords = plain.levels
+            .expand((l) => l.units)
+            .expand((u) => u.lessons)
+            .expand((l) => l.words);
+        expect(plainWords.every((w) => w.translation == null), isTrue);
+      },
+    );
+
     // ── basic shape ──────────────────────────────────────────────────────────
 
     test(
