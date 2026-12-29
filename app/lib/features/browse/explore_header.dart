@@ -16,14 +16,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/constants.dart';
+import '../../core/kana_to_romaji.dart';
 import '../../core/language_theme.dart';
 import '../../core/router.dart';
 import '../../data/models/headword.dart';
 import '../../data/lemma_repository_provider.dart';
+import '../../data/script_display_provider.dart';
 import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/theme/app_typography.dart';
 import '../word_detail/speaker_button.dart';
+import '../word_detail/script_display.dart';
 import '../word_detail/word_detail_args.dart';
 import 'explore_providers.dart';
 
@@ -72,11 +76,13 @@ class _ExploreHeaderState extends ConsumerState<ExploreHeader> {
 
   /// Saves [hw] to the user's vocabulary via [vocabRepositoryProvider].
   Future<void> _onSave(BuildContext context, Headword hw) async {
-    await ref.read(vocabRepositoryProvider).add(
-      language: widget.dictLang,
-      headwordText: hw.text,
-      englishGloss: '',
-    );
+    await ref
+        .read(vocabRepositoryProvider)
+        .add(
+          language: widget.dictLang,
+          headwordText: hw.text,
+          englishGloss: '',
+        );
     if (!context.mounted) return;
     final l10n = AppLocalizations.of(context)!;
     ScaffoldMessenger.of(context).clearSnackBars();
@@ -103,6 +109,8 @@ class _ExploreHeaderState extends ConsumerState<ExploreHeader> {
 
     final wotdAsync = ref.watch(wordOfTheDayProvider(widget.dictLang));
     final statsAsync = ref.watch(exploreStatsProvider(widget.dictLang));
+    final String scriptMode =
+        ref.watch(scriptDisplayProvider).asData?.value ?? kScriptDisplayBoth;
 
     final langTheme = languageThemeFor(widget.dictLang);
 
@@ -119,79 +127,86 @@ class _ExploreHeaderState extends ConsumerState<ExploreHeader> {
           ),
           // ── Card content ─────────────────────────────────────────────────
           Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ── Title row ──────────────────────────────────────────────────
-            Row(
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Flexible so the label can shrink/truncate on very narrow
-                // screens rather than overflowing into the date text.
-                Flexible(
-                  child: Text(
-                    l10n.exploreWordOfTheDay,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.labelMedium?.copyWith(
-                      color: colors.primary,
-                      letterSpacing: 0.5,
+                // ── Title row ──────────────────────────────────────────────────
+                Row(
+                  children: [
+                    // Flexible so the label can shrink/truncate on very narrow
+                    // screens rather than overflowing into the date text.
+                    Flexible(
+                      child: Text(
+                        l10n.exploreWordOfTheDay,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.labelMedium?.copyWith(
+                          color: colors.primary,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    // Date label
+                    Text(
+                      _formattedDate(),
+                      style: textTheme.labelSmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 8),
+
+                // ── Main content row: WOTD card + progress ring ────────────────
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    // ── Word of the Day content ─────────────────────────────
+                    Expanded(
+                      child: _buildWotdContent(
+                        context,
+                        wotdAsync,
+                        l10n,
+                        scriptMode,
+                      ),
+                    ),
+
+                    const SizedBox(width: 12),
+
+                    // ── Progress ring ───────────────────────────────────────
+                    _buildProgressRing(context, statsAsync, colors, textTheme),
+                  ],
+                ),
+
+                const SizedBox(height: 4),
+
+                // ── Surprise me button ─────────────────────────────────────────
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _surpriseLoading ? null : _onSurpriseMe,
+                    icon: _surpriseLoading
+                        ? SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: colors.primary,
+                            ),
+                          )
+                        : const Icon(Icons.shuffle_outlined, size: 18),
+                    label: Text(l10n.exploreSurpriseMe),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      visualDensity: VisualDensity.compact,
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                // Date label
-                Text(
-                  _formattedDate(),
-                  style: textTheme.labelSmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
               ],
             ),
-
-            const SizedBox(height: 8),
-
-            // ── Main content row: WOTD card + progress ring ────────────────
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                // ── Word of the Day content ─────────────────────────────
-                Expanded(child: _buildWotdContent(context, wotdAsync, l10n)),
-
-                const SizedBox(width: 12),
-
-                // ── Progress ring ───────────────────────────────────────
-                _buildProgressRing(context, statsAsync, colors, textTheme),
-              ],
-            ),
-
-            const SizedBox(height: 4),
-
-            // ── Surprise me button ─────────────────────────────────────────
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: _surpriseLoading ? null : _onSurpriseMe,
-                icon: _surpriseLoading
-                    ? SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: colors.primary,
-                        ),
-                      )
-                    : const Icon(Icons.shuffle_outlined, size: 18),
-                label: Text(l10n.exploreSurpriseMe),
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  visualDensity: VisualDensity.compact,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+          ),
         ],
       ),
     );
@@ -202,6 +217,7 @@ class _ExploreHeaderState extends ConsumerState<ExploreHeader> {
     BuildContext context,
     AsyncValue<Headword?> wotdAsync,
     AppLocalizations l10n,
+    String scriptMode,
   ) {
     return wotdAsync.when(
       loading: () => const SizedBox(
@@ -213,6 +229,21 @@ class _ExploreHeaderState extends ConsumerState<ExploreHeader> {
         if (hw == null) return const SizedBox.shrink();
         final colors = Theme.of(context).colorScheme;
         final textTheme = Theme.of(context).textTheme;
+        final String? latinText =
+            hw.romaji ??
+            (widget.dictLang == 'ja' && hw.reading != null
+                ? kanaToRomaji(hw.reading!)
+                : null);
+        final String primaryText = scriptDisplayText(
+          nativeText: hw.text,
+          latinText: latinText,
+          displayMode: scriptMode,
+        );
+        final String? latinSubtitle = scriptDisplaySubtitle(
+          nativeText: hw.text,
+          latinText: latinText,
+          displayMode: scriptMode,
+        );
 
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -225,32 +256,46 @@ class _ExploreHeaderState extends ConsumerState<ExploreHeader> {
             children: [
               // Headword in Fraunces display font.
               Text(
-                hw.text,
+                primaryText,
+                softWrap: true,
                 style: textTheme.headlineMedium?.copyWith(
                   fontFamily: kFraunces,
                   color: colors.onSurface,
                 ),
               ),
+              if (latinSubtitle != null)
+                Text(
+                  latinSubtitle,
+                  softWrap: true,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
 
               const SizedBox(height: 4),
 
               // POS chip(s) and action buttons in one row.
+              // Flexible prevents overflow when a word has many POS tags
+              // (e.g. "up": adj · adv · name · noun · prep · verb).
               Row(
                 children: [
                   if (hw.posList.isNotEmpty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colors.secondaryContainer,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        hw.posList.join(' · '),
-                        style: textTheme.labelSmall?.copyWith(
-                          color: colors.onSecondaryContainer,
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.secondaryContainer,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          hw.posList.join(' · '),
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.labelSmall?.copyWith(
+                            color: colors.onSecondaryContainer,
+                          ),
                         ),
                       ),
                     ),
@@ -292,8 +337,9 @@ class _ExploreHeaderState extends ConsumerState<ExploreHeader> {
     final ExploreStats stats =
         statsAsync.asData?.value ?? const ExploreStats(explored: 0, total: 0);
 
-    final double progress =
-        stats.total > 0 ? stats.explored / stats.total : 0.0;
+    final double progress = stats.total > 0
+        ? stats.explored / stats.total
+        : 0.0;
 
     return SizedBox(
       width: 72,
@@ -341,8 +387,18 @@ class _ExploreHeaderState extends ConsumerState<ExploreHeader> {
   String _formattedDate() {
     final now = DateTime.now();
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     return '${now.day} ${months[now.month - 1]}';
   }

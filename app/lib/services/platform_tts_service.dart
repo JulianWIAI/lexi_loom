@@ -10,6 +10,7 @@ library;
 
 import 'package:flutter_tts/flutter_tts.dart';
 
+import '../core/constants.dart';
 import 'tts_service.dart';
 
 /// [TtsService] implementation backed by flutter_tts.
@@ -21,6 +22,11 @@ class PlatformTtsService implements TtsService {
 
   late final FlutterTts _tts;
 
+  /// The speech rate most recently set via [setSpeechRate] (from Settings).
+  /// Used as the fallback when [speak] is called without an explicit rate so
+  /// that toggling slow mode off always restores the user's configured speed.
+  double _configuredRate = kSpeechRateDefault;
+
   // ── TtsService interface ──────────────────────────────────────────────────
 
   @override
@@ -28,7 +34,11 @@ class PlatformTtsService implements TtsService {
     // Stop any current utterance before starting a new one (CLAUDE.md §9).
     await _tts.stop();
     await _tts.setLanguage(langCode);
-    if (rate != null) await _tts.setSpeechRate(rate);
+    // Always set the rate explicitly: use the caller-supplied rate (e.g. slow
+    // mode) or the user's configured rate.  Without this, flutter_tts keeps
+    // whatever rate was set by the previous call, so toggling slow ↔ normal
+    // produces no audible change.
+    await _tts.setSpeechRate(rate ?? _configuredRate);
     await _tts.speak(text);
   }
 
@@ -43,7 +53,10 @@ class PlatformTtsService implements TtsService {
   }
 
   @override
-  Future<void> setSpeechRate(double rate) => _tts.setSpeechRate(rate);
+  Future<void> setSpeechRate(double rate) {
+    _configuredRate = rate;
+    return _tts.setSpeechRate(rate);
+  }
 
   @override
   Future<void> openVoiceInstallSettings() async {

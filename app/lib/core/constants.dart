@@ -112,18 +112,30 @@ const double kSimilarityThresholdHigh = 0.70;
 /// receive a lighter highlight.
 const double kSimilarityThresholdMaybe = 0.60;
 
-// ── Japanese display mode ─────────────────────────────────────────────────────
+// ── Script display mode ───────────────────────────────────────────────────────
 
-/// SharedPreferences key for the Japanese display mode string.
+/// SharedPreferences key for the shared Native / Latin / Both display mode.
+const String kPrefScriptDisplay = 'script_display';
+
+/// SharedPreferences key retained for migrating the former Japanese-only mode.
 const String kPrefJapaneseDisplay = 'japanese_display';
 
-/// Show romaji only.
+/// Show the word in its native script.
+const String kScriptDisplayNative = 'native';
+
+/// Show the Latin reading or romanization only.
+const String kScriptDisplayLatin = 'latin';
+
+/// Show the native script with its Latin reading below.
+const String kScriptDisplayBoth = 'both';
+
+/// Legacy value for showing Japanese romaji only.
 const String kJapaneseDisplayRomaji = 'romaji';
 
-/// Show kana reading with romaji below (default).
+/// Legacy value for showing Japanese kana with romaji below.
 const String kJapaneseDisplayKanaRomaji = 'kana_romaji';
 
-/// Show kanji with kana reading below (original text).
+/// Legacy value for showing Japanese kanji with kana below.
 const String kJapaneseDisplayKanaKanji = 'kana_kanji';
 
 // ── Speech-rate bounds ────────────────────────────────────────────────────────
@@ -152,7 +164,9 @@ const String kPrefAllowOnlineSpeech = 'allow_online_speech';
 const String kPrefTranslateSlowTts = 'translate_slow_tts';
 
 /// TTS rate used when the slow-speed toggle is active on the Translate screen.
-const double kTranslateSlowTtsRate = 0.5;
+/// Set to 0.3 — clearly below [kSpeechRateDefault] (0.5) so the difference
+/// is audible. 0.5 was identical to the normal rate and produced no effect.
+const double kTranslateSlowTtsRate = 0.3;
 
 /// SharedPreferences key for allowing translation model downloads on cellular.
 const String kPrefAllowCellularModelDownloads =
@@ -190,8 +204,25 @@ const String kPracticeModeTyping = 'typing';
 /// Dictation mode (app speaks the foreign word; user types it).
 const String kPracticeModeDictation = 'dictation';
 
+/// Mixed mode: each word is practised in a randomly chosen concrete mode.
+const String kPracticeModeMixed = 'mixed';
+
 /// Default practice mode.
 const String kPracticeModeDefault = kPracticeModeFlashcard;
+
+// ── Word / definition display ─────────────────────────────────────────────────
+
+/// SharedPreferences key for the Word / Definition vs Word + Definition option.
+const String kPrefWordDisplay = 'word_display';
+
+/// Full pairing: the word/translation and its definition are shown together.
+const String kWordDisplayPair = 'pair';
+
+/// Focused view: one side at a time (word, then the translation/definition).
+const String kWordDisplayFocused = 'focused';
+
+/// Default word display mode: users see full pairings.
+const String kWordDisplayDefault = kWordDisplayPair;
 
 /// TTS speech rate used for the slow-replay button in dictation mode.
 ///
@@ -283,6 +314,21 @@ const String kPracticeDirectionEnFirst = 'en_first';
 
 /// Default practice direction.
 const String kPracticeDirectionDefault = kPracticeDirectionForeignFirst;
+
+/// SharedPreferences key for the user's daily active-study minute target.
+const String kPrefDailyMinuteGoal = 'daily_minute_goal';
+
+/// Default active foreground study goal in minutes.
+const int kDailyMinuteGoalDefault = 15;
+
+/// Preset daily minute goals offered in Settings.
+const List<int> kDailyMinuteGoalOptions = [5, 10, 15, 20, 30];
+
+/// SharedPreferences key for the local calendar day currently being tracked.
+const String kPrefDailyStudyDate = 'daily_study_date';
+
+/// SharedPreferences key for active foreground study seconds on [kPrefDailyStudyDate].
+const String kPrefDailyStudySeconds = 'daily_study_seconds';
 
 /// SharedPreferences key for the daily-reminder enabled flag (bool).
 const String kPrefReminderEnabled = 'reminder_enabled';
