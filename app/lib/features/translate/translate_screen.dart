@@ -27,12 +27,16 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+import '../../core/arabic_to_latin.dart';
 import '../../core/constants.dart';
+import '../../core/cyrillic_to_latin.dart';
 import '../../core/kana_to_romaji.dart';
 import '../../core/romaji_to_kana.dart';
 import '../../data/allow_cellular_model_downloads_provider.dart';
+import '../../data/headword_romanization_provider.dart';
 import '../../data/lemma_repository_provider.dart';
 import '../../data/models/translation_entry.dart';
+import '../../data/script_display_provider.dart';
 import '../../data/settings_providers.dart';
 import '../../data/user_database_provider.dart';
 import '../../l10n/app_localizations.dart';
@@ -46,12 +50,12 @@ import '../../services/translation_service_provider.dart';
 import '../../services/vosk_plugin_adapter.dart';
 import '../../services/vosk_speech_controller.dart';
 import '../../services/vosk_speech_controller_provider.dart';
-import '../word_detail/language_card.dart';
+import '../word_detail/script_display.dart';
+import '../word_detail/script_mode_pill.dart';
 import 'language_picker_sheet.dart';
 import 'translation_history_notifier.dart';
+import 'translation_history_section.dart';
 
-/// Number of history entries shown in the expansion tile.
-const int _kHistoryDisplayCount = 5;
 const String _kAutoDetectSource = 'auto';
 
 // ── Screen widget ─────────────────────────────────────────────────────────────
@@ -104,6 +108,9 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
 
   /// Kana reading for an exact Japanese output lemma, when present in the pack.
   String? _outputReading;
+
+  /// Latin reading or romanization for an exact output headword.
+  String? _outputRomanization;
 
   /// Input text that produced [_output], preventing stale results from being
   /// saved against a subsequently edited source field.
@@ -255,6 +262,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
           _targetVoiceAvailable = null;
           _output = null;
           _outputReading = null;
+          _outputRomanization = null;
         }
       });
 
@@ -377,6 +385,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
       _targetVoiceAvailable = null;
       _output = null;
       _outputReading = null;
+      _outputRomanization = null;
     });
     _checkModels();
     _checkVoices();
@@ -393,6 +402,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
       _busy = true;
       _output = null;
       _outputReading = null;
+      _outputRomanization = null;
       _translatedSourceText = null;
     });
     try {
@@ -407,6 +417,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
         _toLang,
       );
       String? reading;
+      String? romanization;
       if (_toLang == 'ja') {
         reading = await ref.read(
           headwordReadingProvider((text: result, langCode: 'ja')).future,
@@ -414,11 +425,25 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
         // Kana-only results already contain their own reading; do not infer a
         // reading for kanji unless the Japanese pack provides one.
         if (reading == null && !containsKanji(result)) reading = result;
+        romanization = await ref.read(
+          headwordRomanizationProvider((text: result, langCode: _toLang))
+              .future,
+        );
+        romanization ??= reading == null ? null : kanaToRomaji(reading);
+      } else {
+        romanization = await ref.read(
+          headwordRomanizationProvider((text: result, langCode: _toLang))
+              .future,
+        );
+        // Free-form output has no pack row, so romanize it at runtime.
+        romanization ??= fallbackLatinReading(result, _toLang);
+        romanization ??= arabicFallbackLatin(result, _toLang);
       }
       if (!mounted) return;
       setState(() {
         _output = result;
         _outputReading = reading;
+        _outputRomanization = romanization;
         _translatedSourceText = text;
       });
       ref
@@ -658,6 +683,14 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
             ),
           ],
         ),
+        actions: [
+          if (const {'ja', 'zh', 'ko', 'vi', 'ru', 'ar'}.contains(_fromLang) ||
+              const {'ja', 'zh', 'ko', 'vi', 'ru', 'ar'}.contains(_toLang))
+            const Padding(
+              padding: EdgeInsets.only(right: 8),
+              child: ScriptModePill(),
+            ),
+        ],
       ),
       body: svc == null ? _buildNotAvailable(l10n) : _buildContent(l10n),
     );
@@ -737,6 +770,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
                   _detectedFromLang = null;
                   _output = null;
                   _outputReading = null;
+                  _outputRomanization = null;
                 });
                 _onSourceTextChanged(force: true);
                 return;
@@ -758,6 +792,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
                 _sourceVoiceAvailable = null;
                 _output = null;
                 _outputReading = null;
+                _outputRomanization = null;
               });
               _checkModels();
               _checkVoices();
@@ -814,6 +849,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
                 _targetVoiceAvailable = null;
                 _output = null;
                 _outputReading = null;
+                _outputRomanization = null;
               });
               _checkModels();
               _checkVoices();
@@ -991,7 +1027,7 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
         // Slow-speed toggle — shared by both source and target speakers.
-        _SlowToggle(value: slowTts),
+        _SlowToggle(value: slowTts, placement: 'source'),
         Tooltip(
           message: voiceOk ? l10n.translateSpeakSource : noVoiceMsg,
           child: IconButton(
@@ -1109,28 +1145,20 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
     final bool voiceOk = _targetVoiceAvailable ?? false;
     final String noVoiceMsg = l10n.translateNoVoice(_toLang.toUpperCase());
     final String displayMode =
-        ref.watch(japaneseDisplayProvider).asData?.value ??
-        kJapaneseDisplayKanaRomaji;
-    final String displayedOutput = _toLang == 'ja'
-        ? japaneseDisplayText(
-            text: output,
-            reading: _outputReading,
-            romaji: _outputReading == null
-                ? null
-                : kanaToRomaji(_outputReading!),
-            displayMode: displayMode,
-          )
-        : output;
-    final String? readingSubtitle = _toLang == 'ja'
-        ? japaneseDisplaySubtitle(
-            text: output,
-            reading: _outputReading,
-            romaji: _outputReading == null
-                ? null
-                : kanaToRomaji(_outputReading!),
-            displayMode: displayMode,
-          )
-        : null;
+        ref.watch(scriptDisplayProvider).asData?.value ?? kScriptDisplayBoth;
+    final String? romanization =
+        _outputRomanization ??
+        (_outputReading == null ? null : kanaToRomaji(_outputReading!));
+    final String displayedOutput = scriptDisplayText(
+      nativeText: output,
+      latinText: romanization,
+      displayMode: displayMode,
+    );
+    final String? readingSubtitle = scriptDisplaySubtitle(
+      nativeText: output,
+      latinText: romanization,
+      displayMode: displayMode,
+    );
 
     final String sourceText = _textController.text.trim();
     final bool showAddVocab =
@@ -1163,22 +1191,6 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
         const SizedBox(height: 4),
         Row(
           children: [
-            IconButton(
-              icon: const Icon(Icons.copy_outlined),
-              tooltip: l10n.translateCopy,
-              onPressed: () async {
-                await Clipboard.setData(ClipboardData(text: output));
-                if (!mounted) return;
-                ScaffoldMessenger.of(context).clearSnackBars();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Copied'),
-                    duration: Duration(seconds: 1),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              },
-            ),
             Tooltip(
               message: voiceOk ? l10n.translateSpeakTarget : noVoiceMsg,
               child: IconButton(
@@ -1189,7 +1201,45 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
               ),
             ),
             // Slow toggle also shown here so it is reachable near the output.
-            _SlowToggle(value: slowTts),
+            _SlowToggle(value: slowTts, placement: 'output'),
+            const Spacer(),
+            PopupMenuButton<String>(
+              key: const ValueKey<String>('translation-result-actions'),
+              tooltip: l10n.translateResultActions,
+              icon: const Icon(Icons.more_vert),
+              onSelected: (String action) => switch (action) {
+                'copy' => _copyOutput(output),
+                'reverse' => _reverseTranslation(output),
+                'clear' => _clearOutput(),
+                _ => null,
+              },
+              itemBuilder: (BuildContext context) => [
+                PopupMenuItem<String>(
+                  value: 'copy',
+                  child: _menuItem(
+                    context,
+                    Icons.copy_outlined,
+                    l10n.translateCopy,
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'reverse',
+                  child: _menuItem(
+                    context,
+                    Icons.swap_horiz,
+                    l10n.translateReverse,
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'clear',
+                  child: _menuItem(
+                    context,
+                    Icons.clear,
+                    l10n.translateClearResult,
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
         if (showAddVocab) ...[
@@ -1233,6 +1283,47 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
         ],
       ],
     );
+  }
+
+  /// Builds a consistent icon-and-label entry for the result overflow menu.
+  Widget _menuItem(BuildContext context, IconData icon, String label) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 20),
+      const SizedBox(width: 12),
+      Flexible(child: Text(label)),
+    ],
+  );
+
+  /// Copies [output] and confirms the action.
+  Future<void> _copyOutput(String output) async {
+    await Clipboard.setData(ClipboardData(text: output));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.translateCopied),
+          duration: const Duration(seconds: 1),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  /// Reuses the current output as new source text in the reverse direction.
+  void _reverseTranslation(String output) {
+    _textController.text = output;
+    _swap();
+  }
+
+  /// Removes the current result while leaving the source text intact.
+  void _clearOutput() {
+    setState(() {
+      _output = null;
+      _outputReading = null;
+      _outputRomanization = null;
+      _translatedSourceText = null;
+    });
   }
 
   /// Saves a translation in the list for its resolved source/target pair.
@@ -1326,54 +1417,9 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
     }
   }
 
-  /// History expansion tile showing the last [_kHistoryDisplayCount] entries.
-  Widget _buildHistory(AppLocalizations l10n) {
-    final history = ref.watch(translationHistoryProvider);
-    final List<TranslationEntry> entries = history.entries;
-    final List<TranslationEntry> recent = entries.length > _kHistoryDisplayCount
-        ? entries.sublist(0, _kHistoryDisplayCount)
-        : entries;
-
-    return ExpansionTile(
-      title: Text(l10n.translateHistory(entries.length)),
-      children: [
-        if (entries.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Text(l10n.translateHistoryEmpty),
-          )
-        else ...[
-          for (final TranslationEntry e in recent)
-            // Card-wrapped tile matches the surfaceContainerHighest style used
-            // by the language pickers and output box on the same screen.
-            Card(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 2),
-              child: ListTile(
-                dense: true,
-                title: Text(
-                  '${e.fromLang} → ${e.toLang}',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                subtitle: Text(
-                  '${e.sourceText} → ${e.translatedText}',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: () =>
-                  ref.read(translationHistoryProvider.notifier).clear(),
-              child: Text(l10n.translateHistoryClear),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
+  /// History expansion tile with search, sort and day grouping.
+  Widget _buildHistory(AppLocalizations l10n) =>
+      const TranslationHistorySection();
 }
 
 // ── Slow-speed toggle widget ──────────────────────────────────────────────────
@@ -1383,23 +1429,33 @@ class _TranslateScreenState extends ConsumerState<TranslateScreen> {
 /// Reads and writes [translateSlowTtsProvider]. Placed next to both the source
 /// and target speaker buttons so either can be slowed down with one tap.
 class _SlowToggle extends ConsumerWidget {
-  const _SlowToggle({required this.value});
+  const _SlowToggle({required this.value, required this.placement});
 
   /// Current slow-mode state passed from the parent build (avoids a second
   /// provider watch; the parent already watches [translateSlowTtsProvider]).
   final bool value;
 
+  /// Stable location name for a unique widget key.
+  final String placement;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final IconData icon = value ? Icons.slow_motion_video : Icons.speed;
     return Tooltip(
-      message: AppLocalizations.of(context)!.translateSlowSpeed,
-      child: IconButton(
-        icon: Icon(
-          Icons.speed,
-          color: value ? Theme.of(context).colorScheme.primary : null,
+      message: value ? l10n.translateSlowSpeedOn : l10n.translateSlowSpeedOff,
+      child: Semantics(
+        selected: value,
+        label: value ? l10n.translateSlowSpeedOn : l10n.translateSlowSpeedOff,
+        button: true,
+        child: IconButton.filledTonal(
+          key: ValueKey<String>('translate-slow-speed-$placement'),
+          isSelected: value,
+          icon: Icon(icon),
+          selectedIcon: const Icon(Icons.slow_motion_video),
+          onPressed: () =>
+              ref.read(translateSlowTtsProvider.notifier).set(!value),
         ),
-        onPressed: () =>
-            ref.read(translateSlowTtsProvider.notifier).set(!value),
       ),
     );
   }
